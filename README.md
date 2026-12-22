@@ -1,8 +1,8 @@
 # podcaster
 
-<!-- The public counter of finished podcasts (google-form-setup.md, step 7). Uncomment once the form is set up:
-![podcasts made](https://img.shields.io/endpoint?url=YOUR-APPS-SCRIPT-WEB-APP-URL-ENCODED)
--->
+![podcasts made](https://img.shields.io/endpoint?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FAKfycbzsY40hxebwxifogppm5XvAsJgGxuAjeYYM1rjTYs_nLS7TQT3nAlbTnsJf31lznpcd%2Fexec)
+![rating](https://img.shields.io/endpoint?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FAKfycbzsY40hxebwxifogppm5XvAsJgGxuAjeYYM1rjTYs_nLS7TQT3nAlbTnsJf31lznpcd%2Fexec%3Fshow%3Drating)
+[![latest release](https://img.shields.io/github/v/release/edenlavi1-sketch/podcaster?label=download)](https://github.com/edenlavi1-sketch/podcaster/releases/latest)
 
 Turn something you have to study (a journal article, a book chapter, a lesson summary) into a **spoken script you can trust**:
 usually a two-host conversation that talks the text through, section by section. Then it goes to cloud voices as the last step.
@@ -40,6 +40,8 @@ engines were deleted, so the work that matters now is the script. The local rend
 
 Windows 10 or 11, 64-bit. Nothing else to install: Python, the OCR and the audio tools are inside the folder.
 What the app sends, and to whom: `CODE_SIGNING_POLICY.md` (Privacy).
+Code signing: Podcaster has applied to the [SignPath Foundation](https://signpath.org/) for free code signing of open-source
+projects; once accepted, releases are signed by them (`CODE_SIGNING_POLICY.md`).
 
 ## Quick start from the code (for programmers): a source becomes a two-host podcast
 1. Install [uv](https://docs.astral.sh/uv/) and Python 3.10+.

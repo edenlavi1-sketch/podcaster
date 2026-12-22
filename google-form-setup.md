@@ -1,4 +1,4 @@
-# Google Form setup (to do later; nothing is sent until it's done)
+# Google Form setup (done 2026-12-22 with the quick way; kept for setting up a new form)
 
 One Google Form collects what the app sends to the author, with no server of our own (`design-ui.md` 10.3, 10.4).
 Until `app/counter.json` is filled, the app sends nothing: the counter and the ratings are only kept on the user's PC.

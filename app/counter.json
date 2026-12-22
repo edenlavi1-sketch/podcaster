@@ -1,8 +1,8 @@
 {
   "_what": "The project's Google Form (design-ui.md 10.4): the public counter of finished podcasts and the users' ratings. Empty: nothing is sent. How to fill it: google-form-setup.md.",
-  "form_url": "",
-  "field": "",
-  "rating_field": "",
-  "comment_field": "",
-  "report_field": ""
+  "form_url": "https://docs.google.com/forms/d/e/1FAIpQLScA_ChXQ-5KOLQjEFFC_G1mGoZ-CmOEVDE6kVCUAW24wcUUDQ/formResponse",
+  "field": "entry.337799208",
+  "rating_field": "entry.494511857",
+  "comment_field": "entry.1534261937",
+  "report_field": "entry.349547829"
 }

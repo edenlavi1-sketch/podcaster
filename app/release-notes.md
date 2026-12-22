@@ -11,3 +11,7 @@ outside the app folder. To remove the app: delete its folder.
 
 The app is free and open source: the code is MIT, and the bundle as a whole is AGPL-3.0, with this repository as its source
 (see THIRD-PARTY-NOTICES.md inside the folder).
+
+Code signing: Podcaster has applied to the [SignPath Foundation](https://signpath.org/) for free code signing of open-source
+projects; once accepted, the app is signed by them. Code signing and privacy policy:
+https://github.com/edenlavi1-sketch/podcaster/blob/main/CODE_SIGNING_POLICY.md

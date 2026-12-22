@@ -19,6 +19,9 @@ TMP = tempfile.TemporaryDirectory()
 os.environ["PODCASTER_SETTINGS_DIR"] = str(Path(TMP.name) / "settings")
 os.environ["PODCASTER_KEY_PREFIX"] = "PodcasterUnitTest/gemini/"   # never the real keys
 os.environ["PODCASTER_NO_RECYCLE"] = "1"   # deleted test folders don't go to the user's Recycle Bin
+NO_FORM = Path(TMP.name) / "no-form.json"   # never the project's real form (app/counter.json): tests must not add rows
+NO_FORM.write_text("{}", encoding="utf-8")
+os.environ["PODCASTER_COUNTER_CONFIG"] = str(NO_FORM)
 
 import server  # noqa: E402
 import store  # noqa: E402
@@ -203,7 +206,7 @@ class Counter(unittest.TestCase):
                 time.sleep(0.5)
                 self.assertEqual(got, ["entry.123=podcast"])
             finally:
-                del os.environ["PODCASTER_COUNTER_CONFIG"]
+                os.environ["PODCASTER_COUNTER_CONFIG"] = str(NO_FORM)
                 store.save({"count_podcasts": True})
         srv.shutdown()
 
@@ -378,7 +381,7 @@ class Api(unittest.TestCase):
         for secret in (str(Path.home()), "שיעור", "AIzaSy", "שלום", "a quoted line"):
             self.assertNotIn(secret, text)
         self.assertTrue(r["issue_url"].startswith("https://github.com/edenlavi1-sketch/podcaster/issues/new?"))
-        self.assertFalse(r["can_send"])   # no form set (app/counter.json): no send button
+        self.assertFalse(r["can_send"])   # no form set: no send button
         self.assertFalse(self.api(f"/api/job/{job.id}/report/send", {"step": "1"})["sent"])
         sent, real = [], server.post_form
         server.post_form = lambda fields, done=None: sent.append(fields) or True
@@ -391,7 +394,7 @@ class Api(unittest.TestCase):
             self.assertTrue(self.api(f"/api/job/{job.id}/report/send", {"step": "1"})["sent"])
         finally:
             server.post_form = real
-            del os.environ["PODCASTER_COUNTER_CONFIG"]
+            os.environ["PODCASTER_COUNTER_CONFIG"] = str(NO_FORM)
         self.assertEqual([set(f) for f in sent], [{"entry.1", "entry.4"}])
         self.assertEqual((sent[0]["entry.1"], sent[0]["entry.4"]), ("report", text))   # exactly what the user saw
 
@@ -412,7 +415,7 @@ class Api(unittest.TestCase):
             r = self.api(f"/api/work/{w}/rate", {"stars": 2.5, "comment": "the second part was too fast"})
         finally:
             server.post_form = real
-            del os.environ["PODCASTER_COUNTER_CONFIG"]
+            os.environ["PODCASTER_COUNTER_CONFIG"] = str(NO_FORM)
         self.assertTrue(r["sent"])
         self.assertEqual(sent, [{"entry.1": "rating", "entry.2": "2.5", "entry.3": "the second part was too fast"}])
         d = self.api(f"/api/work/{w}")
