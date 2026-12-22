@@ -1,0 +1,143 @@
+# Google Form setup (to do later; nothing is sent until it's done)
+
+One Google Form collects what the app sends to the author, with no server of our own (`design-ui.md` 10.3, 10.4).
+Until `app/counter.json` is filled, the app sends nothing: the counter and the ratings are only kept on the user's PC.
+
+| What | Sent when | What the row holds | Status in the app |
+|---|---|---|---|
+| Public counter | a podcast is finished for the first time, if the user left "count my podcasts" on (setup, Settings) | `event` = `podcast` | built |
+| Rating | the user rates a finished podcast (0.5-5 stars; under 4 the app asks for a few words) | `event` = `rating`, `rating`, `comment` (optional, the user's own words) | built |
+| Problem report | the user presses "Report the problem", reads the report, then "Send to the author" | `event` = `report`, `report` (the cleaned report the user saw: the failed step, the last log lines with names, paths, keys and text removed, the Windows version, and the PC's processor, memory and graphics) | built; the send button shows only when `report_field` is set |
+
+Never sent: names, file names, the lesson's text, the script, keys, the user's email. Google sees the sender's IP address, as with
+any web request.
+
+## Checklist
+1. [ ] Make the form (4 questions, none required).
+2. [ ] Settings: no email collection, no sign-in, no one-response limit.
+3. [ ] Get the four `entry.NNN` field IDs from a pre-filled link.
+4. [ ] Fill `app/counter.json`; send one test row.
+5. [ ] Link the form to a Google Sheet.
+6. [ ] Add the Apps Script, deploy it as a web app, open its address once.
+7. [ ] Put the badges in `README.md` (they show to everyone once the repo is public).
+8. [ ] Optional: email notifications for new responses (ratings, reports).
+
+## 1. Make the form
+forms.google.com -> Blank form. Title: `Podcaster`. Description (users never see the form, this is for you): `Rows sent by the
+Podcaster app: counter, ratings, problem reports. See google-form-setup.md.`
+
+Four questions, in this order, with exactly these titles (the Apps Script below finds the columns by title):
+
+| # | Title | Type | Required |
+|---|---|---|---|
+| 1 | `event` | Short answer | **No** |
+| 2 | `rating` | Short answer | **No** |
+| 3 | `comment` | Paragraph | **No** |
+| 4 | `report` | Paragraph | **No** |
+
+**None may be required**: a counter row fills only `event`, and Google refuses a response that leaves a required question empty.
+Don't add response validation either (the app sends `2.5`, which "number" validation may refuse in some locales).
+
+## 2. Settings (the gear / Settings tab)
+- Responses -> **Collect email addresses: Do not collect**.
+- Responses -> **Limit to 1 response: off** (it would force a Google sign-in, which the app can't do).
+- If the account is a school or work account: **Restrict to users in <organisation>: off** (otherwise outside users are refused).
+- Presentation -> nothing needed.
+- Make sure the form is **accepting responses** (Responses tab, the switch at the top).
+
+## 3. Get the field IDs
+Three-dot menu -> **Get pre-filled link**. Type anything in each answer (e.g. `e`, `r`, `c`, `p`), press **Get link**, **Copy link**.
+The link looks like:
+```
+https://docs.google.com/forms/d/e/1FAIpQLSc.../viewform?usp=pp_url&entry.1111111111=e&entry.2222222222=r&entry.3333333333=c&entry.4444444444=p
+```
+Each `entry.NNNNNNNNNN` belongs to the question whose sample answer follows it: `e` -> event, `r` -> rating, `c` -> comment,
+`p` -> report. The part up to `/viewform` is the form's address.
+
+## 4. Fill `app/counter.json` and test
+`form_url` is the form's address with `/viewform` replaced by `/formResponse`:
+```json
+{
+  "_what": "...",
+  "form_url": "https://docs.google.com/forms/d/e/1FAIpQLSc.../formResponse",
+  "field": "entry.1111111111",
+  "rating_field": "entry.2222222222",
+  "comment_field": "entry.3333333333",
+  "report_field": "entry.4444444444"
+}
+```
+The file ships inside the app, so users get it with the next update.
+
+Test from PowerShell (a `test` row is never counted: the script counts only `podcast` and `rating` rows):
+```powershell
+Invoke-WebRequest -Method Post -Uri "https://docs.google.com/forms/d/e/1FAIpQLSc.../formResponse" -Body @{ "entry.1111111111" = "test"; "entry.2222222222" = "4.5" }
+```
+A `200` answer and a new row under Responses mean it works. A `400` usually means a question is still required, or an ID is
+wrong; a page asking to sign in means one of the settings in step 2 is still on. Then try the app: finish a podcast (the counter
+row) and rate it (the rating row).
+
+## 5. Link a Google Sheet
+Responses tab -> **Link to Sheets** -> Create a new spreadsheet (`Podcaster (Responses)`). Its first row holds the titles:
+`Timestamp`, `event`, `rating`, `comment`, `report`.
+
+## 6. The Apps Script (turns the sheet into the badges' numbers)
+In the sheet: Extensions -> **Apps Script**. Replace the code with:
+```js
+// The README badges (shields.io "endpoint" JSON): ?show=rating for the average rating, otherwise the finished podcasts.
+// Columns are found by their titles (google-form-setup.md, step 1), so the question order doesn't matter.
+function doGet(e) {
+  const data = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0].getDataRange().getValues();
+  const head = data[0].map(String), rows = data.slice(1);
+  const col = (name) => head.indexOf(name);
+  const ev = col("event"), ra = col("rating");
+  let out;
+  if (e && e.parameter && e.parameter.show === "rating") {
+    const r = rows.filter((x) => x[ev] === "rating").map((x) => Number(String(x[ra]).replace(",", "."))).filter((x) => x > 0);
+    out = {label: "rating", message: r.length ? (r.reduce((a, b) => a + b, 0) / r.length).toFixed(1) + " / 5 (" + r.length + ")" : "none yet"};
+  } else {
+    out = {label: "podcasts made", message: String(rows.filter((x) => x[ev] === "podcast").length)};
+  }
+  return ContentService.createTextOutput(JSON.stringify({schemaVersion: 1, color: "2f5d50", ...out}))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+```
+Save, then **Deploy -> New deployment -> type: Web app**:
+- Description: `badges`
+- **Execute as: Me** (the script reads your sheet)
+- **Who has access: Anyone** (not "Anyone with a Google account": shields.io has no account)
+
+Authorise when asked (Google warns that the app isn't verified: Advanced -> Go to ... (unsafe); it's your own script).
+Copy the **Web app URL** (`https://script.google.com/macros/s/AKfy.../exec`). Open it in a browser: you should see
+`{"schemaVersion":1,"color":"2f5d50","label":"podcasts made","message":"0"}`; add `?show=rating` for the rating.
+
+After editing the code later: Deploy -> **Manage deployments** -> edit (pencil) -> Version: **New version** -> Deploy. The URL
+stays the same; without a new version it keeps serving the old code.
+
+## 7. The README badges
+shields.io reads the JSON and draws the badge; it re-reads it every few minutes, so the numbers update by themselves.
+The address goes in URL-encoded (`:` -> `%3A`, `/` -> `%2F`, `?` -> `%3F`, `=` -> `%3D`). In `README.md`, replace the commented
+placeholder at the top with:
+```markdown
+![podcasts made](https://img.shields.io/endpoint?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FAKfy...%2Fexec)
+![rating](https://img.shields.io/endpoint?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FAKfy...%2Fexec%3Fshow%3Drating)
+```
+Check it at `https://img.shields.io/endpoint?url=...` in a browser first. The badges show to everyone once the repo is public.
+If shields.io answers "invalid" (it couldn't follow Google's redirect, or the script was slow), the fallback is a small GitHub
+Action that fetches the JSON once an hour and commits it as `badges/podcasts.json`; the badge then reads that file's raw
+address. Not built; say if it's needed.
+
+## 8. Optional: email for new responses
+Responses tab -> three dots -> **Get email notifications for new responses**. Every row mails you, the counter rows too; with
+many users, read the sheet instead (or filter the mails on "Podcaster").
+
+## Keeping it healthy
+- **Spam:** the form's address is inside the app, so anyone who looks can add rows (the same holds for any form behind an app).
+  If it happens: make a new form, put its address in `app/counter.json`, ship an update; the old form can stop accepting responses.
+- **Limits:** Google Forms and Sheets take far more rows than this needs (a sheet holds 10 million cells).
+- **Privacy note for users:** setup and Settings already say what is sent ("the word 'podcast'", "the stars and your words").
+- Only podcasts finished in the app are counted, not ones made with the command line.
+
+## Problem reports
+With `report_field` set, the report box offers "Send to the author" beside "Copy the report" and "Open a GitHub
+issue". The row is sent only on that press, and holds exactly the text the user saw (at most 6,000 characters).
+Read them in the sheet's `report` column, or filter the notification mails (step 8) on `report`.

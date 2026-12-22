@@ -1,0 +1,22 @@
+# Hebrew OCR confusions (Tesseract heb) whose wrong form is not a real Hebrew word or phrase: safe to replace in any source.
+# Used by tools/pdf_text_layer.py --he-common (or --repair). Format: wrong<TAB>right (exact text, every occurrence).
+# Add a row only when the wrong form can't be real in some other text. Single words that ARE real elsewhere (חכרתי "I leased",
+# החכרה "the leasing", העוברים "those passing", הממסר "the relay") belong in a phrase here or in the source's own fixes file
+# (--fixes). Found on Kaufman & Amos ch. 11 (2026-12-20): ד/ר, ב/כ and ג/נ swaps.
+עוברים סוציאליים	עובדים סוציאליים
+העוברים הסוציאליים	העובדים הסוציאליים
+עובר סוציאלי	עובד סוציאלי
+צרק חברתי	צדק חברתי
+לצרק	לצדק
+צדק חכרתי	צדק חברתי
+שינוי חכרתי	שינוי חברתי
+לשינוי חכרתי	לשינוי חברתי
+חכרתית	חברתית
+חכרתיים	חברתיים
+עבורדה	עבודה
+העכודה	העבודה
+עלזידי	על-ידי
+עלדידי	על-ידי
+על"ידי	על-ידי
+האינוד	האיגוד
+סררי	סדרי

@@ -1,0 +1,7 @@
+# Global pronunciation table for prepare_tts.py   (word<TAB>how it should be written so TTS says it right)
+# Whole-word, case-sensitive. Per-book additions go in <work>/pronunciations.tsv.
+# Nothing here has been verified by ear yet. Add a line only after listening to a sample and hearing a problem.
+# Examples of what to add once a problem is heard (uncomment and adjust):
+# Climbié	Climbee-ay
+# Khyra	Kye-ra
+# Cafcass	Caf-cass

@@ -1,0 +1,1407 @@
+"""The app's local web server (design-ui.md sections 1 and 2): the UI in app/ui, and a JSON API that runs the repo's tools
+unchanged, as child processes, with the environment of app/appenv.py. Standard library only.
+
+Listens on 127.0.0.1 only, on a free port; every /api call needs the session token the page got in its address.
+One tool job runs at a time; its printed lines are kept for the page to poll; Cancel ends it and everything it started.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import mimetypes
+import os
+import platform
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import appenv  # noqa: E402
+import extras  # noqa: E402
+import store  # noqa: E402
+
+UI = HERE / "ui"
+NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0   # CREATE_NO_WINDOW: no console windows popping up
+SOURCE_KINDS = (".pdf", ".docx", ".txt")
+MAX_LINES = 5000
+
+
+# ---------------------------------------------------------------- jobs
+class Job:
+    def __init__(self, title: str, cmd: list[str], cwd: Path, env: dict, then=None):
+        self.id = secrets.token_hex(4)
+        self.title, self.cmd, self.lines, self.code = title, cmd, [], None
+        self.started, self.ended, self.cancelled = time.time(), None, False
+        self.steps = [(cmd, then)]
+        self.proc = None
+        self.cwd, self.env = cwd, env
+
+    def chain(self, cmd: list[str], then=None) -> "Job":
+        """Another command after this one, run only if this one succeeds."""
+        self.steps.append((cmd, then))
+        return self
+
+    def run(self) -> None:
+        for cmd, then in self.steps:
+            if self.cancelled:
+                break
+            self.lines.append("$ " + " ".join(Path(c).name if i < 2 else c for i, c in enumerate(cmd)))
+            try:
+                self.proc = subprocess.Popen(cmd, cwd=self.cwd, env=self.env, stdout=subprocess.PIPE,
+                                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+            except OSError as e:
+                self.lines.append(f"ERROR could not start: {e}")
+                self.code = -1
+                break
+            for raw in iter(self.proc.stdout.readline, b""):
+                self.lines.append(raw.decode("utf-8", "replace").rstrip("\r\n"))
+                if len(self.lines) > MAX_LINES:
+                    del self.lines[: len(self.lines) - MAX_LINES]
+            self.code = self.proc.wait()
+            if then and (self.code == 0 or getattr(then, "always", False)):
+                then(self)
+            if self.code != 0:
+                break
+        if self.cancelled:
+            self.code = self.code if self.code not in (None, 0) else -2
+            self.lines.append("Cancelled.")
+        self.ended = time.time()
+        if getattr(self, "on_end", None):
+            try:
+                self.on_end(self)
+            except Exception:   # a hook must never break a job
+                pass
+
+    def cancel(self) -> None:
+        self.cancelled = True
+        if self.proc and self.proc.poll() is None:
+            if sys.platform == "win32":   # the whole tree: run_pipeline.py, uv.exe, the tool it started
+                subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True,
+                               creationflags=NO_WINDOW)
+            else:
+                self.proc.kill()
+
+    def state(self, since: int = 0) -> dict:
+        return {"id": self.id, "title": self.title, "running": self.ended is None, "code": self.code,
+                "where": getattr(self, "where", {}),
+                "cancelled": self.cancelled, "lines": self.lines[since:], "next": len(self.lines),
+                "seconds": round((self.ended or time.time()) - self.started)}
+
+
+class App:
+    def __init__(self):
+        self.token = secrets.token_urlsafe(24)
+        self.jobs: dict[str, Job] = {}
+        self.current: Job | None = None
+        self.download: Job | None = None   # the extra tools' download, beside the tool jobs
+        self.phone = None                   # the second server for a phone on the home network (Settings)
+        self.phone_token = self.phone_url = ""
+        self.lock = threading.Lock()
+        self.next_where: dict = {}   # the step and podcast the next job belongs to (the page shows a failure there)
+
+    # ---- places
+    def output(self) -> Path:
+        out = Path(store.load()["output_dir"]).expanduser()
+        out.mkdir(parents=True, exist_ok=True)
+        return out
+
+    def work(self, name: str) -> Path:
+        w = (self.output() / name).resolve()
+        if w.parent != self.output().resolve() or not w.is_dir():
+            raise LookupError(f"no work folder named {name!r}")
+        return w
+
+    def dialogue_file(self, w: Path) -> Path:
+        lang = store.load()["podcast_lang"]
+        return w / "dialogue" / ("dialogue_he.txt" if lang == "he" else "dialogue.txt")
+
+    # ---- quick mode runs here, not in the page: it goes on while the page is closed
+    def quick_next(self, w: Path) -> tuple[str, dict] | None:
+        """The next step of a quick podcast that needs no one, or None (the user's turn, waiting, finished, failed)."""
+        m = meta(w)
+        if m.get("mode") != "quick" or m.get("quick_failed"):
+            return None
+        d = self.detail(w)
+        if not d["has_text"]:
+            if not d["upload"]:
+                return None
+            return ("reuse_from", {"source": d["same_as"]["name"]}) if d["same_as"] else ("import", {"repair": True})
+        if not d["has_prompt"]:
+            return ("prompt", {})
+        if not d["has_dialogue"]:
+            return None
+        if not d["check"]:
+            return ("check", {})
+        if (d["check"]["errors"] and not m.get("anyway")) or d["final"] or not store.keys():
+            return None
+        if m.get("quota_until", 0) > time.time():
+            return None
+        return ("audio", {})
+
+    def advance(self, w: Path | None = None) -> None:
+        """Start the next automatic step: of W, else of the first podcast that has one (quick mode, or audio stopped by the
+        daily limit whose reset has passed). Does nothing while a tool job runs."""
+        if self.current and self.current.ended is None:
+            return
+        works = [w] if w else [d for d in self.output().iterdir() if d.is_dir() and not d.name.startswith(".")]
+        for x in works:
+            m = meta(x)
+            if m.get("quota_until") and m["quota_until"] <= time.time() and not m.get("final"):
+                set_meta(x, quota_until=None)
+                step = ("audio", {})
+            else:
+                step = self.quick_next(x)
+            if step:
+                try:
+                    self.run_action(x, *step)
+                except RuntimeError:   # another job got in first: the next tick tries again
+                    pass
+                return
+
+    def job_ended(self, job: "Job") -> None:
+        w_name = (job.where or {}).get("work")
+        if not w_name:
+            return
+        w = self.output() / w_name
+        if not w.is_dir():
+            return
+        text = "\n".join(job.lines[-30:])
+        if job.title == "Making the audio" and job.code and "daily request limit is used up" in text:
+            set_meta(w, quota_until=quota_reset(text))   # finished by itself after Google's reset (the scheduler)
+        elif job.code and not job.cancelled and job.title != "Checking the script" and meta(w).get("mode") == "quick":
+            set_meta(w, quota_failed=None, quick_failed=True)   # a real failure: quick mode stops, the page shows it
+        if job.code == 0 or job.title == "Checking the script":
+            threading.Timer(0.3, self.advance, args=(w,)).start()
+
+    def scheduler(self) -> None:
+        """Every minute: resume audio after a daily-limit reset, and any quick podcast left waiting (e.g. after a restart)."""
+        while True:
+            try:
+                self.advance()
+            except Exception:
+                pass
+            time.sleep(60)
+
+    def token_ok(self, token: str) -> bool:
+        return bool(token) and (secrets.compare_digest(token, self.token)
+                                or bool(self.phone_token) and secrets.compare_digest(token, self.phone_token))
+
+    def phone_on(self) -> str:
+        """A second server on the home network, for a phone on the same Wi-Fi, with its own token (shown as a QR code)."""
+        if self.phone:
+            return self.phone_url
+        self.phone_token = secrets.token_urlsafe(24)
+        self.phone = ThreadingHTTPServer(("0.0.0.0", 0), make_handler(self))
+        threading.Thread(target=self.phone.serve_forever, daemon=True).start()
+        self.phone_url = f"http://{lan_ip()}:{self.phone.server_address[1]}/#t={self.phone_token}"
+        return self.phone_url
+
+    def phone_off(self) -> None:
+        if self.phone:
+            self.phone.shutdown()
+            self.phone.server_close()
+        self.phone, self.phone_token, self.phone_url = None, "", ""
+
+    def run_action(self, w: Path, action: str, b: dict) -> "Job":
+        return _run_action(self, w, action, b)
+
+    def env(self) -> dict:
+        """The tools' environment: app/appenv.py, the keys, and the extras' variables (AUDIOCPP_CLI...)."""
+        env = appenv.tool_env(output=self.output(), keys=store.keys())
+        env.update(extras.env_vars())
+        return env
+
+    # ---- jobs
+    def start(self, title: str, cmd: list[str], cwd: Path, then=None, extra: list | None = None,
+              background: bool = False) -> Job:
+        """One tool job at a time (self.current). A background job (the extra tools' download) has its own slot, so the
+        user can go on, and the tools run, while it downloads."""
+        with self.lock:
+            slot = self.download if background else self.current
+            if slot and slot.ended is None:
+                raise RuntimeError(f"busy: {slot.title} is still running")
+            job = Job(title, cmd, cwd, self.env(), then)
+            job.where, self.next_where = self.next_where, {}
+            job.on_end = self.job_ended
+            for c in extra or []:
+                job.chain(c)
+            self.jobs[job.id] = job
+            if background:
+                self.download = job
+            else:
+                self.current = job
+        threading.Thread(target=job.run, daemon=True).start()
+        return job
+
+    # ---- what the page shows
+    def works(self) -> list[dict]:
+        out = []
+        for d in sorted(self.output().iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+            if d.is_dir() and not d.name.startswith(".") and any((d / n).exists() for n in
+                                                                  ("clean", "dialogue", "flow", "source.txt", "source_he.txt", "_upload")):
+                out.append(self.summary(d))
+        return out
+
+    def summary(self, w: Path) -> dict:
+        para = w / "clean" / "paragraphs.json"
+        n_para = 0
+        if para.is_file():
+            try:
+                n_para = len(json.loads(para.read_text(encoding="utf-8")))
+            except (ValueError, TypeError):
+                pass
+        dlg = self.dialogue_file(w)
+        audio = sorted(a for a in (w / "audio_dialogue").glob("*.mp3") if a.name != "sample.mp3") if (w / "audio_dialogue").is_dir() else []
+        upload = sorted((w / "_upload").glob("*")) if (w / "_upload").is_dir() else []
+        m = meta(w)
+        sample = (m.get("sample") if m.get("sample") and (w / "audio_dialogue" / m["sample"]).is_file()
+                  and m.get("sample_script") == script_sha(dlg) else None)   # a changed script: the sample no longer fits
+        return {"name": w.name, "modified": w.stat().st_mtime, "paragraphs": n_para, "title": m.get("title"), "sample": sample,
+                "rating": m.get("rating"), "rating_comment": m.get("rating_comment"),
+                "course": m.get("course"), "tags": m.get("tags") or [], "listened": bool(m.get("listened")),
+                "copied_to": m.get("copied_to"), "quota_until": m.get("quota_until"), "quick_failed": bool(m.get("quick_failed")),
+                "anyway": bool(m.get("anyway")),
+                "final": m.get("final") if m.get("final") and (w / m["final"]).is_file() else None,
+                "check": m.get("check") if m.get("check", {}).get("script_mtime") == (dlg.stat().st_mtime if dlg.is_file() else None) else None,
+                "batches": len(list((w / "flow").glob("batch_*.source.md"))) if (w / "flow").is_dir() else 0,
+                "has_text": n_para > 0, "has_prompt": (w / "dialogue" / "prompt.md").is_file(),
+                "has_dialogue": dlg.is_file() and dlg.stat().st_size > 0, "audio": [a.name for a in audio],
+                "upload": upload[0].name if upload else None}
+
+    def detail(self, w: Path) -> dict:
+        d = self.summary(w)
+        d["source_preview"] = source_preview(w)
+        dlg = self.dialogue_file(w)
+        d["dialogue"] = dlg.read_text(encoding="utf-8-sig", errors="replace") if dlg.is_file() else ""
+        words = len(re.sub(r"\{[^}]*\}|\[[^\]]*\]|^[AB]:", " ", d["dialogue"], flags=re.M).split())
+        first_two = re.split(r"^\[B2\]", d["dialogue"], flags=re.M)[0]   # the sample: the opening and the first part
+        sample_words = len(re.sub(r"\{[^}]*\}|\[[^\]]*\]|^[AB]:", " ", first_two, flags=re.M).split())
+        d["estimate"] = {"words": words, "minutes": round(words / 183, 1), "sample_minutes": round(sample_words / 183, 1),
+                         # flow.py check-dialogue counts 183 words a minute
+                         "requests": max(1, -(-len(d["dialogue"]) // 3500)) if d["dialogue"] else 0}   # render_gemini --chunk-chars 3500
+        d["dialogue_file"] = str(dlg.relative_to(w))
+        up = w / "_upload" / d["upload"] if d["upload"] else None
+        d["pdf"] = pdf_info(up) if up and up.suffix.lower() == ".pdf" else None
+        d["mode"] = meta(w).get("mode") or "detailed"   # podcasts made before quick mode keep every step
+        d["same_as"] = None
+        if not d["has_text"] and d["upload"]:   # the same file (any name) already read in another podcast?
+            mine = upload_hash(w)
+            lib = self.output() / LIBRARY
+            places = [*self.output().iterdir(), *(lib.iterdir() if lib.is_dir() else [])]
+            for other in places:
+                if other != w and other.is_dir() and (other / "clean" / "paragraphs.json").is_file() and upload_hash(other) == mine:
+                    m2 = meta(other)
+                    d["same_as"] = {"name": (f"{LIBRARY}/{other.name}" if other.parent.name == LIBRARY else other.name),
+                                    "title": m2.get("title") or m2.get("source_name") or other.name,
+                                    "deleted": other.parent.name == LIBRARY}
+                    break
+        return d
+
+
+BIN = ".bin"           # OUTPUT/.bin/<id>: what the user deleted, restorable until "Delete forever" or "Empty the bin"
+LIBRARY = ".library"   # OUTPUT/.library/<sha256>: the read article of a deleted podcast, for the same file next time
+
+
+def quota_reset(text: str) -> float:
+    """When the daily limit resets: Google's "resets in 5h3m12s" from render_gemini.py's message, else the next midnight in
+    California (Google's reset time; taken as 08:00 UTC), plus a few minutes."""
+    m = re.search(r"resets in ((?:\d+h)?(?:\d+m)?(?:\d+(?:\.\d+)?s)?)", text)
+    if m and m.group(1):
+        parts = {u: v for v, u in re.findall(r"(\d+(?:\.\d+)?)([hms])", m.group(1))}
+        secs = float(parts.get("h", 0)) * 3600 + float(parts.get("m", 0)) * 60 + float(parts.get("s", 0))
+        return time.time() + secs + 300
+    now = time.time()
+    day = now - now % 86400 + 8 * 3600
+    return (day if day > now else day + 86400) + 300
+
+
+def notify(title: str, text: str) -> None:
+    """A Windows notification (toast), through Windows PowerShell; the words go in by environment, never into the script."""
+    if sys.platform != "win32" or os.environ.get("PODCASTER_NO_NOTIFY"):
+        return
+    ps = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    script = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
+              "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
+              "$x = $t.GetElementsByTagName('text'); $x.Item(0).AppendChild($t.CreateTextNode($env:PODCASTER_NT)) > $null;"
+              "$x.Item(1).AppendChild($t.CreateTextNode($env:PODCASTER_NB)) > $null;"
+              "$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';"
+              "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification]::new($t))")
+    try:
+        subprocess.Popen([str(ps), "-NoProfile", "-NonInteractive", "-Command", script], creationflags=NO_WINDOW,
+                         env={**os.environ, "PODCASTER_NT": title, "PODCASTER_NB": text})
+    except OSError:
+        pass
+
+
+def drive_folder() -> str | None:
+    """Google Drive for desktop's "My Drive" (G:\\My Drive or another letter), if installed: finished podcasts can be copied
+    there and so reach the user's phone, with no Google sign-in inside the app."""
+    candidates = [Path(f"{c}:/My Drive") for c in "GHIJKLMNOPQRSTUVWXYZDEF"] + [Path.home() / "Google Drive" / "My Drive",
+                                                                                Path.home() / "Google Drive"]
+    for c in candidates:
+        try:
+            if c.is_dir():
+                return str(c)
+        except OSError:
+            continue
+    return None
+
+
+def lan_ip() -> str:
+    """This PC's address on the home network (no packet is sent)."""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        s.close()
+
+
+# ---------------------------------------------------------------- voices: Gemini's, with a sample made once and kept
+VOICES = [   # Google's own one-word description of each (Gemini TTS); the first eight suit calm study listening
+    ("Sulafat", "warm"), ("Achird", "friendly"), ("Vindemiatrix", "gentle"), ("Charon", "informative"), ("Achernar", "soft"),
+    ("Iapetus", "clear"), ("Despina", "smooth"), ("Sadaltager", "knowledgeable"),
+    ("Kore", "firm"), ("Puck", "upbeat"), ("Zephyr", "bright"), ("Aoede", "breezy"), ("Leda", "youthful"), ("Orus", "firm"),
+    ("Fenrir", "excitable"), ("Callirrhoe", "easy-going"), ("Autonoe", "bright"), ("Enceladus", "breathy"),
+    ("Umbriel", "easy-going"), ("Algieba", "smooth"), ("Erinome", "clear"), ("Algenib", "gravelly"),
+    ("Rasalgethi", "informative"), ("Laomedeia", "upbeat"), ("Alnilam", "firm"), ("Schedar", "even"), ("Gacrux", "mature"),
+    ("Pulcherrima", "forward"), ("Zubenelgenubi", "casual"), ("Sadachbia", "lively"),
+]
+SAMPLE_TEXT = {"he": "שלום, זה הקול שלי. ככה אשמע כשנדבר על השיעור שלך.",
+               "en": "Hi, this is my voice. This is how I'll sound when we talk your lesson through.",
+               "ar": "مرحبًا، هذا صوتي. هكذا سأبدو عندما نتحدث عن درسك."}
+
+
+def voice_sample_path(voice: str, lang: str) -> Path | None:
+    """A shipped sample (app/ui/voices) first, else the one made on this PC (settings folder), else None."""
+    for f in (UI / "voices" / f"{voice}-{lang}.wav", store.settings_dir() / "voices" / f"{voice}-{lang}.wav"):
+        if f.is_file():
+            return f
+    return None
+
+
+def make_voice_sample(voice: str, lang: str, key: str) -> Path:
+    """One Gemini request: a short sentence in VOICE, kept so it's never made again. Uses render_gemini.py's own request."""
+    import importlib.util
+    import wave
+    spec = importlib.util.spec_from_file_location("render_gemini_app", appenv.ROOT / "tools" / "render_gemini.py")
+    R = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(appenv.ROOT / "tools"))
+    spec.loader.exec_module(R)
+    body = R.request_body(R.MODEL, [("A", SAMPLE_TEXT.get(lang, SAMPLE_TEXT["en"]), "calm, warm and relaxed")],
+                          {"A": voice, "B": voice})
+    pcm = R.pcm_from_response(R.call(f"{R.API}/interactions", key, body))
+    out = store.settings_dir() / "voices" / f"{voice}-{lang}.wav"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(out), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(24000)
+        f.writeframes(pcm)
+    return out
+
+
+def download_progress(job: "Job") -> dict:
+    """The download's latest PROGRESS line (app/extras.py): which tool, bytes done and total."""
+    for line in reversed(job.lines):
+        m = re.match(r"PROGRESS (\S+) (\d+) (\d+)", line)
+        if m:
+            return {"id": m.group(1), "done": int(m.group(2)), "total": int(m.group(3))}
+    return {}
+
+
+def bin_items(out: Path) -> list[dict]:
+    items = []
+    folder = out / BIN
+    for d in sorted(folder.iterdir(), reverse=True) if folder.is_dir() else []:
+        try:
+            info = json.loads((d / "_bin.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        size = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+        items.append({**info, "id": d.name, "mb": round(size / 2**20, 1)})
+    return items
+
+
+def to_bin(out: Path, w: Path, kind: str) -> str:
+    """Move a podcast (kind "podcast") or its audio (kind "audio") into the bin; -> the bin item's id."""
+    m = meta(w)
+    item = out / BIN / f"{time.strftime('%Y%m%d-%H%M%S')}-{w.name}-{kind}"
+    k = 2
+    while item.exists():
+        item = item.with_name(item.name + f"-{k}")
+        k += 1
+    (item / "files").mkdir(parents=True)
+    info = {"kind": kind, "work": w.name, "title": m.get("title") or w.name, "deleted": time.time()}
+    if kind == "audio":
+        moved = []
+        for name in [m.get("final"), "audio_dialogue"]:
+            if name and (w / name).exists():
+                shutil.move(str(w / name), str(item / "files" / name))
+                moved.append(name)
+        info.update(files=moved, final=m.get("final"), sample=m.get("sample"), sample_script=m.get("sample_script"))
+        set_meta(w, final=None, sample=None, sample_script=None)
+    else:
+        shutil.move(str(w), str(item / "files" / w.name))
+    (item / "_bin.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
+    return item.name
+
+
+def restore_from_bin(out: Path, item_id: str) -> str:
+    """Put a bin item back; -> the podcast's folder name. A podcast whose name is taken comes back as NAME-restored."""
+    root = (out / BIN).resolve()
+    item = (root / item_id).resolve()
+    if item.parent != root or not (item / "_bin.json").is_file():
+        raise LookupError(f"no bin item {item_id!r}")
+    info = json.loads((item / "_bin.json").read_text(encoding="utf-8"))
+    if info["kind"] == "podcast":
+        target, k = out / info["work"], 2
+        while target.exists():
+            target = out / f"{info['work']}-restored{'' if k == 2 else '-' + str(k)}"
+            k += 1
+        shutil.move(str(item / "files" / info["work"]), str(target))
+    else:
+        target = out / info["work"]
+        if not target.is_dir():
+            raise LookupError("the podcast this audio belongs to isn't here: restore the podcast first")
+        for name in info.get("files", []):
+            if (target / name).exists():   # made again since: the restored audio would overwrite it
+                raise RuntimeError(f"busy: {name} exists again in the podcast; delete it first")
+        for name in info.get("files", []):
+            shutil.move(str(item / "files" / name), str(target / name))
+        set_meta(target, final=info.get("final"), sample=info.get("sample"), sample_script=info.get("sample_script"))
+    shutil.rmtree(item, ignore_errors=True)
+    return target.name
+
+
+def script_sha(dlg: Path) -> str | None:
+    return hashlib.sha256(dlg.read_bytes()).hexdigest() if dlg.is_file() else None
+
+
+def recycle(path: Path) -> None:
+    """To the Recycle Bin (Windows), so a mistaken delete can be undone; elsewhere deleted."""
+    if not path.exists():
+        return
+    if sys.platform == "win32" and not os.environ.get("PODCASTER_NO_RECYCLE"):   # tests delete outright
+        import ctypes
+        from ctypes import wintypes as wt
+
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [("hwnd", wt.HWND), ("wFunc", wt.UINT), ("pFrom", wt.LPCWSTR), ("pTo", wt.LPCWSTR),
+                        ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wt.BOOL), ("hNameMappings", ctypes.c_void_p),
+                        ("lpszProgressTitle", wt.LPCWSTR)]
+        op = SHFILEOPSTRUCTW(wFunc=3, pFrom=str(path.resolve()) + "\0\0",   # FO_DELETE
+                             fFlags=0x0040 | 0x0010 | 0x0004 | 0x0400)    # ALLOWUNDO, NOCONFIRMATION, SILENT, NOERRORUI
+        if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0 and not path.exists():
+            return
+    if path.is_dir():
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        path.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------- the app's notes on a podcast (WORK/_app.json)
+def meta(w: Path) -> dict:
+    f = w / "_app.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    except ValueError:
+        return {}
+
+
+def set_meta(w: Path, **changes) -> dict:
+    m = meta(w)
+    m.update(changes)
+    (w / "_app.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
+    return m
+
+
+def source_preview(w: Path, limit: int = 6000) -> str:
+    """The imported text: source*.txt (a PDF's text) or, for .docx/.txt, the paragraphs the import made."""
+    src = next((w / n for n in ("source_he.txt", "source.txt") if (w / n).is_file()), None)
+    if src:
+        return src.read_text(encoding="utf-8", errors="replace")[:limit]
+    para = w / "clean" / "paragraphs.json"
+    try:
+        items = json.loads(para.read_text(encoding="utf-8")) if para.is_file() else []
+    except ValueError:
+        items = []
+    out, section = [], None
+    for it in items if isinstance(items, list) else []:
+        if it.get("section") and it.get("section") != section:
+            section = it["section"]
+            out.append(f"## {section}")
+        out.append(str(it.get("text", "")))
+        if sum(len(x) for x in out) > limit:
+            break
+    return "\n\n".join(out)[:limit]
+
+
+LANG_NAME = {"he": "Hebrew", "en": "English"}
+TITLE_LINE = re.compile(r"^\s*(?:\*\*|#+\s*)?\s*(?:TITLE|Title|title|כותרת|שם)\s*[:：]\s*(.+?)\s*(?:\*\*)?\s*$")
+
+
+def title_request(lang: str) -> str:
+    """Added to the copied prompt: the chat names the podcast on its first line (the tools' prompt itself is unchanged)."""
+    return (f"\n\n---\nOne more thing: on the very first line of your answer, before the script, write a short name for this "
+            f"podcast in {LANG_NAME.get(lang, 'Hebrew')}: at most 6 words, without the characters / \\ : * ? \" < > |, "
+            f"in exactly this form:\nTITLE: <the name>\nThen the script, as asked above.\n")
+
+
+VOICE_FILE = appenv.ROOT / "skills" / "author-voice.md"
+VOICE_PARTS = ("1", "2", "3", "6", "7", "8", "9")   # thinking, surface, core rules, delivery, blacklist, examples, self-check
+# (left out: 4 critical reading for study notes, 5 papers and emails: not for a podcast script)
+
+
+def voice_request() -> str:
+    """Added to the copied prompt when the author's voice is on (Settings, on by default): the parts of skills/author-voice.md
+    that shape a dialogue. The tools' prompt itself is unchanged; its rules win on any conflict."""
+    try:
+        text = VOICE_FILE.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    parts = re.split(r"(?m)^(?=## )", text)
+    keep = [p.strip() for p in parts if (m := re.match(r"## (\d+)\.", p)) and m.group(1) in VOICE_PARTS]
+    if not keep:
+        return ""
+    return ("\n\n---\nTHE VOICE OF THIS PODCAST. Write the dialogue the way the author of Podcaster thinks and talks, as described "
+            "below. It is a layer on top of everything above: every rule above still holds and wins on any conflict (no new facts, "
+            "quotes word for word, the lengths and checks). The examples show the moves; never copy their content or opinions into "
+            "the script.\n\n" + "\n\n".join(keep) + "\n")
+
+
+def split_title(text: str) -> tuple[str | None, str]:
+    """(the name from a "TITLE: ..." line, the script without it). Code fences around the whole answer are dropped too."""
+    lines = text.replace("\r\n", "\n").strip("\n").split("\n")
+    while lines and lines[0].strip().startswith("```"):
+        lines.pop(0)
+    while lines and lines[-1].strip().startswith("```"):
+        lines.pop()
+    title = None
+    for i, line in enumerate(lines[:5]):
+        m = TITLE_LINE.match(line)
+        if m:
+            title = m.group(1).strip().strip("\"'`*").strip() or None
+            del lines[i]
+            break
+    return title, "\n".join(lines).strip("\n") + "\n"
+
+
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def safe_filename(name: str, fallback: str = "podcast") -> str:
+    """A name Windows accepts as a file name: no \\ / : * ? " < > | or control characters, no trailing dot or space."""
+    s = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", name or "")
+    s = re.sub(r"\s+", " ", s).strip(" .")[:80].strip(" .")
+    if not s or s.lower() in RESERVED:
+        s = fallback
+    return s
+
+
+def parse_check(lines: list[str]) -> dict:
+    """flow.py check-dialogue's printout -> counts and the findings (each with its indented turn list)."""
+    items: list[dict] = []
+    for raw in lines:
+        if raw.startswith("$ ") or not raw.strip():
+            continue
+        m = re.match(r"^(ERROR|WARN)\b:?\s*(.*)$", raw)
+        if m:
+            items.append({"level": m.group(1), "text": m.group(2)})
+        elif raw.startswith((" ", "\t")) and items:
+            items[-1]["text"] += "\n" + raw.strip()
+        else:
+            items.append({"level": "info", "text": raw.strip()})
+    found = [i for i in items if i["level"] in ("ERROR", "WARN")]
+    return {"errors": sum(i["level"] == "ERROR" for i in found), "warnings": sum(i["level"] == "WARN" for i in found),
+            "items": found, "at": time.time()}
+
+
+def improvement_request(check: dict, lang: str) -> str:
+    """What the user pastes back into the same chat: the checker's findings and how to answer."""
+    must = [i["text"] for i in check.get("items", []) if i["level"] == "ERROR"]
+    could = [i["text"] for i in check.get("items", []) if i["level"] == "WARN"]
+    out = [f"A script checker read the script you wrote and found {len(must) + len(could)} things to improve. Fix them, keep "
+           f"everything else as it is, and send back the WHOLE corrected script in exactly the same format ([B0]... sections, "
+           f"\"A:\" / \"B:\" turns, and the same {{...}} marks), in {LANG_NAME.get(lang, 'Hebrew')}. Keep the first line "
+           f"\"TITLE: ...\" as it is. \"turn N\" counts the turns from the top of the script (1 = the first turn)."]
+    if must:
+        out += ["", "Must fix:"] + [f"- {x}" for x in must]
+    if could:
+        out += ["", "Suggestions (fix where it makes the script better; don't pad it to reach a number):"] + [f"- {x}" for x in could]
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- one article, several podcasts
+# What a podcast folder holds beside the article's processed text: the script, the audio, the app's notes. Everything else
+# (the upload, source*.txt, clean/, flow/, ocr/, settings.json, manifest.json) is the article, read once and reused.
+NOT_ARTICLE = {"dialogue", "audio_dialogue", "_app.json"}
+
+
+def copy_article(src: Path, dst: Path) -> None:
+    """The processed article of SRC into DST: no reading or OCR again."""
+    import shutil as sh
+    for item in src.iterdir():
+        if item.name in NOT_ARTICLE or item.suffix.lower() in (".mp3", ".bak"):
+            continue
+        target = dst / item.name
+        if item.is_dir():
+            sh.copytree(item, target, dirs_exist_ok=True)
+        else:
+            sh.copy2(item, target)
+
+
+def file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def upload_hash(w: Path) -> str | None:
+    """The uploaded file's SHA-256 (kept in _app.json; computed once for folders made before it was kept)."""
+    m = meta(w)
+    if m.get("source_sha256"):
+        return m["source_sha256"]
+    up = sorted((w / "_upload").glob("*")) if (w / "_upload").is_dir() else []
+    if not up:
+        return None
+    h = file_sha256(up[0])
+    set_meta(w, source_sha256=h)
+    return h
+
+
+# ---------------------------------------------------------------- the problem report (design-ui.md section 10)
+REPO_ISSUES = "https://github.com/edenlavi1-sketch/podcaster/issues/new"
+HEBREW_RUN = re.compile(r"[\u0590-\u05ff][\u0590-\u05ff\s\"'.,:;!?()-]{2,}")
+QUOTED = re.compile(r"(?<!\w)(['\"“„])(?!<path>)[^'\"”\n]{3,}(['\"”])(?!\w)")   # not the apostrophe in "can't"
+
+
+PATH_START = re.compile(r"(%USERPROFILE%|\b[A-Za-z]:[\\/]|\\\\[\w.-]+\\)")
+
+
+def scrub(line: str) -> str:
+    """What a report may hold of a log line: no keys, no user name, no file names, no text from the lesson or the script."""
+    line = re.sub(r"AIza[\w-]{20,}|sk-[\w-]{20,}|[A-Za-z0-9_-]{40,}", "[key]", line)
+    home = str(Path.home())
+    line = line.replace(home, "%USERPROFILE%").replace(home.replace("\\", "/"), "%USERPROFILE%")
+    pos = 0
+    while (m := PATH_START.search(line, pos)):   # every path (names may hold spaces): keep only its kind of file
+        start = m.start()
+        quote = line[start - 1] if start and line[start - 1] in "\"'" else None
+        if quote:   # 'C:\...\x.pdf': up to the closing quote
+            end = line.find(quote, start)
+        else:       # C:\...\x.pdf: message  -> up to ": " or a quote, else the end of the line
+            end = min([k for k in (line.find(": ", start), line.find("'", start), line.find('"', start)) if k != -1] or [-1])
+        end = len(line) if end == -1 else end
+        ext = re.search(r"\.(\w{2,4})\s*$", line[start:end])
+        rep = "<path>" + (f".{ext.group(1)}" if ext else "")
+        line = line[:start] + rep + line[end:]
+        pos = start + len(rep)
+    line = QUOTED.sub(r"\1[text]\2", line)
+    line = HEBREW_RUN.sub("[text]", line)
+    return line[:300]
+
+
+# ---------------------------------------------------------------- this PC's processor and graphics (shown in the setup)
+# Kept in machine.json beside the settings, so later the app can tell which local voice AI this PC can run (tbd.md).
+# Win32_VideoController.AdapterRAM stops at 4 GB (a 32-bit field); the display driver's registry entry has the real size.
+MACHINE_PS = r"""
+$ErrorActionPreference = 'SilentlyContinue'
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$cs = Get-CimInstance Win32_ComputerSystem
+$reg = @{}
+Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' |
+  ForEach-Object { if ($_.DriverDesc) { $reg[$_.DriverDesc] = $_.'HardwareInformation.qwMemorySize' } }
+$gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
+  $m = $reg[$_.Name]; if (-not $m) { $m = $_.AdapterRAM }
+  [pscustomobject]@{ name = $_.Name; vram = [int64]$m; driver = $_.DriverVersion } })
+[pscustomobject]@{ cpu = $cpu.Name.Trim(); cores = $cpu.NumberOfCores; threads = $cpu.NumberOfLogicalProcessors;
+  ram = [int64]$cs.TotalPhysicalMemory; gpus = $gpus } | ConvertTo-Json -Depth 4 -Compress
+"""
+
+
+def detect_machine() -> dict:
+    """CPU, cores, RAM and each graphics adapter with its memory (bytes). Windows only; elsewhere the CPU name alone."""
+    info = {"cpu": platform.processor() or platform.machine(), "cores": os.cpu_count(), "threads": os.cpu_count(), "ram": 0, "gpus": []}
+    if sys.platform == "win32":
+        try:
+            ps = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+            out = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", MACHINE_PS], capture_output=True,
+                                 text=True, timeout=30, creationflags=NO_WINDOW).stdout
+            got = json.loads(out)
+            got["gpus"] = got.get("gpus") or []
+            info.update({k: v for k, v in got.items() if v not in (None, "")})
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    info["checked"] = time.strftime("%Y-%m-%d")
+    return info
+
+
+def machine_info(again: bool = False) -> dict:
+    f = store.settings_dir() / "machine.json"
+    if not again and f.is_file():
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            pass
+    info = detect_machine()
+    f.write_text(json.dumps(info, indent=1, ensure_ascii=False), encoding="utf-8")
+    return info
+
+
+def machine_line(m: dict) -> str:
+    gb = lambda b: f"{b / 2 ** 30:.0f} GB" if b else "?"   # noqa: E731
+    gpus = "; ".join(f"{g.get('name') or '?'} ({gb(g.get('vram') or 0)})" for g in m.get("gpus") or []) or "?"
+    return f"CPU: {m.get('cpu') or '?'} ({m.get('cores')} cores, {m.get('threads')} threads) · RAM: {gb(m.get('ram') or 0)} · GPU: {gpus}"
+
+
+def problem_report(job: "Job", step: str, extras_ids: list[str]) -> str:
+    version = "development (repo checkout)"
+    info = appenv.ROOT / "build-info.json"
+    if info.is_file():
+        try:
+            version = json.loads(info.read_text(encoding="utf-8")).get("built", version)
+        except ValueError:
+            pass
+    tail = [scrub(ln) for ln in job.lines if not ln.startswith("$ ")][-40:]
+    return "\n".join([
+        f"Step: {step} ({job.title})", f"Exit code: {job.code}", f"App build: {version}",
+        f"Windows: {platform.platform()}", f"Python: {platform.python_version()}", machine_line(machine_info()),
+        f"Layout: {'app folder' if appenv.layout()['python'] else 'repo checkout'}",
+        f"Extra tools: {', '.join(extras_ids) or 'none'}", "", "Last lines (names, paths, keys and text removed):", *tail])
+
+
+# ---------------------------------------------------------------- the public counter (design-ui.md 10.4)
+def form_config() -> dict:
+    try:
+        return json.loads(Path(os.environ.get("PODCASTER_COUNTER_CONFIG") or HERE / "counter.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def post_form(fields: dict, done=None) -> bool:
+    """One row on the project's Google Form, in the background. False when no form is set (app/counter.json)."""
+    cfg = form_config()
+    if not cfg.get("form_url"):
+        return False
+
+    def send() -> None:
+        try:
+            urllib.request.urlopen(urllib.request.Request(cfg["form_url"], data=urllib.parse.urlencode(fields).encode(),
+                                                          method="POST"), timeout=20).close()
+            if done:
+                done()
+        except (urllib.error.URLError, OSError):
+            pass
+    threading.Thread(target=send, daemon=True).start()
+    return True
+
+
+def count_podcast(w: Path) -> None:
+    """One more finished podcast on the project's public counter: the form's "event" gets the word "podcast" and nothing
+    else (no name, no text, no language). Once per podcast, only with the user's setting on and a form set in
+    app/counter.json. A failure (offline) is retried on the next finished podcast."""
+    cfg = form_config()
+    if not (cfg.get("field") and store.load().get("count_podcasts")) or meta(w).get("counted"):
+        return
+    post_form({cfg["field"]: "podcast"}, done=lambda: set_meta(w, counted=True))
+
+
+def send_rating(stars: float, comment: str) -> bool:
+    """A rating row: event "rating", the stars (0.5-5), and the words the user typed (shown to them before sending)."""
+    cfg = form_config()
+    if not (cfg.get("field") and cfg.get("rating_field")):
+        return False
+    fields = {cfg["field"]: "rating", cfg["rating_field"]: f"{stars:g}"}
+    if comment and cfg.get("comment_field"):
+        fields[cfg["comment_field"]] = comment[:2000]
+    return post_form(fields)
+
+
+def can_send_report() -> bool:
+    cfg = form_config()
+    return bool(cfg.get("form_url") and cfg.get("field") and cfg.get("report_field"))
+
+
+def send_report(report: str) -> bool:
+    """A problem report row: event "report" and the cleaned report the user saw (problem_report), only on their press."""
+    cfg = form_config()
+    if not can_send_report():
+        return False
+    return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
+
+
+RUNNABLE = {"import", "reuse_from", "prompt", "save", "check", "audio"}
+STEP_OF = {"import": 1, "reuse_from": 1, "prompt": 2, "save": 3, "check": 3, "audio": 4}
+
+
+def tools(name: str, *args) -> list[str]:
+    return appenv.tool_cmd(name, *[str(a) for a in args])
+
+
+def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
+    """Start one step of a podcast -> its job. Used by the page (the handler) and by quick mode on the server.
+    Raises ValueError("empty" | "nokey" | "noupload"), LookupError, RuntimeError (busy)."""
+    s = store.load()
+    app.next_where = {"step": STEP_OF[action], "work": w.name}
+    prompt = tools("run_pipeline.py", "prompt", "--work", w, "--language", s["podcast_lang"])
+    record_check = lambda job: set_meta(w, check={**parse_check(job.lines),   # noqa: E731
+                                                  "script_mtime": app.dialogue_file(w).stat().st_mtime})
+    record_check.always = True   # the check exits 1 when it finds errors: record them anyway
+    if action == "reuse_from":   # this upload is a file read before: take that podcast's processed article
+        source = b.get("source", "")
+        if source.startswith(LIBRARY + "/"):   # a deleted podcast's read article: only a folder right in the library
+            lib = (app.output() / LIBRARY).resolve()
+            src = (lib / source.split("/", 1)[1]).resolve()
+            if src.parent != lib or not src.is_dir():
+                raise LookupError(f"no read article named {source!r}")
+        else:
+            src = app.work(source)
+        copy_article(src, w)
+        set_meta(w, reused_from=src.name)
+        return app.start("Making the prompt", prompt, w)
+    if action == "import":
+        d = app.detail(w)
+        if not d["upload"]:
+            raise ValueError("noupload")
+        src = w / "_upload" / d["upload"]
+        pages = ["--pages", b["pages"]] if b.get("pages") else []
+        # the paths of current-workflow.md, step 1: a Hebrew PDF (text layer or scan) is read page by page by
+        # pdf_text_layer.py; an English scan goes through `source` (OCR, clean, index) and then `flow.py batches`
+        hebrew = b.get("doc_lang", "he" if d["pdf"] and d["pdf"].get("hebrew_text") else "en") == "he"
+        if d["pdf"] and hebrew:
+            return app.start("Reading the Hebrew PDF (OCR)",
+                             tools("pdf_text_layer.py", src, "--out", w / "source_he.txt", "--lang", "heb+eng", *pages,
+                                   *(["--repair"] if b.get("repair") else [])),
+                             w, extra=[tools("run_pipeline.py", "import", w / "source_he.txt", "--work", w, "--force"), prompt])
+        if d["pdf"] and d["pdf"]["scan"]:
+            return app.start("Reading the scan (OCR)", tools("run_pipeline.py", "source", src, "--work", w, "--lang", "eng"),
+                             w, extra=[tools("flow.py", "batches", w), prompt])
+        args = ["import", src, "--work", w, *pages, "--force"]
+        if src.suffix.lower() == ".pdf" and b.get("repair"):
+            args.append("--repair")
+        return app.start("Importing the text", tools("run_pipeline.py", *args), w, extra=[prompt])
+    if action == "prompt":
+        return app.start("Making the prompt", prompt, w)
+    if action == "save":   # the chat's answer: its "TITLE:" line names the podcast, the rest is the script
+        f = app.dialogue_file(w)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        title, text = split_title(b.get("text") or "")
+        if len(text.strip()) < 20:
+            raise ValueError("empty")
+        if title:
+            set_meta(w, title=title)
+        if f.is_file():
+            shutil.copy2(f, f.with_suffix(".txt.bak"))
+        f.write_text(text, encoding="utf-8")
+        set_meta(w, anyway=None)   # a new script is checked afresh
+        if meta(w).get("sample"):   # a new script: the old sample doesn't fit it any more
+            (w / "audio_dialogue" / "sample.mp3").unlink(missing_ok=True)
+            set_meta(w, sample=None, sample_script=None)
+        return app.start("Checking the script", tools("flow.py", "check-dialogue", w), w, then=record_check)
+    if action == "check":
+        return app.start("Checking the script", tools("flow.py", "check-dialogue", w), w, then=record_check)
+    if action == "audio":
+        if not store.keys():
+            raise ValueError("nokey")
+        args = ["dialogue", "--work", w, "--language", s["podcast_lang"], "--voice-a", s["voice_a"], "--voice-b", s["voice_b"]]
+        if b.get("sections"):
+            args += ["--sections", b["sections"]]
+        if b.get("listen_check"):
+            args.append("--check")
+
+        def finish(job, w=w, sample=bool(b.get("sections"))):
+            made = w / "audio_dialogue" / f"{app.dialogue_file(w).stem}_gemini.mp3"
+            if not made.is_file():
+                return
+            if sample:   # a sample of the full podcast: its first parts, kept apart from the finished file
+                shutil.copy2(made, w / "audio_dialogue" / "sample.mp3")
+                set_meta(w, sample="sample.mp3", sample_script=script_sha(app.dialogue_file(w)))
+                return
+            # the finished podcast, named by the chat, next to its folders; a copy in the chosen folder (Google Drive...)
+            m = meta(w)
+            final = safe_filename(m.get("title") or "", w.name) + ".mp3"
+            shutil.copy2(made, w / final)
+            set_meta(w, final=final, quota_until=None)
+            copy_out(w, final)
+            count_podcast(w)
+            notify("Podcaster", f"Your podcast is ready: {m.get('title') or w.name}")
+        return app.start("Making the audio", tools("run_pipeline.py", *args), w, then=finish)
+    raise LookupError(f"unknown action {action}")
+
+
+def copy_out(w: Path, final: str) -> None:
+    """The finished podcast also into the user's chosen folder (a Google Drive / OneDrive folder reaches the phone)."""
+    target = store.load().get("copy_to")
+    if not target:
+        return
+    m = meta(w)
+    dst = Path(target) / "Podcaster" / safe_filename(m.get("course") or "", "")
+    try:
+        dst.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(w / final, dst / final)
+        set_meta(w, copied_to=str(dst / final))
+    except OSError:
+        set_meta(w, copied_to=None)
+
+
+def slug(name: str) -> str:
+    """A folder name from a file name: letters (any script), digits and dashes."""
+    stem = unicodedata.normalize("NFKC", Path(name).stem).strip().lower()
+    s = re.sub(r"[^\w]+", "-", stem, flags=re.UNICODE).strip("-_")
+    return s[:60] or "lesson"
+
+
+def pdf_info(path: Path) -> dict:
+    """Pages, and whether it has a text layer (else it's a scan and needs OCR)."""
+    try:
+        import pymupdf
+    except ImportError:
+        return {"pages": None, "scan": False}
+    try:
+        doc = pymupdf.open(str(path))
+    except Exception:   # a damaged file: the import will say so, in its step
+        return {"pages": None, "scan": False, "hebrew_text": False}
+    with doc:
+        n = doc.page_count
+        sample = [doc[i] for i in range(min(n, 5))]
+        chars = sum(len(p.get_text().strip()) for p in sample)
+        hebrew = sum(1 for p in sample for ch in p.get_text() if "֐" <= ch <= "׿")
+    return {"pages": n, "scan": chars < 200 * max(1, len(sample)) // 4, "hebrew_text": hebrew > chars * 0.3 if chars else False}
+
+
+def test_key(key: str) -> tuple[bool, str]:
+    """Lists the Gemini models with KEY: a free call that uses none of the day's audio requests."""
+    req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+                                 headers={"x-goog-api-key": key.strip()})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status == 200, "ok"
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        if "API_KEY_INVALID" in body or e.code == 400:
+            return False, "invalid"
+        if "location" in body.lower() or "region" in body.lower():
+            return False, "region"
+        return False, f"http {e.code}"
+    except (urllib.error.URLError, OSError):
+        return False, "offline"
+
+
+NET = {"at": 0.0, "result": None}
+NET_LOCK = threading.Lock()
+
+
+def net_status(again: bool = False) -> dict:
+    """appenv.internet(), kept for a minute when fine and 15 seconds when not, so the page can ask on every refresh. One
+    check at a time: a second caller waits for the running one and gets its answer."""
+    with NET_LOCK:
+        r = NET["result"]
+        if again or r is None or time.time() - NET["at"] > (60 if r["ok"] else 15):
+            NET["result"], NET["at"] = appenv.internet(), time.time()
+        return NET["result"] | {"age": round(time.time() - NET["at"])}
+
+
+# ---------------------------------------------------------------- HTTP
+def make_handler(app: App):
+    tools = lambda name, *args: appenv.tool_cmd(name, *[str(a) for a in args])  # noqa: E731
+
+    class H(BaseHTTPRequestHandler):
+        server_version = "Podcaster"
+
+        def log_message(self, *a):   # quiet
+            pass
+
+        # ---- helpers
+        def send(self, code: int, body, ctype="application/json; charset=utf-8"):
+            data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def send_file(self, f: Path, ctype: str):
+            """A file, or the part a player asks for (HTTP Range): seeking and resuming need it."""
+            size = f.stat().st_size
+            m = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+            start, end = 0, size - 1
+            if m and (m.group(1) or m.group(2)):
+                if m.group(1):
+                    start, end = int(m.group(1)), int(m.group(2)) if m.group(2) else size - 1
+                else:   # the last N bytes
+                    start = max(0, size - int(m.group(2)))
+                end = min(end, size - 1)
+                if start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return None
+            with f.open("rb") as fh:
+                fh.seek(start)
+                data = fh.read(end - start + 1)
+            self.send_response(206 if m and (m.group(1) or m.group(2)) else 200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(len(data)))
+            if m and (m.group(1) or m.group(2)):
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            self.wfile.write(data)
+            return None
+
+        def body(self) -> dict:
+            """The JSON body, read once. Every POST except an upload reads it first, even when unused: a connection closed with
+            unread data in it is reset by Windows, and the page then sees an error instead of the answer."""
+            if not hasattr(self, "_body"):
+                n = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(n) if n else b""
+                try:
+                    self._body = json.loads(raw or b"{}")
+                except ValueError:
+                    self._body = {}
+            return self._body
+
+        def authorised(self) -> bool:
+            return app.token_ok(self.headers.get("X-Token", ""))
+
+        # ---- GET
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path)
+            p, q = u.path, urllib.parse.parse_qs(u.query)
+            if not p.startswith("/api/"):
+                f = (UI / (p.lstrip("/") or "index.html")).resolve()
+                if f.parent != UI.resolve() or not f.is_file():
+                    return self.send(404, {"error": "not found"})
+                return self.send(200, f.read_bytes(), (mimetypes.guess_type(f.name)[0] or "text/plain") + "; charset=utf-8")
+            if p.startswith("/api/voicefile/"):   # a voice sample (wav), for <audio>: the token in the address
+                if not app.token_ok(q.get("t", [""])[0]):
+                    return self.send(403, {"error": "token"})
+                f = voice_sample_path(urllib.parse.unquote(p.rsplit("/", 1)[1]), store.load()["podcast_lang"])
+                return self.send_file(f, "audio/wav") if f else self.send(404, {"error": "no sample"})
+            if p.startswith("/api/audio/"):   # <audio> can't send headers: the token comes in the address
+                if not app.token_ok(q.get("t", [""])[0]):
+                    return self.send(403, {"error": "token"})
+                _, _, name, fname = p.split("/", 4)[1:]
+                w = app.work(urllib.parse.unquote(name))
+                f = (w / "audio_dialogue" / urllib.parse.unquote(fname)).resolve()
+                if not f.is_file():   # the finished file sits in the podcast's own folder
+                    f = (w / urllib.parse.unquote(fname)).resolve()
+                if f.parent not in ((w / "audio_dialogue").resolve(), w) or not f.is_file() or f.suffix != ".mp3":
+                    return self.send(404, {"error": "not found"})
+                return self.send_file(f, "audio/mpeg")
+            if not self.authorised():
+                return self.send(403, {"error": "token"})
+            try:
+                if p == "/api/machine":   # this PC's processor and graphics; ?again=1 looks again
+                    return self.send(200, machine_info(again=q.get("again", [""])[0] == "1"))
+                if p == "/api/net":   # can this PC reach Gemini (and the downloads)? ?again=1 checks now
+                    return self.send(200, net_status(again=q.get("again", [""])[0] == "1"))
+                if p == "/api/state":
+                    s = store.load()
+                    import main as appmain
+                    return self.send(200, {"settings": s, "keys": [store.masked(k) for k in store.keys()],
+                                           "extras": extras.status(), "plan": appmain.plan(app.env()),
+                                           "folders": store.output_choices(), "drive": drive_folder(),
+                                           "phone": app.phone_url,
+                                           "works": app.works(), "app_dir": str(appenv.ROOT),
+                                           "job": app.current.state(10**9) if app.current else None,
+                                           "download": (app.download.state(10**9) | {"progress": download_progress(app.download)}
+                                                        if app.download else None),
+                                           "bin": len(bin_items(app.output())),
+                                           "layout": "app" if appenv.layout()["python"] else "repo"})
+                if p == "/api/voices":
+                    lang = store.load()["podcast_lang"]
+                    return self.send(200, {"voices": [{"name": n, "style": st, "sample": bool(voice_sample_path(n, lang))}
+                                                      for n, st in VOICES], "featured": 8})
+                if p == "/api/search":   # the words in titles, courses, tags and scripts
+                    needle = (q.get("q", [""])[0]).strip().lower()
+                    hits = []
+                    for d in app.works():
+                        hay = " ".join([d["name"], d.get("title") or "", d.get("course") or "", " ".join(d.get("tags") or [])])
+                        dlg = app.dialogue_file(app.output() / d["name"])
+                        if needle and (needle in hay.lower() or (dlg.is_file() and needle in dlg.read_text(
+                                encoding="utf-8-sig", errors="replace").lower())):
+                            hits.append(d["name"])
+                    return self.send(200, {"names": hits})
+                if p == "/api/bin":
+                    return self.send(200, {"bin": bin_items(app.output())})
+                m = re.fullmatch(r"/api/work/([^/]+)", p)
+                if m:
+                    return self.send(200, app.detail(app.work(urllib.parse.unquote(m.group(1)))))
+                m = re.fullmatch(r"/api/work/([^/]+)/prompt", p)
+                if m:
+                    f = app.work(urllib.parse.unquote(m.group(1))) / "dialogue" / "prompt.md"
+                    text = f.read_text(encoding="utf-8") if f.is_file() else ""
+                    s = store.load()
+                    voice = voice_request() if s["author_voice"] else ""
+                    return self.send(200, {"text": text + voice + title_request(s["podcast_lang"]) if text else ""})
+                m = re.fullmatch(r"/api/work/([^/]+)/improve", p)
+                if m:
+                    w = app.work(urllib.parse.unquote(m.group(1)))
+                    check = app.summary(w).get("check") or {}
+                    return self.send(200, {"text": improvement_request(check, store.load()["podcast_lang"]) if check else ""})
+                m = re.fullmatch(r"/api/job/(\w+)", p)
+                if m:
+                    job = app.jobs.get(m.group(1))
+                    return self.send(200, job.state(int(q.get("since", ["0"])[0])) if job else {"error": "no job"})
+                return self.send(404, {"error": "not found"})
+            except LookupError as e:
+                return self.send(404, {"error": str(e)})
+
+        # ---- POST
+        def do_POST(self):
+            p = urllib.parse.urlparse(self.path).path
+            name = urllib.parse.unquote(self.headers.get("X-Filename", ""))
+            if p != "/api/upload" or not self.authorised() or Path(name).suffix.lower() not in SOURCE_KINDS:
+                self.body() if p != "/api/upload" else self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if not self.authorised():
+                return self.send(403, {"error": "token"})
+            try:
+                if p == "/api/upload":
+                    return self.upload()
+                if p == "/api/settings":
+                    return self.send(200, store.save(self.body()))
+                if p == "/api/keys/test":
+                    ok, why = test_key(self.body().get("key", ""))
+                    return self.send(200, {"ok": ok, "why": why})
+                if p == "/api/keys/add":
+                    key = self.body().get("key", "").strip()
+                    if key and key not in store.keys():
+                        store.set_keys(store.keys() + [key])
+                    return self.send(200, {"keys": [store.masked(k) for k in store.keys()]})
+                if p == "/api/keys/remove":
+                    i = int(self.body()["index"])
+                    ks = store.keys()
+                    store.set_keys(ks[:i] + ks[i + 1:])
+                    return self.send(200, {"keys": [store.masked(k) for k in store.keys()]})
+                if p == "/api/voices/sample":   # one Gemini request, once per voice and language; kept afterwards
+                    voice = self.body().get("voice", "")
+                    if voice not in dict(VOICES):
+                        return self.send(400, {"error": "voice"})
+                    lang = store.load()["podcast_lang"]
+                    if not voice_sample_path(voice, lang):
+                        if not store.keys():
+                            return self.send(400, {"error": "nokey"})
+                        try:
+                            make_voice_sample(voice, lang, store.keys()[0])
+                        except (SystemExit, Exception) as e:   # the tool's call exits on API errors
+                            return self.send(502, {"error": f"sample failed: {str(e)[:200]}"})
+                    return self.send(200, {"ok": True})
+                if p == "/api/phone":
+                    if self.body().get("on"):
+                        return self.send(200, {"url": app.phone_on()})
+                    app.phone_off()
+                    return self.send(200, {"url": ""})
+                if p == "/api/bin/restore":
+                    return self.send(200, {"work": restore_from_bin(app.output(), self.body().get("id", ""))})
+                if p in ("/api/bin/delete", "/api/bin/empty"):   # forever (Windows' Recycle Bin still gets it)
+                    root = (app.output() / BIN).resolve()
+                    ids = [self.body().get("id", "")] if p == "/api/bin/delete" else [x["id"] for x in bin_items(app.output())]
+                    for item_id in ids:
+                        item = (root / item_id).resolve()
+                        if item.parent == root and item.is_dir():
+                            recycle(item)
+                    return self.send(200, {"bin": bin_items(app.output())})
+                if p == "/api/setup/done":
+                    return self.send(200, store.save({"setup_done": True}))
+                if p.startswith("/api/extras/"):
+                    app.next_where = {"step": "extras"}
+                if p == "/api/extras/install":
+                    ids = [i for i in self.body().get("ids", []) if i in extras.EXTRAS]
+                    if not ids:
+                        return self.send(400, {"error": "nothing chosen"})
+                    job = app.start("Downloading the extra tools", [sys.executable, str(HERE / "extras.py"), "install", *ids],
+                                    appenv.ROOT, background=True)
+                    return self.send(200, job.state())
+                if p == "/api/extras/find":
+                    job = app.start("Looking for the extra tools on this PC", [sys.executable, str(HERE / "extras.py"), "find"],
+                                    appenv.ROOT)
+                    return self.send(200, job.state())
+                if p == "/api/doctor":
+                    app.next_where = {"step": "check"}
+                    if app.download and app.download.ended is None:   # the check tests the new tools too: after them
+                        return self.send(409, {"error": "downloading"})
+                    job = app.start("Self-check", [sys.executable, str(HERE / "main.py"), "--doctor"], appenv.ROOT)
+                    return self.send(200, job.state())
+                if p == "/api/open":
+                    b = self.body()
+                    target = app.work(b["work"]) if b.get("work") else app.output()
+                    if b.get("sub"):
+                        target = target / b["sub"]
+                    os.startfile(str(target))   # noqa: S606 (Windows only, by design)
+                    return self.send(200, {"ok": True})
+                if p.startswith("/api/job/") and p.endswith("/cancel"):
+                    job = app.jobs.get(p.split("/")[3])
+                    if job:
+                        job.cancel()
+                    return self.send(200, {"ok": True})
+                m = re.fullmatch(r"/api/job/(\w+)/report(/send)?", p)
+                if m:   # .../report: the report to show; .../report/send: the same report to the author's form
+                    job = app.jobs.get(m.group(1))
+                    if not job:
+                        return self.send(404, {"error": "no job"})
+                    report = problem_report(job, self.body().get("step", "?"), [x["id"] for x in extras.status() if x["installed"]])
+                    if m.group(2):
+                        return self.send(200, {"sent": send_report(report)})
+                    title = f"Problem: {job.title} (exit {job.code})"
+                    url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": title, "labels": "bug", "body": report[:6000]})
+                    return self.send(200, {"text": report, "issue_url": url, "can_send": can_send_report()})
+                if p == "/api/quit":
+                    self.send(200, {"ok": True})
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                    return None
+                m = re.fullmatch(r"/api/work/([^/]+)/(\w+)", p)
+                if m:
+                    return self.work_action(app.work(urllib.parse.unquote(m.group(1))), m.group(2), self.body())
+                return self.send(404, {"error": "not found"})
+            except LookupError as e:
+                return self.send(404, {"error": str(e)})
+            except RuntimeError as e:
+                return self.send(409, {"error": str(e)})
+
+        def upload(self):
+            name = urllib.parse.unquote(self.headers.get("X-Filename", "lesson.txt"))
+            if Path(name).suffix.lower() not in SOURCE_KINDS:
+                return self.send(400, {"error": "Use a .pdf, .docx or .txt file"})
+            base = slug(name)
+            w = app.output() / base
+            k = 2
+            while w.exists():
+                w = app.output() / f"{base}-{k}"
+                k += 1
+            (w / "_upload").mkdir(parents=True)
+            dest = w / "_upload" / Path(name).name
+            left = int(self.headers.get("Content-Length") or 0)
+            h = hashlib.sha256()
+            with dest.open("wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    h.update(chunk)
+                    left -= len(chunk)
+            set_meta(w, source_sha256=h.hexdigest(), source_name=Path(name).name,
+                     mode="quick" if store.load()["quick_mode"] else "detailed")   # quick: only what needs the user
+            app.advance(w)   # quick mode reads the file at once
+            return self.send(200, app.detail(w))
+
+        def work_action(self, w: Path, action: str, b: dict):
+            if action in RUNNABLE:   # the same steps quick mode starts by itself (App.run_action)
+                set_meta(w, quick_failed=None)   # the user acted: quick mode may go on
+                try:
+                    job = app.run_action(w, action, b)
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
+                return self.send(200, {**job.state(), **({"title": meta(w).get("title")} if action == "save" else {})})
+            if action == "retry":   # quick mode: go on after a failure the user has seen, or after adding a key
+                set_meta(w, quick_failed=None, quota_until=None)
+                app.advance(w)
+                return self.send(200, {"ok": True})
+            if action == "anyway":   # quick mode: make the podcast although the check found must-fix items
+                set_meta(w, anyway=True, quick_failed=None)
+                app.advance(w)
+                return self.send(200, {"ok": True})
+            if action == "organise":   # a course and tags, for the podcasts page
+                tags = [x.strip() for x in str(b.get("tags", "")).split(",") if x.strip()][:12]
+                set_meta(w, course=(b.get("course") or "").strip()[:80] or None, tags=tags)
+                return self.send(200, app.detail(w))
+            if action == "listened":
+                set_meta(w, listened=bool(b.get("value")))
+                return self.send(200, {"ok": True})
+            s = store.load()
+            app.next_where = {"step": {"import": 1, "reuse_from": 1, "prompt": 2, "save": 3, "check": 3, "audio": 4,
+                                       "another": 2}.get(action), "work": w.name}
+            if action == "mode":   # quick (only what needs the user) or detailed (every step)
+                set_meta(w, mode="quick" if b.get("mode") == "quick" else "detailed")
+                return self.send(200, app.detail(w))
+            if action == "rename":   # the podcast's name; its finished file follows it
+                title = (b.get("title") or "").strip()
+                if not title:
+                    return self.send(400, {"error": "empty"})
+                m0 = meta(w)
+                if m0.get("final") and (w / m0["final"]).is_file():
+                    new = safe_filename(title, w.name) + ".mp3"
+                    if new != m0["final"]:
+                        (w / m0["final"]).replace(w / new)
+                        set_meta(w, final=new)
+                set_meta(w, title=title)
+                return self.send(200, app.detail(w))
+            if action == "rate":   # 0.5 to 5 stars, halves allowed; words asked for under 4
+                try:
+                    stars = float(b.get("stars"))
+                except (TypeError, ValueError):
+                    return self.send(400, {"error": "stars"})
+                if not (0.5 <= stars <= 5 and (stars * 2).is_integer()):
+                    return self.send(400, {"error": "stars"})
+                comment = (b.get("comment") or "").strip()
+                set_meta(w, rating=stars, rating_comment=comment, rated_at=time.time())
+                return self.send(200, {"ok": True, "sent": send_rating(stars, comment)})
+            if action == "delete":
+                if app.current and app.current.ended is None and app.current.cwd == w:
+                    raise RuntimeError("busy: a job of this podcast is running")
+                if b.get("what") == "audio":   # the audio only, to the bin: the podcast and its script stay
+                    to_bin(app.output(), w, "audio")
+                    return self.send(200, app.detail(w))
+                # the whole podcast: its read article stays in the library, so the same file isn't read again
+                if (w / "clean" / "paragraphs.json").is_file():
+                    m0 = meta(w)
+                    key = upload_hash(w) or ("folder-" + w.name)
+                    lib = app.output() / LIBRARY / key
+                    lib.mkdir(parents=True, exist_ok=True)
+                    copy_article(w, lib)
+                    set_meta(lib, source_sha256=m0.get("source_sha256") or upload_hash(w), title=m0.get("title"),
+                             source_name=m0.get("source_name"), deleted_from=w.name)
+                to_bin(app.output(), w, "podcast")
+                return self.send(200, {"ok": True})
+            if action == "another":   # a new podcast from the same article: its text is not read again
+                base = re.sub(r"-\d+$", "", w.name)
+                k, new = 2, None
+                while new is None or new.exists():
+                    new = app.output() / f"{base}-{k}"
+                    k += 1
+                new.mkdir()
+                copy_article(w, new)
+                set_meta(new, reused_from=w.name, source_sha256=meta(w).get("source_sha256"),
+                         mode=meta(w).get("mode") or "detailed")   # the new podcast keeps its parent's mode
+                job = app.start("Making the prompt", tools("run_pipeline.py", "prompt", "--work", new, "--language",
+                                                           s["podcast_lang"]), new)
+                return self.send(200, {**job.state(), "work": new.name})
+            return self.send(404, {"error": f"unknown action {action}"})
+
+    return H
+
+
+def serve(port: int = 0, open_browser: bool = True) -> None:
+    app = App()
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+    url = f"http://127.0.0.1:{httpd.server_address[1]}/#t={app.token}"
+    threading.Thread(target=app.scheduler, daemon=True).start()   # quick mode and the daily-limit wait go on by themselves
+    print(f"Podcaster is running at {url}", flush=True) if sys.stdout else None
+    if open_browser:
+        import webbrowser
+        webbrowser.open(url)
+    try:
+        httpd.serve_forever()
+    finally:
+        app.phone_off()
+        if app.current:
+            app.current.cancel()

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Podcaster</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topbar-progress" aria-hidden="true"></div>
+<header class="top">
+  <button class="brand" data-go="home" type="button"><img src="icon.svg" alt="" width="28" height="28"> Podcaster</button>
+  <nav id="topnav">
+    <button data-go="home" type="button" data-t="nav_home">Podcasts</button>
+    <button id="dlbadge" data-go="settings" type="button" class="dlbadge" hidden></button>
+    <button id="navbin" data-go="bin" type="button" title="Bin">🗑 Bin</button>
+    <button data-go="settings" type="button" data-t="nav_settings">Settings</button>
+  </nav>
+</header>
+
+<div id="netbar" class="netbar" role="alert" hidden><span id="nettext"></span><button id="netretry" type="button" class="ghost small">Check again</button></div>
+
+<main id="view"></main>
+
+<section id="jobbar" class="jobbar" hidden>
+  <div class="jobhead">
+    <span class="spinner" aria-hidden="true"></span>
+    <strong id="jobtitle"></strong>
+    <span id="jobtime" class="muted"></span>
+    <span class="spacer"></span>
+    <button id="jobtoggle" type="button" class="ghost" data-t="job_log">Details</button>
+    <button id="jobcancel" type="button" class="ghost danger" data-t="cancel">Cancel</button>
+  </div>
+  <pre id="joblog" class="log" hidden></pre>
+</section>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

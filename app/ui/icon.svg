@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Podcaster</title>
+  <!-- "Turns": a short waveform whose bars switch colour halfway, one host handing over to the other (the author's pick, 2026-12-21) -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1f3f36"/>
+  <g stroke-linecap="round" stroke-width="5.5">
+    <path d="M12 28v8" stroke="#f6f4ef"/><path d="M20 20v24" stroke="#f6f4ef"/><path d="M28 24v16" stroke="#f6f4ef"/>
+    <path d="M36 16v32" stroke="#f0b44c"/><path d="M44 23v18" stroke="#f0b44c"/><path d="M52 28v8" stroke="#f0b44c"/>
+  </g>
+</svg>

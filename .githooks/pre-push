@@ -1,0 +1,51 @@
+#!/bin/sh
+# The automatic part of the pre-push checklist (checklists.md). Turned on once per clone with:
+#   git config core.hooksPath .githooks
+# Skip it once (not recommended) with: git push --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+PY="${PYTHON:-python}"
+
+ZERO=0000000000000000000000000000000000000000
+echo "pre-push 1/4: no Gemini key in the tracked files (tests included)"
+if git grep -qE "AIza[0-9A-Za-z_-]{35}" -- .; then
+  git grep -nE "AIza[0-9A-Za-z_-]{35}" -- .
+  echo "pre-push: a key-like string is tracked. Push stopped."; exit 1
+fi
+
+# The repository is public (CLAUDE.md). Words that must never go out (names, emails, private paths) are listed one per line in
+# .git/info/private-words: a local file, never committed, so the list itself stays private.
+echo "pre-push 2/4: no private word in the files, and only GitHub noreply emails in the commits"
+WORDS="$(git rev-parse --git-dir)/info/private-words"
+PAT=""
+if [ -f "$WORDS" ]; then
+  PAT="$(mktemp)"
+  grep -v '^[[:space:]]*$' "$WORDS" | grep -v '^#' > "$PAT"
+  [ -s "$PAT" ] || PAT=""
+fi
+if [ -n "$PAT" ] && git grep -n -i -I -F -f "$PAT" -- .; then
+  echo "pre-push: a private word is in a tracked file (above). Push stopped."; exit 1
+fi
+while read -r lref lsha rref rsha; do
+  [ "$lsha" = "$ZERO" ] && continue                       # a branch being deleted
+  if [ "$rsha" = "$ZERO" ]; then range="$lsha"; else range="$rsha..$lsha"; fi
+  bad=$(git log --format='%ae%n%ce' "$range" | grep -v -E '@users\.noreply\.github\.com$|^noreply@github\.com$' | sort -u)
+  if [ -n "$bad" ]; then
+    echo "pre-push: commits in $lref carry a real email: $bad"
+    echo "  set the noreply one: git config user.email <id>+<login>@users.noreply.github.com, then rewrite those commits. Push stopped."
+    exit 1
+  fi
+  if [ -n "$PAT" ] && git log --format='%an%n%cn%n%B' "$range" | grep -i -q -F -f "$PAT"; then
+    echo "pre-push: a private word is in a commit message or name in $lref. Push stopped."; exit 1
+  fi
+done
+
+echo "pre-push 3/4: the page's JavaScript parses"
+if command -v node >/dev/null 2>&1; then
+  for f in app/ui/*.js; do node --check "$f" || { echo "pre-push: $f doesn't parse. Push stopped."; exit 1; }; done
+else
+  echo "  node not found: skipped"
+fi
+
+echo "pre-push 4/4: every test (about 1-2 min)"
+"$PY" -m unittest discover tests -q || { echo "pre-push: tests failed. Push stopped."; exit 1; }
+echo "pre-push: all passed. The by-hand items are in checklists.md."

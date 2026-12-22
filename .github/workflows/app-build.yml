@@ -1,0 +1,78 @@
+# Phase 0 check (design-ui.md section 2 and 6): lay out the app folder on a clean Windows machine and run its self-check.
+# Everything is downloaded here on GitHub's machine, so a build needs no large download on a PC: the embeddable Python, the pinned
+# wheels (app/requirements-app.txt), Tesseract and the Hebrew model. Nothing is released yet; the folder is kept 5 days as
+# an artifact so it can be tried on a PC without Python (phase 2).
+name: app-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ui-blueprint]
+    paths: ["app/**", "tools/**", "skills/**", "tests/**", ".github/workflows/app-build.yml"]
+
+env:
+  PY_EMBED: "3.13.14"   # the embeddable Python; its 3.13 matches the cp313 wheels pinned in app/requirements-app.txt
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Tests (with the same pinned packages)
+        run: |
+          python -m pip install --no-deps -r app/requirements-app.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # the tools run their helpers with `uv run` in a repo checkout, as on the author's PC; GitHub's machine has no uv.
+          # Only this test machine gets it: the app folder brings its own stand-in (app/launchers/uv.cs).
+          python -m pip install uv==0.13.9   # the version the tools are used with here (downloads.md)
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover tests
+
+      - name: Download the embeddable Python, Tesseract 5.5.0 (the author's version) and the Hebrew model
+        run: |
+          New-Item -ItemType Directory -Force dl, dl\tessdata | Out-Null
+          Invoke-WebRequest "https://www.python.org/ftp/python/$env:PY_EMBED/python-$env:PY_EMBED-embed-amd64.zip" -OutFile dl\python-embed.zip
+          choco install tesseract --version 5.5.0.20241111 -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Invoke-WebRequest "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/heb.traineddata" -OutFile dl\tessdata\heb.traineddata
+          Get-ChildItem "C:\Program Files\Tesseract-OCR\tessdata" | Format-Table Name, Length
+
+      - name: Lay out the app folder (also checks that every DLL it needs is inside it or part of Windows)
+        run: python app/build_app.py --out dist/Podcaster --python-zip dl/python-embed.zip --tesseract "C:/Program Files/Tesseract-OCR" --tessdata dl/tessdata
+
+      - name: Self-check inside the app folder (its own Python, uv stand-in, Tesseract and OCR, a tool run)
+        run: |
+          # as on a PC without Python, uv or Tesseract on PATH: only Windows' own folders
+          $env:PATH = "$env:WINDIR\System32;$env:WINDIR;$env:WINDIR\System32\WindowsPowerShell\v1.0"
+          dist\Podcaster\python\python.exe dist\Podcaster\app\main.py --doctor
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process dist\Podcaster\Podcaster.exe -ArgumentList "--doctor" -Wait -PassThru
+          "Podcaster.exe --doctor exit code: $($p.ExitCode)"
+          exit $p.ExitCode
+
+      - name: Sizes (on disk and zipped, against the 150 MB cap)
+        run: |
+          Get-ChildItem -Recurse -Directory -Filter __pycache__ dist\Podcaster | Remove-Item -Recurse -Force   # made by the self-check
+          Compress-Archive -Path dist\Podcaster\* -DestinationPath dist\Podcaster.zip -CompressionLevel Optimal
+          $disk = (Get-ChildItem -Recurse -File dist\Podcaster | Measure-Object Length -Sum).Sum / 1MB
+          $zip = (Get-Item dist\Podcaster.zip).Length / 1MB
+          "| | MB |`n|---|---|`n| on disk | {0:N1} |`n| zip | {1:N1} |`n" -f $disk, $zip >> $env:GITHUB_STEP_SUMMARY
+          '```json' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content dist\Podcaster\build-info.json >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          if ($zip -gt 150) { Write-Error "zip over the 150 MB cap"; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Podcaster-app-folder
+          path: dist/Podcaster.zip
+          retention-days: 5

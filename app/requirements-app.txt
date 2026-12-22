@@ -1,0 +1,12 @@
+# The exact packages the tools use today, pinned for the app build (app/build_app.py installs them with --no-deps, so
+# nothing else comes in). Versions as installed and tested on 2026-12-14 (downloads.md). design-ui.md sections 2 and 9.
+# pymupdf 2.2 also lists pymupdf-layout, pymupdf4llm, onnxruntime, networkx... as requirements, and ships layout models and
+# C headers inside itself (pymupdf/layout, pymupdf/mupdf-devel); the tools never import them, and the build leaves them out.
+pymupdf==2.2
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+symspellpy==6.10.2
+python-docx==1.2.0
+lxml==6.2.1
+typing_extensions==4.16.0
+imageio-ffmpeg==0.8.2

@@ -1,0 +1,1276 @@
+// Podcaster UI (design-ui.md sections 1 and 8). Plain JavaScript, no build step, nothing downloaded.
+// Every action calls the local server (app/server.py), which runs the repo's tools unchanged.
+"use strict";
+
+const HASH = new URLSearchParams(location.hash.slice(1));   // #t=TOKEN[&w=podcast][&v=settings|setup]
+const TOKEN = HASH.get("t") || sessionStorage.getItem("podcaster-token") || "";
+if (TOKEN) { sessionStorage.setItem("podcaster-token", TOKEN); history.replaceState(null, "", location.pathname); }
+
+// Google Cloud's own video "Get Your Gemini API Key in Google AI Studio" (1:33). START/END in seconds pick the part to play.
+const KEY_VIDEO = { id: "JdKcFCLotZY", start: 0, end: 93 };
+// The author's "Buy me a coffee" page. Empty: the button stays hidden.
+const COFFEE_URL = "";
+
+// ------------------------------------------------------------------ words (English, Hebrew)
+const WORDS = {
+  en: {
+    nav_home: "Podcasts", nav_settings: "Settings", save: "Save", cancel: "Cancel", job_log: "Details", back: "Back", next: "Next", skip: "Skip",
+    home_title: "Your podcasts", home_sub: "Turn a lesson file into a checked two-host podcast.",
+    drop: "Drop a lesson file here (.pdf, .docx, .txt)", choose: "Choose a file", no_works: "No podcasts yet. Start with a file above.",
+    pill_text: "Text", pill_script: "Script", pill_ready: "Checked", pill_audio: "Audio",
+    s1: "Text in", s2: "Write the script", s3: "Improve the script", s4: "Audio",
+    st_todo: "Not started", st_done: "Done", st_attention: "Can be better", st_wait: "After the step before", st_running: "Working…",
+    pdf_pages: "Pages (e.g. 2-13; empty = all)", pdf_lang: "Language of the document", lang_he: "Hebrew", lang_en: "English",
+    pdf_repair: "Repair common OCR mistakes (recommended)", pdf_scan: "This PDF is a scan: its text will be read by OCR, which can take a few minutes.",
+    pdf_hebrew_note: "Hebrew PDFs are read page by page by OCR (more reliable than their text layer).",
+    import: "Import", paragraphs: (p, b) => `${p} paragraphs in ${b} part(s).`, show_text: "Show the text", hide_text: "Hide the text",
+    open_folder: "Open folder",
+    copy_big: "Copy the prompt", copy_sub: "Then paste it into your AI chat and send it.",
+    copied: "Copied. Paste it into the chat (Ctrl+V) and send.", chats: "Open a chat:",
+    paste_answer: "Paste the AI's whole answer here", save_answer: "Save and check",
+    script_saved: (n, title) => `Script saved: ${n} turns${title ? ` · “${title}”` : ""}.`, new_answer: "Paste a new answer instead",
+    empty_answer: "Paste the AI's answer first.",
+    imp_ready: "Your script is ready: it passed every check.",
+    imp_found: (n) => `We found ${n} way${n === 1 ? "" : "s"} to make your script better.`,
+    imp_must: (m) => `${m} of them must be fixed before the audio.`, imp_optional: "All of them are optional: you can make the audio now.",
+    imp_copy: "Copy the improvement request", imp_how: "Paste it into the same chat, then paste the improved script below.",
+    imp_paste: "Paste the improved script here", imp_save: "Save and check again", imp_waiting: "The script is checked as soon as you save it.",
+    check_again: "Check again",
+    nokey: "Add a Gemini key first: it makes the voices.", add_key: "Add a key",
+    est: (min, req) => `About ${min} min of audio, about ${req} audio request${req === 1 ? "" : "s"} to Gemini.`,
+    free_note: "Free Google accounts get about 10 audio requests a day.",
+    level_note: (m) => `Each turn is levelled with CrisperWhisper (adds about ${m} min).`,
+    listen_check: (m) => `Also listen back and list skipped or changed words (about ${m} min more)`,
+    audio_all: "Make the podcast", sample_btn: "Listen to a sample",
+    sample_note: (m) => `A sample is a short piece of the full podcast: its opening and first part (about ${m} min), made with 2 of the day's requests, so you can hear the voices before making the whole podcast.`,
+    sample_file: "Your sample",
+    count_label: "Add my finished podcasts to the project's public counter",
+    count_note: "Only the word “podcast” is sent, once per finished podcast: nothing about you, the article or the script.", audio_note: "Each part is saved as it's made: running again only makes what changed.",
+    final_file: "Your podcast", test_file: "Earlier files",
+    rename: "Rename", rename_save: "Save the name", renamed: "Renamed.",
+    finished_title: "This podcast is finished.", another: "Make another podcast from this article",
+    rate_q: "How was this podcast?", rate_thanks: (s) => `Thanks! You rated it ${s} of 5.`, rate_change: "Change",
+    rate_low: "What could be better? A few words help the author improve Podcaster.", rate_low_ph: "What was missing, wrong, or hard to follow?",
+    rate_send: "Send", rate_skip: "Send without words", rate_sent_note: "Sent to the author: the stars and your words, nothing else.",
+    rate_saved_note: "Saved on this PC (the author's form isn't set up yet).",
+    del_btn: "Delete…", del_title: "Delete", del_audio: "Delete the audio only",
+    del_audio_sub: "The audio goes to the bin; the podcast and its script stay. Restore it from the bin, or make it again (that uses the day's requests again).",
+    del_all: "Delete this podcast", del_all_sub: "The podcast goes to the bin, where it can be restored. The article's text is kept either way, so the same file next time isn't read again.",
+    del_done: "Moved to the bin.", pill_sample: "Sample",
+    q_name: "⚡ I trust you, Podcaster", q_steps: ["Reading", "Your AI chat", "Checking", "Audio", "Done"],
+    q_reading: "Reading your file…", q_turn: "Your turn: copy the prompt, paste it into your AI chat and send it. Then paste its whole answer below.",
+    q_checking: "Checking the script…", q_fix: (m) => `The check found ${m} thing${m === 1 ? "" : "s"} that must be fixed. Copy this request into the same chat, then paste the new script below.`,
+    q_anyway: "Make the podcast anyway", q_key: "Last thing: the voices come from Google's Gemini, which needs your own free key.",
+    q_audio: (min, req) => `Making the audio: about ${min} min of podcast, ${req} of today's ~10 free requests.`,
+    show_steps: "Show every step", quick_on: "Turn on quick mode for this podcast",
+    set_voice: "How the hosts think and talk", vs_author: "The author's voice (recommended)", vs_author_sub: "Direct, sorts the options, doubts every side including itself; calm and alive, never over-acted.", vs_plain: "Plain", vs_plain_sub: "Only the standard dialogue rules.", vs_note: "Kept for every podcast until you change it.",
+    set_quick: "Quick mode for new podcasts: only what needs you is shown; reading, checking and the audio run by themselves (the long listening check is skipped).",
+    su_voice_sub: "Pick the two hosts' voices. A sample is made once per voice (one of today's free requests) and kept.",
+    host_a: "Host A", host_b: "Host B", play_sample: "▶ Sample", make_sample: "▶ Make a sample (1 request)",
+    more_voices: "More voices", fewer_voices: "Fewer voices", sample_making: "Making the sample…", voices_differ: "Pick two different voices.",
+    set_voices: "The two voices",
+    quota_wait: (x) => `Today's free requests are used up. Podcaster finishes this podcast by itself after ${x}, when Google resets the limit, if it's open then; otherwise the next time you open it.`,
+    q_failed: "Quick mode stopped here.", q_retry: "Try again",
+    listened: "Listened", search_ph: "Search titles, courses, tags and scripts", all_courses: "All", unlistened: "Not listened yet",
+    course: "Course", tags: "Tags (comma-separated)", organise: "Course and tags", no_course: "No course",
+    set_copy: "Also copy finished podcasts to a folder", copy_none: "No copy", copy_drive: (x) => `Google Drive: ${x}`,
+    copy_other: "Another folder:", copy_note: "Google Drive for desktop (or OneDrive) syncs this folder, so finished podcasts reach your phone's Drive app.",
+    copied_to: "Also copied to:",
+    set_phone: "Use from your phone", phone_on: "Turn on", phone_off: "Turn off",
+    phone_sub: "On the same Wi-Fi: scan the code with the phone's camera. The phone gets its own link, which stops working when you turn this off or quit Podcaster. Windows may ask once to allow Podcaster on private networks: allow it.",
+    nav_bin: "Bin", bin_title: "Bin", bin_sub: "What you deleted. Restore it, or delete it forever (Windows' Recycle Bin still gets it).",
+    bin_empty_list: "The bin is empty.", bin_podcast: "Podcast", bin_audio: "Audio of", bin_restore: "Restore", bin_forever: "Delete forever",
+    bin_empty: "Empty the bin", bin_confirm: "Delete everything in the bin forever?", bin_restored: "Restored.",
+    dl_running: (p) => `Downloading the extra tools${p}`, dl_go_on: "You can go on: the download continues in the background.",
+    dl_done: "The extra tools are installed.", dl_failed: "The extra tools' download stopped. Try again from Settings.",
+    dl_check_wait: (p) => `The check waits for the extra tools: they're still downloading${p}. The check tests them too, so it runs once they're installed. You can start using Podcaster now and run the check later from Settings.`,
+    dl_start_now: "Start using Podcaster now", dl_check_busy: "Available once the extra tools are installed.",
+    same_deleted: (x) => `You made a podcast from this exact file before (“${x}”, since deleted). Its text is still here.`,
+    another_sub: "Uses the text already read from this article: no reading or OCR again. A new script and new audio.",
+    unlock: "Change something in this podcast",
+    same_title: (x) => `You imported this exact file before, as “${x}”.`, same_sub: "Its text is already read. Use it, or read the file again?",
+    same_use: "Use the text already read", same_again: "Read it again",
+    err_title: (x) => `Something went wrong while ${x.toLowerCase()}.`, err_sub: "A self-check often shows why. If it keeps happening, report it.",
+    err_check: "Run the self-check", err_report: "Report the problem", err_details: "Show what happened", err_close: "Close",
+    rep_title: "What the report contains", rep_sub: "Only this is sent: what failed, the Windows version, and this PC's processor, memory and graphics. No lesson text, no script, no keys, no file names. Nothing leaves this PC until you press a button below.",
+    rep_send: "Send to the author", rep_sent: "Sent. Thank you!", rep_not_sent: "It couldn't be sent from here: copy the report instead.",
+    rep_copy: "Copy the report", rep_github: "Open a GitHub issue with it", rep_copied: "Copied. Paste it into an email or a message to the author.",
+    set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
+    errors_first: "Fix the must-fix items in step 3 first, or the audio may read mistakes.",
+    // settings
+    set_title: "Settings", set_ui: "Language of the app's screens", set_podcast: "Language of the podcasts",
+    set_podcast_note: "The podcasts stay in this language whatever the screens or the document are in.",
+    set_out: "Where your podcasts go", set_keys: "Gemini keys (for the voices)", keys_none: "No key yet.",
+    key_free: "Free Google accounts can make the audio at no cost, within a daily limit: about 10 audio requests a day (Google's free tier; a 20-minute podcast takes about 5). A paid key lifts the limit.",
+    key_guide: ["Open Google AI Studio and sign in with your Google account.", "Press “Create API key” (pick the project offered, or create one).",
+      "Press “Copy” next to the new key, come back here and paste it below."],
+    key_video: "Watch how (1 min)", key_open: "Open Google AI Studio", key_paste: "Paste your key here", key_add: "Test and save",
+    key_ok: "Your key works and is saved on this PC only (Windows Credential Manager).",
+    key_bad: { invalid: "That key doesn't work: copy it again, whole.", region: "Gemini isn't available in your country for this key.",
+      offline: "No internet connection.", other: "The key couldn't be tested" },
+    key_second: "A second key adds requests only if it comes from another Google project.", remove: "Remove",
+    key_privacy: "On the free tier, Google may use the text it receives to improve its products.",
+    set_extras: "Extra tools", set_check: "Self-check", run_check: "Run the self-check", rerun_setup: "Run the setup again",
+    quit: "Quit Podcaster", quit_done: "Podcaster has stopped. You can close this tab.", saved_settings: "Saved.",
+    busy: "Wait for the running job to finish.", failed: "It stopped with an error.", finished: "Done.",
+    folder_docs: "Documents\\Podcaster (recommended)", folder_desk: "Desktop\\Podcaster", folder_other: "Another folder:",
+    // setup
+    su_title: "Welcome to Podcaster", su_steps: ["Languages", "Gemini key", "Voices", "Folder", "Extra tools", "Check"],
+    su_lang_sub: "Choose the language of the screens and of the podcasts you'll make.",
+    su_key_sub: "The voices come from Google's Gemini. Each person uses their own free key.",
+    su_folder_sub: "Your podcasts, their scripts and audio are kept in this folder.",
+    su_extras_sub: "Optional and large. The app works without them; they make the audio more even and can check it by listening.",
+    su_extras_find: "Use files already on this PC", su_extras_get: "Download the chosen tools",
+    su_extras_none: "Nothing chosen: you can add them later in Settings.", su_installed: "Installed", su_licence: "Choosing it means you accept its licence:",
+    su_check_sub: "A last check that everything works on this PC. It runs these steps:",
+    su_check_run: "Run the check", su_total: (s) => `About ${s < 60 ? s + " seconds" : Math.round(s / 60) + " min"} in all.`,
+    su_done: "Start using Podcaster", su_failed: "Some steps failed. You can still start, and run the check again from Settings.",
+    checks: { python: "Python runs", packages: "The tools' packages load", https: "Secure connections work (for Gemini)",
+      ffmpeg: "The audio encoder runs (ffmpeg)", tesseract: "Text recognition is ready (Tesseract: English, Hebrew)",
+      ocr: "Reads a test page (OCR)", uv: "The tool launcher works", startup: "Tools start correctly (Hebrew output)",
+      toolrun: "Imports a test lesson", voice: "Makes a test sentence with Windows' own voice",
+      crisperwhisper: "CrisperWhisper hears the test sentence", canary: "Canary hears the test sentence",
+      internet: "Reaches Gemini over the internet" },
+    net: { offline: "No internet connection. Podcasts are made online, with Gemini: connect to the internet, and this message goes away by itself.",
+      timeout: "The internet is too slow, or something quietly blocks Gemini. Check the connection: this message goes away by itself once Gemini answers.",
+      tls: "Secure connections to Google are being changed on the way: usually an antivirus that inspects HTTPS, a work or school network, or a wrong date and time on this PC.",
+      blocked: "A firewall stops Podcaster from reaching Google. Allow Podcaster in the firewall, or try another network.",
+      error: "Gemini can't be reached right now." },
+    net_retry: "Check again",
+    seconds: (s) => `~${s} s`,
+    machine_title: "This PC", machine_wait: "Looking at this PC…", machine_nogpu: "no graphics card found",
+    machine_cpu: (n, c, th) => `Processor: ${n} (${c} cores, ${th} threads)`, machine_ram: (x) => `Memory: ${x}`,
+    machine_gpu: (x) => `Graphics: ${x}`, machine_note: "Kept on this PC: it tells which local voice tools this PC could run.",
+    made_title: "Your podcast is being made", made_time: (m) => `It takes about ${m} min. You can keep using the PC meanwhile.`,
+    made_ask: "After you listen, please rate it and say what could be better: every answer helps improve Podcaster.", made_ok: "OK",
+    gemini_policy: "Podcaster uses Gemini's free plan, which Google can change at any time. If it does, Podcaster will switch to voice AI that runs on your own PC. Podcaster runs locally, so your PC only handles your own podcasts.",
+    coffee: "☕ Buy me a coffee", coffee_sub: "Podcaster is free. If it helps you, you can thank the author with a coffee.",
+  },
+  he: {
+    nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
+    home_title: "הפודקאסטים שלך", home_sub: "קובץ של שיעור הופך לפודקאסט בדוק עם שני מנחים.",
+    drop: "גררו לכאן קובץ שיעור (‎.pdf, .docx, .txt‎)", choose: "בחירת קובץ", no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
+    pill_text: "טקסט", pill_script: "תסריט", pill_ready: "נבדק", pill_audio: "שמע",
+    s1: "הכנסת הטקסט", s2: "כתיבת התסריט", s3: "שיפור התסריט", s4: "שמע",
+    st_todo: "עוד לא התחיל", st_done: "הושלם", st_attention: "אפשר לשפר", st_wait: "אחרי השלב הקודם", st_running: "בעבודה…",
+    pdf_pages: "עמודים (למשל 2-13; ריק = הכול)", pdf_lang: "שפת המסמך", lang_he: "עברית", lang_en: "אנגלית",
+    pdf_repair: "תיקון טעויות OCR נפוצות (מומלץ)", pdf_scan: "ה-PDF הזה סרוק: הטקסט ייקרא ב-OCR, וזה יכול לקחת כמה דקות.",
+    pdf_hebrew_note: "קובצי PDF בעברית נקראים עמוד אחר עמוד ב-OCR (אמין יותר משכבת הטקסט שלהם).",
+    import: "ייבוא", paragraphs: (p, b) => `${p} פסקאות ב-${b} חלקים.`, show_text: "הצגת הטקסט", hide_text: "הסתרת הטקסט",
+    open_folder: "פתיחת התיקייה",
+    copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט ושולחים.",
+    copied: "הועתק. מדביקים בצ'אט (Ctrl+V) ושולחים.", chats: "פתיחת צ'אט:",
+    paste_answer: "כאן מדביקים את כל התשובה של ה-AI", save_answer: "שמירה ובדיקה",
+    script_saved: (n, title) => `התסריט נשמר: ${n} תורות${title ? ` · „${title}”` : ""}.`, new_answer: "הדבקת תשובה חדשה במקומו",
+    empty_answer: "קודם מדביקים את התשובה של ה-AI.",
+    imp_ready: "התסריט מוכן: הוא עבר את כל הבדיקות.",
+    imp_found: (n) => (n === 1 ? "מצאנו דרך אחת לשפר את התסריט." : `מצאנו ${n} דרכים לשפר את התסריט.`),
+    imp_must: (m) => `${m} מהן חייבות תיקון לפני השמע.`, imp_optional: "כולן רשות: אפשר להפיק את השמע כבר עכשיו.",
+    imp_copy: "העתקת בקשת השיפור", imp_how: "מדביקים אותה באותו צ'אט, ואת התסריט המשופר מדביקים למטה.",
+    imp_paste: "כאן מדביקים את התסריט המשופר", imp_save: "שמירה ובדיקה חוזרת", imp_waiting: "התסריט נבדק מיד כשהוא נשמר.",
+    check_again: "בדיקה חוזרת",
+    nokey: "קודם מוסיפים מפתח Gemini: הוא מייצר את הקולות.", add_key: "הוספת מפתח",
+    est: (min, req) => `בערך ${min} דקות שמע, בערך ${req} בקשות שמע ל-Gemini.`,
+    free_note: "חשבון Google חינמי מקבל בערך 10 בקשות שמע ביום.",
+    level_note: (m) => `כל תור מאוזן בעוצמה עם CrisperWhisper (מוסיף בערך ${m} דקות).`,
+    listen_check: (m) => `גם להאזין לשמע ולרשום מילים שהושמטו או השתנו (עוד בערך ${m} דקות)`,
+    audio_all: "הפקת הפודקאסט", sample_btn: "האזנה לדוגמה",
+    sample_note: (m) => `דוגמה היא קטע קצר מהפודקאסט המלא: הפתיחה והחלק הראשון (בערך ${m} דקות), ב-2 מבקשות היום, כדי לשמוע את הקולות לפני שמפיקים את כל הפודקאסט.`,
+    sample_file: "הדוגמה שלך",
+    count_label: "להוסיף את הפודקאסטים שלי למונה הציבורי של הפרויקט",
+    count_note: "נשלחת רק המילה „podcast”, פעם אחת לכל פודקאסט שהושלם: שום דבר עליך, על המאמר או על התסריט.", audio_note: "כל חלק נשמר כשהוא מוכן: הפעלה חוזרת מייצרת רק את מה שהשתנה.",
+    final_file: "הפודקאסט שלך", test_file: "קבצים קודמים",
+    rename: "שינוי שם", rename_save: "שמירת השם", renamed: "השם שונה.",
+    finished_title: "הפודקאסט הזה הושלם.", another: "פודקאסט נוסף מאותו מאמר",
+    rate_q: "איך היה הפודקאסט?", rate_thanks: (s) => `תודה! דירגת ${s} מתוך 5.`, rate_change: "שינוי",
+    rate_low: "מה היה אפשר לשפר? כמה מילים עוזרות למפתח לשפר את Podcaster.", rate_low_ph: "מה היה חסר, שגוי או קשה לעקוב אחריו?",
+    rate_send: "שליחה", rate_skip: "שליחה בלי מילים", rate_sent_note: "נשלח למפתח: הכוכבים והמילים שלך, ותו לא.",
+    rate_saved_note: "נשמר במחשב הזה (הטופס של המפתח עוד לא הוגדר).",
+    del_btn: "מחיקה…", del_title: "מחיקה", del_audio: "מחיקת השמע בלבד",
+    del_audio_sub: "השמע עובר לפח; הפודקאסט והתסריט נשארים. אפשר לשחזר אותו מהפח, או להפיק שוב (זה שוב משתמש בבקשות של היום).",
+    del_all: "מחיקת הפודקאסט", del_all_sub: "הפודקאסט עובר לפח, ואפשר לשחזר אותו משם. הטקסט של המאמר נשמר בכל מקרה, כך שבפעם הבאה אותו קובץ לא ייקרא מחדש.",
+    del_done: "הועבר לפח.", pill_sample: "דוגמה",
+    q_name: "⚡ אני סומך/ת עליך, Podcaster", q_steps: ["קריאה", "הצ'אט שלך", "בדיקה", "שמע", "מוכן"],
+    q_reading: "קוראים את הקובץ…", q_turn: "תורך: מעתיקים את הפרומפט, מדביקים בצ'אט ושולחים. אחר כך מדביקים למטה את כל התשובה.",
+    q_checking: "בודקים את התסריט…", q_fix: (m) => (m === 1 ? "הבדיקה מצאה דבר אחד שחייב תיקון." : `הבדיקה מצאה ${m} דברים שחייבים תיקון.`) + " מעתיקים את הבקשה הזו לאותו צ'אט, ומדביקים למטה את התסריט החדש.",
+    q_anyway: "להפיק בכל זאת", q_key: "דבר אחרון: הקולות מגיעים מ-Gemini של Google, שצריך מפתח חינמי משלך.",
+    q_audio: (min, req) => `מפיקים את השמע: בערך ${min} דקות פודקאסט, ${req} מתוך כ-10 הבקשות החינמיות של היום.`,
+    show_steps: "הצגת כל השלבים", quick_on: "מצב מהיר לפודקאסט הזה",
+    set_voice: "איך המנחים חושבים ומדברים", vs_author: "הקול של המפתח (מומלץ)", vs_author_sub: "ישיר, ממיין את האפשרויות, מטיל ספק בכל צד וגם בעצמו; רגוע וחי, בלי משחק מוגזם.", vs_plain: "פשוט", vs_plain_sub: "רק כללי הדיאלוג הרגילים.", vs_note: "נשמר לכל הפודקאסטים עד שמשנים.",
+    set_quick: "מצב מהיר לפודקאסטים חדשים: מוצג רק מה שצריך אותך; הקריאה, הבדיקה והשמע רצים לבד (בדיקת ההאזנה הארוכה מדולגת).",
+    su_voice_sub: "בוחרים את הקולות של שני המנחים. דוגמה נוצרת פעם אחת לכל קול (בקשה אחת מהבקשות החינמיות של היום) ונשמרת.",
+    host_a: "מנחה A", host_b: "מנחה B", play_sample: "▶ דוגמה", make_sample: "▶ יצירת דוגמה (בקשה אחת)",
+    more_voices: "עוד קולות", fewer_voices: "פחות קולות", sample_making: "יוצרים את הדוגמה…", voices_differ: "בוחרים שני קולות שונים.",
+    set_voices: "שני הקולות",
+    quota_wait: (x) => `הבקשות החינמיות של היום נגמרו. Podcaster יסיים את הפודקאסט הזה לבד אחרי ${x}, כש-Google מאפסת את המגבלה, אם הוא פתוח אז; אחרת בפעם הבאה שתפתחו אותו.`,
+    q_failed: "המצב המהיר נעצר כאן.", q_retry: "ניסיון חוזר",
+    listened: "הושמע", search_ph: "חיפוש בכותרות, קורסים, תגיות ותסריטים", all_courses: "הכול", unlistened: "עוד לא הושמעו",
+    course: "קורס", tags: "תגיות (מופרדות בפסיק)", organise: "קורס ותגיות", no_course: "בלי קורס",
+    set_copy: "להעתיק פודקאסטים מוכנים גם לתיקייה", copy_none: "בלי העתקה", copy_drive: (x) => `Google Drive: ${x}`,
+    copy_other: "תיקייה אחרת:", copy_note: "Google Drive למחשב (או OneDrive) מסנכרן את התיקייה, כך שהפודקאסטים המוכנים מגיעים לאפליקציית Drive בטלפון.",
+    copied_to: "הועתק גם אל:",
+    set_phone: "שימוש מהטלפון", phone_on: "הפעלה", phone_off: "כיבוי",
+    phone_sub: "באותה רשת Wi-Fi: סורקים את הקוד במצלמת הטלפון. הטלפון מקבל קישור משלו, שמפסיק לעבוד כשמכבים את זה או סוגרים את Podcaster. ‏Windows עשוי לשאול פעם אחת אם לאפשר ל-Podcaster רשתות פרטיות: מאשרים.",
+    nav_bin: "פח", bin_title: "פח", bin_sub: "מה שמחקת. אפשר לשחזר, או למחוק לצמיתות (וזה עדיין עובר לסל המיחזור של Windows).",
+    bin_empty_list: "הפח ריק.", bin_podcast: "פודקאסט", bin_audio: "השמע של", bin_restore: "שחזור", bin_forever: "מחיקה לצמיתות",
+    bin_empty: "ריקון הפח", bin_confirm: "למחוק לצמיתות את כל מה שבפח?", bin_restored: "שוחזר.",
+    dl_running: (p) => `מורידים את הכלים הנוספים${p}`, dl_go_on: "אפשר להמשיך: ההורדה ממשיכה ברקע.",
+    dl_done: "הכלים הנוספים הותקנו.", dl_failed: "ההורדה של הכלים הנוספים נעצרה. אפשר לנסות שוב מההגדרות.",
+    dl_check_wait: (p) => `הבדיקה מחכה לכלים הנוספים: הם עדיין יורדים${p}. הבדיקה בודקת גם אותם, ולכן תרוץ כשיותקנו. אפשר להתחיל לעבוד כבר עכשיו ולהריץ את הבדיקה אחר כך מההגדרות.`,
+    dl_start_now: "מתחילים לעבוד עכשיו", dl_check_busy: "זמין אחרי שהכלים הנוספים יותקנו.",
+    same_deleted: (x) => `כבר הפקת פודקאסט מהקובץ הזה בדיוק („${x}”, שנמחק). הטקסט שלו עדיין כאן.`,
+    another_sub: "משתמש בטקסט שכבר נקרא מהמאמר: בלי קריאה או OCR מחדש. תסריט חדש ושמע חדש.",
+    unlock: "לשנות משהו בפודקאסט הזה",
+    same_title: (x) => `הקובץ הזה בדיוק כבר יובא בעבר, בשם „${x}”.`, same_sub: "הטקסט שלו כבר נקרא. להשתמש בו, או לקרוא את הקובץ מחדש?",
+    same_use: "שימוש בטקסט שכבר נקרא", same_again: "קריאה מחדש",
+    err_title: (x) => `משהו השתבש בזמן: ${x}.`, err_sub: "בדיקה עצמית מראה לרוב למה. אם זה חוזר, מדווחים.",
+    err_check: "הרצת בדיקה עצמית", err_report: "דיווח על הבעיה", err_details: "מה קרה", err_close: "סגירה",
+    rep_title: "מה הדיווח כולל", rep_sub: "רק זה נשלח: מה נכשל, גרסת Windows, והמעבד, הזיכרון והגרפיקה של המחשב. בלי טקסט מהשיעור, בלי התסריט, בלי מפתחות ובלי שמות קבצים. שום דבר לא יוצא מהמחשב עד שלוחצים על כפתור למטה.",
+    rep_send: "שליחה למפתח", rep_sent: "נשלח. תודה!", rep_not_sent: "אי אפשר לשלוח מכאן: מעתיקים את הדיווח במקום.",
+    rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
+    set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
+    errors_first: "קודם מתקנים בשלב 3 את מה שחייב תיקון, אחרת השמע עלול להקריא טעויות.",
+    set_title: "הגדרות", set_ui: "שפת המסכים של האפליקציה", set_podcast: "שפת הפודקאסטים",
+    set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת המסכים או המסמך.",
+    set_out: "לאן הפודקאסטים נשמרים", set_keys: "מפתחות Gemini (בשביל הקולות)", keys_none: "עוד אין מפתח.",
+    key_free: "חשבון Google חינמי מפיק את השמע בלי תשלום, עד מגבלה יומית: בערך 10 בקשות שמע ביום (המסלול החינמי של Google; פודקאסט של 20 דקות לוקח בערך 5). מפתח בתשלום מסיר את המגבלה.",
+    key_guide: ["פותחים את Google AI Studio ונכנסים עם חשבון Google.", "לוחצים \"Create API key\" (בוחרים את הפרויקט המוצע, או יוצרים אחד).",
+      "לוחצים \"Copy\" ליד המפתח החדש, חוזרים לכאן ומדביקים למטה."],
+    key_video: "סרטון קצר: איך עושים את זה", key_open: "פתיחת Google AI Studio", key_paste: "כאן מדביקים את המפתח", key_add: "בדיקה ושמירה",
+    key_ok: "המפתח עובד ונשמר רק במחשב הזה (מנהל האישורים של Windows).",
+    key_bad: { invalid: "המפתח הזה לא עובד: מעתיקים אותו שוב, בשלמותו.", region: "Gemini לא זמין במדינה שלך עם המפתח הזה.",
+      offline: "אין חיבור לאינטרנט.", other: "לא הצלחנו לבדוק את המפתח" },
+    key_second: "מפתח שני מוסיף בקשות רק אם הוא מפרויקט Google אחר.", remove: "הסרה",
+    key_privacy: "במסלול החינמי Google עשויה להשתמש בטקסט שהיא מקבלת כדי לשפר את המוצרים שלה.",
+    set_extras: "כלים נוספים", set_check: "בדיקה עצמית", run_check: "הרצת בדיקה עצמית", rerun_setup: "הרצת ההגדרה הראשונית מחדש",
+    quit: "יציאה מ-Podcaster", quit_done: "Podcaster נעצר. אפשר לסגור את הלשונית.", saved_settings: "נשמר.",
+    busy: "מחכים שהמשימה הנוכחית תסתיים.", failed: "נעצר עם שגיאה.", finished: "הסתיים.",
+    folder_docs: "מסמכים\\Podcaster (מומלץ)", folder_desk: "שולחן העבודה\\Podcaster", folder_other: "תיקייה אחרת:",
+    su_title: "ברוכים הבאים ל-Podcaster", su_steps: ["שפות", "מפתח Gemini", "קולות", "תיקייה", "כלים נוספים", "בדיקה"],
+    su_lang_sub: "בוחרים את שפת המסכים ואת שפת הפודקאסטים שתפיקו.",
+    su_key_sub: "הקולות מגיעים מ-Gemini של Google. כל אחד משתמש במפתח חינמי משלו.",
+    su_folder_sub: "הפודקאסטים, התסריטים והשמע נשמרים בתיקייה הזו.",
+    su_extras_sub: "רשות, וגדולים. האפליקציה עובדת גם בלעדיהם; הם הופכים את השמע לאחיד יותר ויכולים לבדוק אותו בהאזנה.",
+    su_extras_find: "שימוש בקבצים שכבר במחשב", su_extras_get: "הורדת הכלים שנבחרו",
+    su_extras_none: "לא נבחר דבר: אפשר להוסיף אותם אחר כך בהגדרות.", su_installed: "מותקן", su_licence: "בחירה בו היא הסכמה לרישיון שלו:",
+    su_check_sub: "בדיקה אחרונה שהכול עובד במחשב הזה. אלה השלבים שלה:",
+    su_check_run: "הרצת הבדיקה", su_total: (s) => `בסך הכול ${s < 60 ? "בערך " + s + " שניות" : "בערך " + Math.round(s / 60) + " דקות"}.`,
+    su_done: "מתחילים לעבוד", su_failed: "חלק מהשלבים נכשלו. אפשר להתחיל בכל זאת, ולהריץ את הבדיקה שוב מההגדרות.",
+    checks: { python: "Python פועל", packages: "החבילות של הכלים נטענות", https: "חיבור מאובטח עובד (בשביל Gemini)",
+      ffmpeg: "מקודד השמע פועל (ffmpeg)", tesseract: "זיהוי טקסט מוכן (Tesseract: אנגלית, עברית)",
+      ocr: "קורא עמוד ניסיון (OCR)", uv: "מפעיל הכלים עובד", startup: "הכלים עולים כמו שצריך (פלט בעברית)",
+      toolrun: "מייבא שיעור ניסיון", voice: "מפיק משפט ניסיון בקול של Windows",
+      crisperwhisper: "CrisperWhisper שומע את משפט הניסיון", canary: "Canary שומע את משפט הניסיון",
+      internet: "מגיע ל-Gemini דרך האינטרנט" },
+    net: { offline: "אין חיבור לאינטרנט. הפודקאסטים נוצרים ברשת, בעזרת Gemini: מתחברים לאינטרנט, וההודעה תיעלם מעצמה.",
+      timeout: "האינטרנט איטי מדי, או שמשהו חוסם את Gemini בשקט. בודקים את החיבור: ההודעה תיעלם מעצמה כש-Gemini יענה.",
+      tls: "החיבור המאובטח ל-Google משתנה בדרך: בדרך כלל אנטי-וירוס שבודק HTTPS, רשת של עבודה או של מוסד לימודים, או תאריך ושעה שגויים במחשב.",
+      blocked: "חומת אש מונעת מ-Podcaster להגיע ל-Google. מאשרים את Podcaster בחומת האש, או מנסים רשת אחרת.",
+      error: "אי אפשר להגיע ל-Gemini כרגע." },
+    net_retry: "לבדוק שוב",
+    seconds: (s) => `~${s} שנ'`,
+    machine_title: "המחשב הזה", machine_wait: "בודקים את המחשב…", machine_nogpu: "לא נמצא כרטיס גרפי",
+    machine_cpu: (n, c, th) => `מעבד: ${n} (${c} ליבות, ${th} תהליכונים)`, machine_ram: (x) => `זיכרון: ${x}`,
+    machine_gpu: (x) => `גרפיקה: ${x}`, machine_note: "נשמר במחשב הזה: לפיו יודעים אילו כלי קול מקומיים המחשב יכול להריץ.",
+    made_title: "הפודקאסט שלך בהפקה", made_time: (m) => `זה לוקח בערך ${m} דקות. אפשר להמשיך להשתמש במחשב בינתיים.`,
+    made_ask: "אחרי ההאזנה, נשמח לדירוג ולכמה מילים על מה אפשר לשפר: כל תשובה עוזרת לשפר את Podcaster.", made_ok: "הבנתי",
+    gemini_policy: "Podcaster משתמש בתוכנית החינמית של Gemini, ו-Google יכולה לשנות אותה בכל עת. אם זה יקרה, Podcaster יעבור לבינה מלאכותית קולית שרצה במחשב שלך. Podcaster רץ אצלך, ולכן המחשב שלך מטפל רק בפודקאסטים שלך.",
+    coffee: "☕ קנו לי קפה", coffee_sub: "Podcaster חינמי. אם הוא עוזר לך, אפשר להודות ליוצר בקפה.",
+    jobs: { "Importing the text": "ייבוא הטקסט", "Reading the Hebrew PDF (OCR)": "קריאת ה-PDF העברי (OCR)",
+      "Reading the scan (OCR)": "קריאת הסריקה (OCR)", "Making the prompt": "הכנת הפרומפט", "Checking the script": "בדיקת התסריט",
+      "Making the audio": "הפקת השמע", "Self-check": "בדיקה עצמית", "Downloading the extra tools": "הורדת הכלים הנוספים",
+      "Looking for the extra tools on this PC": "חיפוש הכלים הנוספים במחשב" },
+  },
+  ar: {
+    nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
+    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل ملف درس إلى بودكاست مُدقَّق بمقدّمَين اثنين.",
+    drop: "اسحب ملف الدرس إلى هنا (‎.pdf, .docx, .txt‎)", choose: "اختيار ملف", no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
+    pill_text: "النص", pill_script: "النص الحواري", pill_ready: "مُدقَّق", pill_audio: "الصوت",
+    s1: "إدخال النص", s2: "كتابة النص الحواري", s3: "تحسين النص الحواري", s4: "الصوت",
+    st_todo: "لم يبدأ", st_done: "اكتمل", st_attention: "يمكن تحسينه", st_wait: "بعد الخطوة السابقة", st_running: "قيد العمل…",
+    pdf_pages: "الصفحات (مثلًا 2-13؛ فارغ = الكل)", pdf_lang: "لغة المستند", lang_he: "العبرية", lang_en: "الإنجليزية",
+    pdf_repair: "إصلاح أخطاء التعرّف الضوئي الشائعة (مُستحسن)", pdf_scan: "ملف PDF هذا ممسوح ضوئيًا: سيُقرأ نصّه بالتعرّف الضوئي، وقد يستغرق ذلك بضع دقائق.",
+    pdf_hebrew_note: "تُقرأ ملفات PDF العبرية صفحةً صفحة بالتعرّف الضوئي (أدقّ من طبقة النص فيها).",
+    import: "استيراد", paragraphs: (p, b) => `${p} فقرة في ${b} أجزاء.`, show_text: "عرض النص", hide_text: "إخفاء النص",
+    open_folder: "فتح المجلد",
+    copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة الذكاء الاصطناعي وأرسله.",
+    copied: "تم النسخ. الصقه في المحادثة (Ctrl+V) وأرسله.", chats: "فتح محادثة:",
+    paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة", save_answer: "حفظ وتدقيق",
+    script_saved: (n, title) => `تم حفظ النص الحواري: ${n} مداخلة${title ? ` · «${title}»` : ""}.`, new_answer: "لصق إجابة جديدة بدلًا منه",
+    empty_answer: "الصق إجابة الذكاء الاصطناعي أولًا.",
+    imp_ready: "النص الحواري جاهز: اجتاز كل الفحوص.",
+    imp_found: (n) => (n === 1 ? "وجدنا طريقة واحدة لتحسين النص الحواري." : `وجدنا ${n} طرق لتحسين النص الحواري.`),
+    imp_must: (m) => `${m} منها يجب إصلاحها قبل الصوت.`, imp_optional: "كلها اختيارية: يمكنك إنتاج الصوت الآن.",
+    imp_copy: "نسخ طلب التحسين", imp_how: "الصقه في المحادثة نفسها، ثم الصق النص المحسَّن في الأسفل.",
+    imp_paste: "الصق النص المحسَّن هنا", imp_save: "حفظ وتدقيق من جديد", imp_waiting: "يُدقَّق النص فور حفظه.",
+    check_again: "تدقيق من جديد",
+    nokey: "أضف مفتاح Gemini أولًا: فهو الذي يصنع الأصوات.", add_key: "إضافة مفتاح",
+    est: (min, req) => `نحو ${min} دقيقة من الصوت، ونحو ${req} طلبات صوت إلى Gemini.`,
+    free_note: "تحصل حسابات Google المجانية على نحو 10 طلبات صوت يوميًا.",
+    level_note: (m) => `تُوازَن كل مداخلة بواسطة CrisperWhisper (يضيف نحو ${m} دقيقة).`,
+    listen_check: (m) => `الاستماع أيضًا وتسجيل الكلمات المحذوفة أو المتغيّرة (نحو ${m} دقيقة إضافية)`,
+    audio_all: "إنتاج البودكاست", sample_btn: "الاستماع إلى عيّنة",
+    sample_note: (m) => `العيّنة مقطع قصير من البودكاست الكامل: افتتاحيته وجزؤه الأول (نحو ${m} دقيقة)، تُصنع بطلبين من طلبات اليوم، لتسمع الأصوات قبل إنتاج البودكاست كله.`,
+    sample_file: "عيّنتك",
+    count_label: "إضافة حلقاتي المكتملة إلى العدّاد العام للمشروع",
+    count_note: "تُرسَل كلمة «podcast» فقط، مرة واحدة لكل حلقة مكتملة: لا شيء عنك أو عن المقال أو النص.", audio_note: "يُحفظ كل جزء عند صنعه: إعادة التشغيل تصنع ما تغيّر فقط.",
+    final_file: "البودكاست الخاص بك", test_file: "ملفات سابقة",
+    rename: "إعادة التسمية", rename_save: "حفظ الاسم", renamed: "تمت إعادة التسمية.",
+    finished_title: "اكتمل هذا البودكاست.", another: "بودكاست آخر من المقال نفسه",
+    rate_q: "كيف كان هذا البودكاست؟", rate_thanks: (s) => `شكرًا! قيّمته بـ ${s} من 5.`, rate_change: "تغيير",
+    rate_low: "ما الذي يمكن تحسينه؟ بضع كلمات تساعد المطوّر على تحسين Podcaster.", rate_low_ph: "ما الذي كان ناقصًا أو خاطئًا أو صعب المتابعة؟",
+    rate_send: "إرسال", rate_skip: "إرسال دون كلمات", rate_sent_note: "أُرسِل إلى المطوّر: النجوم وكلماتك، ولا شيء غير ذلك.",
+    rate_saved_note: "حُفظ على هذا الحاسوب (نموذج المطوّر لم يُعدّ بعد).",
+    del_btn: "حذف…", del_title: "حذف", del_audio: "حذف الصوت فقط",
+    del_audio_sub: "ينتقل الصوت إلى السلة؛ ويبقى البودكاست ونصه. استعده من السلة، أو أنتجه من جديد (وهذا يستهلك طلبات اليوم مرة أخرى).",
+    del_all: "حذف هذا البودكاست", del_all_sub: "ينتقل البودكاست إلى السلة، ويمكن استعادته منها. ويُحفظ نص المقال في كل الأحوال، فلا يُقرأ الملف نفسه من جديد في المرة القادمة.",
+    del_done: "نُقل إلى السلة.", pill_sample: "عيّنة",
+    q_name: "⚡ أثق بك يا Podcaster", q_steps: ["القراءة", "محادثتك", "التدقيق", "الصوت", "جاهز"],
+    q_reading: "نقرأ ملفك…", q_turn: "دورك: انسخ الموجِّه، والصقه في محادثة الذكاء الاصطناعي وأرسله. ثم الصق إجابته كاملة في الأسفل.",
+    q_checking: "ندقّق النص…", q_fix: (m) => (m === 1 ? "وجد التدقيق أمرًا واحدًا يجب إصلاحه." : `وجد التدقيق ${m} أمور يجب إصلاحها.`) + " انسخ هذا الطلب إلى المحادثة نفسها، ثم الصق النص الجديد في الأسفل.",
+    q_anyway: "إنتاج البودكاست على أي حال", q_key: "أمر أخير: الأصوات تأتي من Gemini من Google، ويحتاج إلى مفتاحك المجاني.",
+    q_audio: (min, req) => `ننتج الصوت: نحو ${min} دقيقة من البودكاست، ${req} من نحو 10 طلبات مجانية اليوم.`,
+    show_steps: "عرض كل الخطوات", quick_on: "الوضع السريع لهذا البودكاست",
+    set_voice: "كيف يفكّر المقدّمان ويتحدّثان", vs_author: "صوت المطوّر (موصى به)", vs_author_sub: "مباشر، يرتّب الخيارات، يشكّ في كل طرف وفي نفسه أيضًا؛ هادئ وحيّ، دون مبالغة في الأداء.", vs_plain: "بسيط", vs_plain_sub: "قواعد الحوار المعتادة فقط.", vs_note: "يُحفَظ لكل الحلقات حتى تغيّره.",
+    set_quick: "الوضع السريع للحلقات الجديدة: يُعرض فقط ما يحتاج إليك؛ القراءة والتدقيق والصوت تعمل وحدها (ويُتخطّى فحص الاستماع الطويل).",
+    su_voice_sub: "اختر صوتي المقدّمَين. تُصنع العيّنة مرة واحدة لكل صوت (طلب واحد من طلبات اليوم المجانية) وتُحفظ.",
+    host_a: "المقدّم A", host_b: "المقدّم B", play_sample: "▶ عيّنة", make_sample: "▶ صنع عيّنة (طلب واحد)",
+    more_voices: "أصوات أكثر", fewer_voices: "أصوات أقل", sample_making: "نصنع العيّنة…", voices_differ: "اختر صوتين مختلفين.",
+    set_voices: "الصوتان",
+    quota_wait: (x) => `نفدت طلبات اليوم المجانية. سينهي Podcaster هذا البودكاست وحده بعد ${x}، عندما تعيد Google ضبط الحد، إن كان مفتوحًا حينها؛ وإلا ففي المرة القادمة التي تفتحه فيها.`,
+    q_failed: "توقّف الوضع السريع هنا.", q_retry: "إعادة المحاولة",
+    listened: "تم الاستماع", search_ph: "البحث في العناوين والمساقات والوسوم والنصوص", all_courses: "الكل", unlistened: "لم يُستمع إليها بعد",
+    course: "المساق", tags: "الوسوم (مفصولة بفواصل)", organise: "المساق والوسوم", no_course: "دون مساق",
+    set_copy: "نسخ الحلقات المكتملة إلى مجلد أيضًا", copy_none: "دون نسخ", copy_drive: (x) => `Google Drive: ${x}`,
+    copy_other: "مجلد آخر:", copy_note: "يزامن Google Drive لسطح المكتب (أو OneDrive) هذا المجلد، فتصل الحلقات المكتملة إلى تطبيق Drive في هاتفك.",
+    copied_to: "نُسخ أيضًا إلى:",
+    set_phone: "الاستخدام من الهاتف", phone_on: "تشغيل", phone_off: "إيقاف",
+    phone_sub: "على شبكة Wi-Fi نفسها: امسح الرمز بكاميرا الهاتف. يحصل الهاتف على رابط خاص به يتوقف عن العمل عند إيقاف هذا الخيار أو إنهاء Podcaster. قد يسأل Windows مرة واحدة عن السماح لـ Podcaster على الشبكات الخاصة: اسمح بذلك.",
+    nav_bin: "السلة", bin_title: "السلة", bin_sub: "ما حذفته. استعده، أو احذفه نهائيًا (ويصل مع ذلك إلى سلة محذوفات Windows).",
+    bin_empty_list: "السلة فارغة.", bin_podcast: "بودكاست", bin_audio: "صوت", bin_restore: "استعادة", bin_forever: "حذف نهائي",
+    bin_empty: "إفراغ السلة", bin_confirm: "حذف كل ما في السلة نهائيًا؟", bin_restored: "تمت الاستعادة.",
+    dl_running: (p) => `جارٍ تنزيل الأدوات الإضافية${p}`, dl_go_on: "يمكنك المتابعة: التنزيل مستمر في الخلفية.",
+    dl_done: "تم تثبيت الأدوات الإضافية.", dl_failed: "توقّف تنزيل الأدوات الإضافية. حاول من جديد من الإعدادات.",
+    dl_check_wait: (p) => `ينتظر الفحص الأدوات الإضافية: ما زالت تُنزَّل${p}. يفحصها الفحص أيضًا، لذا يعمل بعد تثبيتها. يمكنك البدء باستخدام Podcaster الآن وتشغيل الفحص لاحقًا من الإعدادات.`,
+    dl_start_now: "ابدأ باستخدام Podcaster الآن", dl_check_busy: "متاح بعد تثبيت الأدوات الإضافية.",
+    same_deleted: (x) => `صنعت سابقًا بودكاست من هذا الملف نفسه («${x}»، وقد حُذف). نصّه ما زال هنا.`,
+    another_sub: "يستخدم النص المقروء من هذا المقال: لا قراءة ولا تعرّف ضوئي من جديد. نص حواري جديد وصوت جديد.",
+    unlock: "تغيير شيء في هذا البودكاست",
+    same_title: (x) => `استوردت هذا الملف نفسه من قبل، باسم «${x}».`, same_sub: "نصّه مقروء بالفعل. هل تستخدمه، أم تقرأ الملف من جديد؟",
+    same_use: "استخدام النص المقروء", same_again: "القراءة من جديد",
+    err_title: (x) => `حدث خطأ أثناء: ${x}.`, err_sub: "غالبًا ما يُظهر الفحص الذاتي السبب. إن تكرّر الأمر، أبلِغ عنه.",
+    err_check: "تشغيل الفحص الذاتي", err_report: "الإبلاغ عن المشكلة", err_details: "ماذا حدث", err_close: "إغلاق",
+    rep_title: "ما يتضمنه البلاغ", rep_sub: "يُرسَل هذا فقط: ما الذي فشل، وإصدار Windows، ومعالج هذا الحاسوب وذاكرته ورسومياته. لا نص من الدرس، ولا النص الحواري، ولا مفاتيح، ولا أسماء ملفات. لا يغادر شيء هذا الحاسوب حتى تضغط زرًا في الأسفل.",
+    rep_send: "إرسال إلى المطوّر", rep_sent: "أُرسل. شكرًا!", rep_not_sent: "تعذّر الإرسال من هنا: انسخ البلاغ بدلًا من ذلك.",
+    rep_copy: "نسخ البلاغ", rep_github: "فتح بلاغ في GitHub", rep_copied: "تم النسخ. الصقه في رسالة بريد أو رسالة إلى المطوّر.",
+    set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
+    errors_first: "أصلح أولًا في الخطوة 3 ما يجب إصلاحه، وإلا فقد يقرأ الصوت أخطاء.",
+    set_title: "الإعدادات", set_ui: "لغة شاشات التطبيق", set_podcast: "لغة البودكاست",
+    set_podcast_note: "تبقى الحلقات بهذه اللغة مهما كانت لغة الشاشات أو المستند.",
+    set_out: "أين تُحفظ حلقاتك", set_keys: "مفاتيح Gemini (للأصوات)", keys_none: "لا يوجد مفتاح بعد.",
+    key_free: "تستطيع حسابات Google المجانية إنتاج الصوت دون تكلفة، ضمن حدّ يومي: نحو 10 طلبات صوت يوميًا (الخطة المجانية من Google؛ بودكاست مدته 20 دقيقة يستهلك نحو 5). المفتاح المدفوع يرفع الحد.",
+    key_guide: ["افتح Google AI Studio وسجّل الدخول بحساب Google.", "اضغط \"Create API key\" (اختر المشروع المقترح، أو أنشئ واحدًا).",
+      "اضغط \"Copy\" بجانب المفتاح الجديد، ثم عُد إلى هنا والصقه في الأسفل."],
+    key_video: "شاهد كيف (دقيقة واحدة)", key_open: "فتح Google AI Studio", key_paste: "الصق مفتاحك هنا", key_add: "اختبار وحفظ",
+    key_ok: "مفتاحك يعمل وقد حُفظ على هذا الحاسوب فقط (مدير بيانات الاعتماد في Windows).",
+    key_bad: { invalid: "هذا المفتاح لا يعمل: انسخه من جديد، كاملًا.", region: "Gemini غير متاح في بلدك بهذا المفتاح.",
+      offline: "لا يوجد اتصال بالإنترنت.", other: "تعذّر اختبار المفتاح" },
+    key_second: "المفتاح الثاني يضيف طلبات فقط إذا كان من مشروع Google آخر.", remove: "إزالة",
+    key_privacy: "في الخطة المجانية، قد تستخدم Google النص الذي تتلقاه لتحسين منتجاتها.",
+    set_extras: "أدوات إضافية", set_check: "الفحص الذاتي", run_check: "تشغيل الفحص الذاتي", rerun_setup: "إعادة الإعداد الأولي",
+    quit: "إنهاء Podcaster", quit_done: "توقّف Podcaster. يمكنك إغلاق هذا التبويب.", saved_settings: "تم الحفظ.",
+    busy: "انتظر حتى تنتهي المهمة الجارية.", failed: "توقّف بسبب خطأ.", finished: "اكتمل.",
+    folder_docs: "المستندات\\Podcaster (مُستحسن)", folder_desk: "سطح المكتب\\Podcaster", folder_other: "مجلد آخر:",
+    su_title: "مرحبًا بك في Podcaster", su_steps: ["اللغات", "مفتاح Gemini", "الأصوات", "المجلد", "أدوات إضافية", "الفحص"],
+    su_lang_sub: "اختر لغة الشاشات ولغة الحلقات التي ستنتجها.",
+    su_key_sub: "الأصوات تأتي من Gemini من Google. يستخدم كل شخص مفتاحه المجاني الخاص.",
+    su_folder_sub: "تُحفظ حلقاتك ونصوصها وأصواتها في هذا المجلد.",
+    su_extras_sub: "اختيارية وكبيرة الحجم. يعمل التطبيق بدونها؛ وهي تجعل الصوت أكثر توازنًا ويمكنها فحصه بالاستماع.",
+    su_extras_find: "استخدام ملفات موجودة على هذا الحاسوب", su_extras_get: "تنزيل الأدوات المختارة",
+    su_extras_none: "لم يُختر شيء: يمكنك إضافتها لاحقًا من الإعدادات.", su_installed: "مثبّتة", su_licence: "اختيارها يعني قبول ترخيصها:",
+    su_check_sub: "فحص أخير للتأكد من أن كل شيء يعمل على هذا الحاسوب. يشمل هذه الخطوات:",
+    su_check_run: "تشغيل الفحص", su_total: (s) => `${s < 60 ? "نحو " + s + " ثانية" : "نحو " + Math.round(s / 60) + " دقيقة"} في المجموع.`,
+    su_done: "ابدأ باستخدام Podcaster", su_failed: "فشلت بعض الخطوات. يمكنك البدء مع ذلك، وتشغيل الفحص من جديد من الإعدادات.",
+    checks: { python: "Python يعمل", packages: "حزم الأدوات تُحمَّل", https: "الاتصالات الآمنة تعمل (لـ Gemini)",
+      ffmpeg: "مُرمّز الصوت يعمل (ffmpeg)", tesseract: "التعرّف على النص جاهز (Tesseract: الإنجليزية، العبرية)",
+      ocr: "يقرأ صفحة اختبار (التعرّف الضوئي)", uv: "مُشغّل الأدوات يعمل", startup: "الأدوات تبدأ بشكل صحيح (مخرجات بالعبرية)",
+      toolrun: "يستورد درس اختبار", voice: "يصنع جملة اختبار بصوت Windows نفسه",
+      crisperwhisper: "CrisperWhisper يسمع جملة الاختبار", canary: "Canary يسمع جملة الاختبار",
+      internet: "يصل إلى Gemini عبر الإنترنت" },
+    net: { offline: "لا يوجد اتصال بالإنترنت. تُصنع البودكاستات عبر الإنترنت بواسطة Gemini: اتصل بالإنترنت، وستختفي هذه الرسالة تلقائيًا.",
+      timeout: "الإنترنت بطيء جدًا، أو أن شيئًا ما يحجب Gemini بصمت. تحقّق من الاتصال: ستختفي الرسالة تلقائيًا عندما يستجيب Gemini.",
+      tls: "الاتصالات الآمنة مع Google تُعدَّل في الطريق: غالبًا برنامج مكافحة فيروسات يفحص HTTPS، أو شبكة عمل أو جامعة، أو تاريخ ووقت خاطئان في هذا الحاسوب.",
+      blocked: "جدار حماية يمنع Podcaster من الوصول إلى Google. اسمح لـ Podcaster في جدار الحماية، أو جرّب شبكة أخرى.",
+      error: "لا يمكن الوصول إلى Gemini الآن." },
+    net_retry: "تحقّق مرة أخرى",
+    seconds: (s) => `~${s} ث`,
+    machine_title: "هذا الحاسوب", machine_wait: "نفحص هذا الحاسوب…", machine_nogpu: "لم يُعثر على بطاقة رسوميات",
+    machine_cpu: (n, c, th) => `المعالج: ${n} (${c} أنوية، ${th} خيوط)`, machine_ram: (x) => `الذاكرة: ${x}`,
+    machine_gpu: (x) => `الرسوميات: ${x}`, machine_note: "يُحفظ على هذا الحاسوب: يبيّن أيّ أدوات الصوت المحلية يمكن لهذا الحاسوب تشغيلها.",
+    made_title: "يجري إنتاج البودكاست", made_time: (m) => `يستغرق ذلك نحو ${m} دقيقة. يمكنك مواصلة استخدام الحاسوب في هذه الأثناء.`,
+    made_ask: "بعد الاستماع، يُرجى تقييمه وكتابة ما يمكن تحسينه: كل إجابة تساعد على تحسين Podcaster.", made_ok: "حسنًا",
+    gemini_policy: "يستخدم Podcaster الخطة المجانية من Gemini، ويمكن لـ Google تغييرها في أي وقت. إذا حدث ذلك، سينتقل Podcaster إلى ذكاء اصطناعي صوتي يعمل على حاسوبك. يعمل Podcaster محليًا، لذا يعالج حاسوبك حلقاتك أنت فقط.",
+    coffee: "☕ اشترِ لي قهوة", coffee_sub: "Podcaster مجاني. إن كان يساعدك، يمكنك شكر المؤلف بفنجان قهوة.",
+    jobs: { "Importing the text": "استيراد النص", "Reading the Hebrew PDF (OCR)": "قراءة ملف PDF العبري (تعرّف ضوئي)",
+      "Reading the scan (OCR)": "قراءة المسح الضوئي (تعرّف ضوئي)", "Making the prompt": "إعداد الموجِّه", "Checking the script": "تدقيق النص الحواري",
+      "Making the audio": "إنتاج الصوت", "Self-check": "الفحص الذاتي", "Downloading the extra tools": "تنزيل الأدوات الإضافية",
+      "Looking for the extra tools on this PC": "البحث عن الأدوات الإضافية على هذا الحاسوب" },
+  },
+};
+let LANG = "en";
+const t = (k, ...a) => { const v = (WORDS[LANG] && WORDS[LANG][k]) ?? WORDS.en[k]; return typeof v === "function" ? v(...a) : v; };
+
+// ------------------------------------------------------------------ helpers
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function api(path, body, opts = {}) {
+  const r = await fetch(path, {
+    method: body === undefined && !opts.raw ? "GET" : "POST",
+    headers: { "X-Token": TOKEN, ...(opts.raw ? opts.headers : { "Content-Type": "application/json" }) },
+    body: opts.raw ? body : body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(data.error || r.statusText); e.status = r.status; e.data = data; throw e; }
+  return data;
+}
+let toastTimer;
+function toast(msg, bad = false) {
+  const el = $("#toast"); el.textContent = msg; el.className = "toast" + (bad ? " bad" : ""); el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 4500);
+}
+function fail(e) { toast(e.status === 409 ? t("busy") : e.message, true); }
+const turnCount = (text) => (text.match(/^\s*[AB]\s*:/gm) || []).length;
+// a Hebrew script reads right to left as a whole (its lines start with "A:", which would make each line left to right)
+const scriptDir = () => (S.settings.podcast_lang === "he" ? "rtl" : "ltr");
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy"); ta.remove(); return ok; }
+}
+
+// ------------------------------------------------------------------ state, language
+const S = { settings: {}, keys: [], works: [], extras: [], plan: [], route: HASH.get("v") || (HASH.get("w") ? "work" : "home"),
+  work: HASH.get("w"), setupStep: +(HASH.get("s") || 0), open: {} };
+async function refresh() {
+  const st = await api("/api/state");
+  Object.assign(S, { settings: st.settings, keys: st.keys, works: st.works, extras: st.extras, plan: st.plan, layout: st.layout,
+    folders: st.folders, drive: st.drive, phone: st.phone });
+  if (!S.voices) { try { S.voices = await api("/api/voices"); } catch { S.voices = { voices: [], featured: 8 }; } }
+  setLang(st.settings.ui_lang); setTheme(st.settings.theme);
+  if (!st.settings.setup_done && S.route !== "setup") S.route = "setup";
+  if (st.job && st.job.running && !JOB.id) follow(st.job, null, st.job.where || {});
+  if (st.download && st.download.running && !DL.running) followDownload(st.download);
+  S.binCount = st.bin || 0;
+  const nb = $("#navbin"); if (nb) nb.textContent = `🗑 ${t("nav_bin")}${S.binCount ? ` (${S.binCount})` : ""}`;
+  // a job that failed before this page loaded still shows its problem panel, in its own step
+  if (st.job && !st.job.running && st.job.code && !st.job.cancelled && S.dismissed !== st.job.id && !S.failed)
+    S.failed = { id: st.job.id, title: st.job.title, step: (st.job.where || {}).step, work: (st.job.where || {}).work };
+  checkNet();   // not awaited: the page never waits for it
+}
+
+// ------------------------------------------------------------------ can this PC reach Gemini? (/api/net; a bar under the top)
+// On every refresh (the server keeps the answer a minute, 15 s when it failed, so this costs nothing), when Windows says the
+// connection came back or went away, and every 20 s while the bar shows, so it goes away by itself.
+const NET = { busy: false, timer: null, why: "" };
+async function checkNet(again = false) {
+  if (NET.busy) return; NET.busy = true;
+  let r; try { r = await api(`/api/net${again ? "?again=1" : ""}`); } catch { r = null; } finally { NET.busy = false; }
+  if (!r) return;   // the local server itself didn't answer: not an internet problem
+  NET.why = r.ok ? "" : r.why || "error";
+  paintNet();
+  clearTimeout(NET.timer); if (NET.why) NET.timer = setTimeout(() => checkNet(true), 20000);
+}
+function paintNet() {
+  const bar = $("#netbar"); if (!bar) return;
+  bar.hidden = !NET.why;
+  if (NET.why) { $("#nettext").textContent = t("net")[NET.why] || t("net").error; $("#netretry").textContent = t("net_retry"); }
+}
+$("#netretry").onclick = () => checkNet(true);
+window.addEventListener("online", () => checkNet(true));
+window.addEventListener("offline", () => { NET.why = "offline"; paintNet(); clearTimeout(NET.timer); NET.timer = setTimeout(() => checkNet(true), 20000); });
+function setTheme(v) {
+  if (v === "light" || v === "dark") document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+}
+const RTL = new Set(["he", "ar"]);
+const LOCALE = { en: undefined, he: "he-IL", ar: "ar" };
+// a job's name from the server (English) in the screens' language
+const jt = (title) => (WORDS[LANG] && WORDS[LANG].jobs && WORDS[LANG].jobs[title]) || title;
+function setLang(l) {
+  LANG = WORDS[l] ? l : "en";
+  document.documentElement.lang = LANG; document.documentElement.dir = RTL.has(LANG) ? "rtl" : "ltr";
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
+  paintNet();
+}
+
+// ------------------------------------------------------------------ the running job: top bar, the step's own card, bottom bar
+const JOB = { id: null, next: 0, done: null, timer: null, lines: [], title: "", seconds: 0, step: null, work: null };
+function follow(state, done, where = {}) {
+  Object.assign(JOB, { id: state.id, next: 0, done, lines: [], title: state.title, seconds: 0, step: where.step ?? null, work: where.work ?? S.work });
+  document.body.classList.add("busy");
+  $("#jobbar").hidden = false; $("#jobbar").classList.remove("finished");
+  $("#jobtitle").textContent = jt(state.title); $("#joblog").textContent = ""; $("#jobcancel").hidden = false;
+  clearInterval(JOB.timer); JOB.timer = setInterval(poll, 600); poll(); render();
+}
+async function poll() {
+  if (!JOB.id) return;
+  let s; try { s = await api(`/api/job/${JOB.id}?since=${JOB.next}`); } catch { return; }
+  JOB.next = s.next; JOB.seconds = s.seconds; JOB.lines = JOB.lines.concat(s.lines);
+  const log = $("#joblog"); log.textContent += s.lines.map((l) => l + "\n").join(""); log.scrollTop = log.scrollHeight;
+  $("#jobtime").textContent = fmtTime(s.seconds);
+  const live = $("#live"); if (live) { live.querySelector(".t").textContent = fmtTime(s.seconds); live.querySelector(".last").textContent = lastLine(); }
+  if (JOB.onLines) JOB.onLines(JOB.lines);
+  if (!s.running) {
+    clearInterval(JOB.timer); document.body.classList.remove("busy");
+    $("#jobbar").classList.add("finished"); $("#jobcancel").hidden = true;
+    const ok = s.code === 0;
+    $("#jobtitle").textContent = `${jt(s.title)}: ${ok ? t("finished") : s.cancelled ? t("cancel") : t("failed")}`;
+    setTimeout(() => { if (!JOB.id) $("#jobbar").hidden = true; }, ok ? 2500 : 15000);
+    const done = JOB.done, lines = JOB.lines;
+    S.failed = !ok && !s.cancelled ? { id: JOB.id, title: s.title, step: JOB.step, work: JOB.work } : null;
+    Object.assign(JOB, { id: null, step: null, onLines: null });
+    if (done) await done(ok, lines, s);
+    await refresh(); render();
+  }
+}
+// the last line worth showing: progress of a download, a request, a section
+function lastLine() {
+  for (let i = JOB.lines.length - 1; i >= 0; i--) {
+    const l = JOB.lines[i].trim();
+    const m = l.match(/^PROGRESS (\S+) (\d+) (\d+)/);
+    if (m) return `${m[1]}: ${(m[2] / 2 ** 20).toFixed(0)} / ${(m[3] / 2 ** 20).toFixed(0)} MB (${Math.round((100 * m[2]) / m[3])}%)`;
+    if (l && !l.startsWith("$ ") && !l.startsWith("info")) return l.length > 140 ? l.slice(0, 140) + "…" : l;
+  }
+  return "";
+}
+$("#jobtoggle").onclick = () => ($("#joblog").hidden = !$("#joblog").hidden);
+$("#jobcancel").onclick = () => JOB.id && api(`/api/job/${JOB.id}/cancel`, {});
+async function run(path, body, done, where) {
+  try { const s = await api(path, body); follow(s, done, where); return s; }
+  catch (e) { if (e.data && e.data.error === "nokey") toast(t("nokey"), true); else if (e.data && e.data.error === "empty") toast(t("empty_answer"), true); else fail(e); }
+}
+const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
+const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
+// a job that stopped with an error: say so in its own step, offer the self-check and a report (design-ui.md section 10)
+function problemBox() {
+  const f = S.failed;
+  return `<div class="problem"><strong>${esc(t("err_title", LANG === "en" ? f.title : jt(f.title)))}</strong><div class="small">${t("err_sub")}</div>
+    <div class="row" style="margin-top:8px"><button id="errcheck" type="button">${t("err_check")}</button>
+      <button id="errreport" type="button">${t("err_report")}</button><button id="errdetails" type="button" class="ghost">${t("err_details")}</button>
+      <button id="errclose" type="button" class="ghost">${t("err_close")}</button></div>
+    <div id="reportbox" hidden></div></div>`;
+}
+function wireProblem() {
+  const f = S.failed; if (!f || !$("#errcheck")) return;
+  $("#errcheck").onclick = () => { S.dismissed = f.id; S.failed = null; run("/api/doctor", {}, null, { step: "check" }); S.route = "settings"; render(); };
+  $("#errdetails").onclick = () => { $("#jobbar").hidden = false; $("#joblog").hidden = false; };
+  $("#errclose").onclick = () => { S.dismissed = f.id; S.failed = null; render(); };
+  $("#errreport").onclick = async () => {
+    let r; try { r = await api(`/api/job/${f.id}/report`, { step: String(f.step) }); } catch (e) { return fail(e); }
+    const box = $("#reportbox");
+    box.innerHTML = `<div class="small" style="margin-top:10px"><strong>${t("rep_title")}</strong><br>${t("rep_sub")}</div>
+      <pre class="report" dir="ltr">${esc(r.text)}</pre>
+      <div class="row">${r.can_send ? `<button id="repsend" type="button" class="primary">${t("rep_send")}</button>` : ""}
+        <button id="repcopy" type="button" class="${r.can_send ? "" : "primary"}">${t("rep_copy")}</button>
+        <a class="fakebtn" href="${esc(r.issue_url)}" target="_blank" rel="noopener">${t("rep_github")}</a></div>`;
+    box.hidden = false;
+    $("#repcopy").onclick = async () => { if (await copyText(r.text)) toast(t("rep_copied")); };
+    const send = $("#repsend");
+    if (send) send.onclick = async () => {
+      send.disabled = true;
+      try { const s = await api(`/api/job/${f.id}/report/send`, { step: String(f.step) }); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
+      catch (e) { send.disabled = false; fail(e); }
+    };
+  };
+}
+const liveBox = () => `<div class="live" id="live"><span class="spinner"></span><strong>${esc(jt(JOB.title))}</strong>
+  <span class="t muted">${fmtTime(JOB.seconds)}</span><div class="last muted small" dir="auto">${esc(lastLine())}</div></div>`;
+
+// ------------------------------------------------------------------ the extra tools' download, in the background
+const DL = { id: null, next: 0, lines: [], timer: null, running: false, progress: "" };
+function followDownload(state) {
+  Object.assign(DL, { id: state.id, next: 0, lines: [], running: true });
+  clearInterval(DL.timer); DL.timer = setInterval(pollDownload, 1000); pollDownload();
+}
+async function pollDownload() {
+  let s; try { s = await api(`/api/job/${DL.id}?since=${DL.next}`); } catch { return; }
+  DL.next = s.next; DL.lines = DL.lines.concat(s.lines);
+  const m = [...DL.lines].reverse().map((l) => l.match(/^PROGRESS (\S+) (\d+) (\d+)/)).find(Boolean);
+  DL.progress = m ? ` (${m[1]}: ${Math.round((100 * m[2]) / m[3])}%, ${(m[2] / 2 ** 20).toFixed(0)} / ${(m[3] / 2 ** 20).toFixed(0)} MB)` : "";
+  paintDownload();
+  if (!s.running) {
+    clearInterval(DL.timer); DL.running = false;
+    toast(s.code === 0 ? t("dl_done") : t("dl_failed"), s.code !== 0);
+    await refresh(); render();
+  }
+}
+function paintDownload() {
+  const b = $("#dlbadge");
+  b.hidden = !DL.running; b.textContent = "⬇ " + t("dl_running", DL.progress);
+  document.querySelectorAll(".dlprogress").forEach((el) => (el.textContent = t("dl_running", DL.progress)));
+  document.querySelectorAll(".dlwait").forEach((el) => (el.textContent = t("dl_check_wait", DL.progress)));
+}
+const dlBox = () => `<div class="live"><span class="spinner"></span><strong class="dlprogress">${t("dl_running", DL.progress)}</strong>
+  <div class="last small muted">${t("dl_go_on")}</div></div>`;
+
+// ------------------------------------------------------------------ router
+document.addEventListener("click", (ev) => {
+  const go = ev.target.closest("[data-go]"); if (!go) return;
+  S.route = go.dataset.go; S.work = go.dataset.work || null; render();
+});
+async function render() {
+  const v = $("#view");
+  $("#topnav").hidden = S.route === "setup";
+  if (S.route === "setup") return renderSetup(v);
+  if (S.route === "settings") return renderSettings(v);
+  if (S.route === "bin") return renderBin(v);
+  if (S.route === "work" && S.work) return renderWork(v, S.work);
+  return renderHome(v);
+}
+
+// ------------------------------------------------------------------ home
+function renderHome(v) {
+  const F = S.filter || (S.filter = { q: "", course: "", unl: false, hits: null });
+  const courses = [...new Set(S.works.map((w) => w.course).filter(Boolean))].sort();
+  const shown = S.works.filter((w) => (!F.course || w.course === F.course) && (!F.unl || !w.listened)
+    && (!F.q || (F.hits ? F.hits.includes(w.name) : true)));
+  const cards = shown.map((w) => `
+    <button class="card" data-go="work" data-work="${esc(w.name)}" type="button">
+      <div class="name" dir="auto">${esc(w.title || w.name)}${w.listened ? ` <span class="okmark" title="${t("listened")}">✓</span>` : ""}</div>
+      ${w.course || (w.tags && w.tags.length) ? `<div class="small muted" dir="auto">${esc(w.course || "")}${w.tags && w.tags.length ? " · " + esc(w.tags.join(", ")) : ""}</div>` : ""}
+      <div class="muted small">${new Date(w.modified * 1000).toLocaleString(LOCALE[LANG])}</div>
+      <div class="pills">
+        <span class="pill ${w.has_text ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t("pill_script")}</span>
+        <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span><span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>
+        ${w.sample && !w.final ? `<span class="pill sample">▶ ${t("pill_sample")}</span>` : ""}${w.rating ? starsHtml(w.rating, false) : ""}
+      </div></button>`).join("");
+  v.innerHTML = `<h1>${t("home_title")}</h1><div class="muted">${t("home_sub")}</div>
+    <label class="drop" id="drop"><div>${t("drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t("choose")}</span></div>
+      <input type="file" id="file" accept=".pdf,.docx,.txt" hidden></label>
+    ${S.works.length ? `<div class="filters"><input id="search" type="search" dir="auto" placeholder="${t("search_ph")}" value="${esc(F.q)}">
+        <div class="chips"><button type="button" data-course="" class="${!F.course ? "on" : ""}">${t("all_courses")}</button>
+          ${courses.map((c) => `<button type="button" data-course="${esc(c)}" class="${F.course === c ? "on" : ""}" dir="auto">${esc(c)}</button>`).join("")}
+          <label class="small"><input type="checkbox" id="unl" ${F.unl ? "checked" : ""}> ${t("unlistened")}</label></div></div>
+      <div class="cards">${cards}</div>` : `<p class="muted">${t("no_works")}</p>`}`;
+  document.querySelectorAll("[data-course]").forEach((b) => (b.onclick = () => { F.course = b.dataset.course; render(); }));
+  const u = $("#unl"); if (u) u.onchange = () => { F.unl = u.checked; render(); };
+  const sb = $("#search");
+  if (sb) sb.oninput = () => { F.q = sb.value; clearTimeout(S.searchTimer);
+    S.searchTimer = setTimeout(async () => { F.hits = F.q.trim() ? (await api(`/api/search?q=${encodeURIComponent(F.q.trim())}`)).names : null;
+      render(); const s2 = $("#search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 300); };
+  const drop = $("#drop");
+  ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && upload(ev.dataTransfer.files[0]));
+  $("#file").onchange = (ev) => ev.target.files[0] && upload(ev.target.files[0]);
+}
+async function upload(file) {
+  try {
+    const d = await api("/api/upload", file, { raw: true, headers: { "X-Filename": encodeURIComponent(file.name) } });
+    await refresh(); S.route = "work"; S.work = d.name; render();
+  } catch (e) { fail(e); }
+}
+
+// ------------------------------------------------------------------ one podcast
+async function renderWork(v, name) {
+  let d; try { d = await api(`/api/work/${encodeURIComponent(name)}`); } catch (e) { S.route = "home"; return render(); }
+  if (d.mode === "quick" && !d.final) return renderQuick(v, d, name);
+  const W = encodeURIComponent(name);
+  const check = d.check, found = check ? check.errors + check.warnings : null;
+  const st = (n, done, attention, locked) => runningHere(n) ? ["running", t("st_running")] : done ? ["done", t("st_done")] :
+    attention ? ["attention", t("st_attention")] : locked ? ["locked", t("st_wait")] : ["", t("st_todo")];
+  const s1 = st(1, d.has_text), s2 = st(2, d.has_dialogue, false, !d.has_text),
+    s3 = st(3, check && found === 0, check && found > 0, !d.has_dialogue), s4 = st(4, !!d.final, false, !d.has_dialogue);
+  const busy = !!JOB.id;
+  const dis = busy ? "disabled" : "";
+  // a finished podcast: its steps are greyed out and closed, unless the user asks to change something
+  const finished = !!d.final && !S.open[name + ":unlock"] && !runningHere(4);
+  const quickDone = finished && d.mode === "quick";   // quick mode: the finished card only, no steps
+  const step = (n, title, s, body) => `<section class="step ${s[0]} ${finished ? "past" : ""}" id="step${n}"><div class="head"><span class="num">${s[0] === "done" ? "✓" : s[0] === "running" ? '<span class="spinner"></span>' : n}</span>
+      <h2>${title}</h2><span class="state">${s[1]}</span></div><div class="body">${runningHere(n) ? liveBox() : ""}${failedHere(n) ? problemBox() : ""}${s[0] === "locked" || finished ? "" : body}</div></section>`;
+
+  // 1. text in
+  let b1;
+  if (!d.has_text && d.upload && d.same_as && !S.open[name + ":again"] && !runningHere(1)) {
+    b1 = `<div class="same"><strong>${esc(d.same_as.deleted ? t("same_deleted", d.same_as.title) : t("same_title", d.same_as.title))}</strong><div class="small">${t("same_sub")}</div>
+      <div class="row" style="margin-top:8px"><button class="primary" id="sameuse" type="button" ${dis}>${t("same_use")}</button>
+        <button id="sameagain" type="button" class="ghost">${t("same_again")}</button></div></div>`;
+  } else if (!d.has_text && d.upload) {
+    const pdf = d.pdf, heb = pdf && pdf.hebrew_text;
+    b1 = runningHere(1) ? "" : `<div class="muted small" dir="auto">${esc(d.upload)}</div>
+      ${pdf ? `<div class="field"><label>${t("pdf_lang")}</label><select id="doclang"><option value="en" ${heb ? "" : "selected"}>${t("lang_en")}</option>
+          <option value="he" ${heb ? "selected" : ""}>${t("lang_he")}</option></select></div>
+        <div class="field"><label>${t("pdf_pages")}</label><input id="pages" placeholder="${pdf.pages ? "1-" + pdf.pages : ""}" style="max-width:200px"></div>
+        <label class="row small"><input type="checkbox" id="repair" checked> ${t("pdf_repair")}</label>
+        ${pdf.scan ? `<p class="small">${t("pdf_scan")}</p>` : ""}<p class="small muted" id="hebnote" ${heb ? "" : "hidden"}>${t("pdf_hebrew_note")}</p>` : ""}
+      <div class="row" style="margin-top:12px"><button class="primary" id="doimport" type="button" ${dis}>${t("import")}</button></div>`;
+  } else {
+    const open = S.open[name + ":text"];
+    b1 = `<div>${t("paragraphs", d.paragraphs, d.batches)}</div>
+      <div class="row" style="margin-top:8px"><button id="toggletext" type="button" class="ghost">${open ? t("hide_text") : t("show_text")}</button>
+        <button id="openfolder" type="button" class="ghost">${t("open_folder")}</button></div>
+      ${open ? `<div class="preview" dir="auto">${esc(d.source_preview) || "…"}</div>` : ""}`;
+  }
+
+  // 2. write: one big copy button, the chats, the answer
+  const pasteBox = (id, placeholder, button) => `<textarea id="${id}" class="script" rows="7" dir="${scriptDir()}" placeholder="${placeholder}"></textarea>
+    <div class="row" style="margin-top:8px"><button class="primary" id="${id}-save" type="button" ${dis}>${button}</button></div>`;
+  const showAnswerBox = !d.has_dialogue || S.open[name + ":answer"];
+  const b2 = !d.has_text || runningHere(2) ? "" : `
+    <div class="copyrow"><button class="big" id="copyprompt" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>
+      <span class="small muted">${t("copy_sub")}</span></div>
+    <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
+      <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
+    ${d.has_dialogue ? `<p>${t("script_saved", turnCount(d.dialogue), d.title)} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}</p>` : ""}
+    ${showAnswerBox ? pasteBox("answer", t("paste_answer"), t("save_answer")) : ""}`;
+
+  // 3. improve: a number and one request to paste back, not the checker's list
+  let b3 = "";
+  if (d.has_dialogue && !runningHere(3)) {
+    if (!check) b3 = `<p class="muted small">${t("imp_waiting")}</p><button id="docheck" type="button" ${dis}>${t("check_again")}</button>`;
+    else if (found === 0) b3 = `<p class="good">✓ ${t("imp_ready")}</p>`;
+    else b3 = `<p class="headline">${t("imp_found", found)}</p>
+      <p class="small ${check.errors ? "warn" : "muted"}">${check.errors ? t("imp_must", check.errors) : t("imp_optional")}</p>
+      <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${t("imp_how")}</span></div>
+      ${pasteBox("improved", t("imp_paste"), t("imp_save"))}`;
+  }
+
+  // 4. audio
+  const est = d.estimate || { minutes: 0, requests: 0 };
+  const ex = Object.fromEntries(S.extras.map((x) => [x.id, x.installed]));
+  const lang = S.settings.podcast_lang;
+  const canLevel = ex.audiocpp && ex.crisperwhisper;
+  const canListen = ex.audiocpp && (lang === "en" ? ex.canary : ex.crisperwhisper);
+  const finalSrc = d.final ? `/api/audio/${W}/${encodeURIComponent(d.final)}?t=${TOKEN}` : null;
+  const b4 = !d.has_dialogue || runningHere(4) ? "" : `${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
+    ${check && check.errors ? `<p class="small warn">${t("errors_first")}</p>` : ""}
+    <p class="small">${t("est", Math.max(1, Math.round(est.minutes)), est.requests)} <span class="muted">${t("free_note")}</span></p>
+    ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.5)))}</p>` : ""}
+    ${canListen ? `<label class="row small"><input type="checkbox" id="listen"> ${t("listen_check", Math.max(1, Math.round(est.minutes * (lang === "en" ? 0.3 : 1.6))))}</label>` : ""}
+    <div class="row" style="margin-top:10px"><button id="audiosample" type="button" ${S.keys.length && !busy ? "" : "disabled"}>▶ ${t("sample_btn")}</button>
+      <button class="primary" id="audioall" type="button" ${S.keys.length && !busy ? "" : "disabled"}>${t("audio_all")}</button>
+      <button id="openaudio" type="button" class="ghost" ${d.final || d.audio.length ? "" : "hidden"}>${t("open_folder")}</button></div>
+    <p class="small muted">${t("sample_note", Math.max(1, Math.round(est.sample_minutes || 1)))} ${t("audio_note")}</p>
+    ${d.quota_until && !d.final ? `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>` : ""}
+    ${d.sample && !d.final ? `<div class="final"><div><strong>${t("sample_file")}</strong></div>
+      ${playerHtml(`/api/audio/${W}/${encodeURIComponent(d.sample)}?t=${TOKEN}`, name + "/sample")}</div>` : ""}
+    ${d.audio.length ? `<details class="small"><summary>${t("test_file")}</summary>${d.audio.map((a) => `<div class="audio-item"><div dir="auto">${esc(a)}</div>
+      <audio controls preload="none" src="/api/audio/${W}/${encodeURIComponent(a)}?t=${TOKEN}"></audio></div>`).join("")}</details>` : ""}`;
+
+  const renaming = S.open[name + ":rename"];
+  const head = renaming ? `<div class="row"><input id="newtitle" dir="auto" value="${esc(d.title || name)}" style="flex:1;min-width:240px;font-size:20px">
+      <button class="primary" id="savetitle" type="button">${t("rename_save")}</button><button class="ghost" id="canceltitle" type="button">${t("cancel")}</button></div>`
+    : `<div class="row"><h1 dir="auto">${esc(d.title || name)}</h1><button class="ghost small" id="renamebtn" type="button" title="${t("rename")}">✎ ${t("rename")}</button>
+      <button class="ghost small danger" id="delbtn" type="button" ${dis}>${t("del_btn")}</button>
+      <span class="spacer"></span><button data-go="home" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("nav_home")}</button></div>
+      ${organiseLine(d, name)}
+      ${S.open[name + ":delete"] ? `<div class="panel delete"><h2>${t("del_title")}</h2>
+        ${d.final || d.audio.length || d.sample ? `<div class="row"><button id="delaudio" type="button">${t("del_audio")}</button><span class="small muted">${t("del_audio_sub")}</span></div>` : ""}
+        <div class="row" style="margin-top:8px"><button id="delall" type="button" class="dangerbtn">${t("del_all")}</button><span class="small muted">${t("del_all_sub")}</span></div>
+        <div class="row" style="margin-top:8px"><button id="delcancel" type="button" class="ghost">${t("cancel")}</button></div></div>` : ""}`;
+  const rated = d.rating && !S.open[name + ":rerate"];
+  const pending = S.rating && S.rating.work === name ? S.rating.v : null;
+  const rateBox = rated ? `<div class="rate"><span>${t("rate_thanks", d.rating)}</span> ${starsHtml(d.rating, false)}
+      <button class="linkish small" id="rerate" type="button">${t("rate_change")}</button></div>`
+    : `<div class="rate"><strong>${t("rate_q")}</strong> ${starsHtml(pending || 0, true)}</div>
+      ${pending && pending < 4 ? `<div class="ratelow"><div class="small">${t("rate_low")}</div>
+        <textarea id="ratecomment" rows="3" dir="auto" placeholder="${t("rate_low_ph")}"></textarea>
+        <div class="row"><button class="primary" id="ratesend" type="button">${t("rate_send")}</button><button class="ghost" id="rateskip" type="button">${t("rate_skip")}</button></div></div>` : ""}`;
+  const finalCard = !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">♪</span><h2>${t("finished_title")}</h2></div>
+    <div class="body"><div class="final"><div><strong>${t("final_file")}:</strong> <bdi dir="auto">${esc(d.final.replace(/\.mp3$/i, ""))}</bdi> <span class="muted small">MP3</span></div>
+      ${playerHtml(finalSrc, name + "/" + d.final)}
+      ${d.copied_to ? `<div class="small muted">${t("copied_to")} <bdi dir="ltr">${esc(d.copied_to)}</bdi></div>` : ""}</div>
+      <div class="row"><button class="big" id="another" type="button" ${dis}>＋ ${t("another")}</button>
+        <button id="openaudio2" type="button" class="ghost">${t("open_folder")}</button></div>
+      <p class="small muted">${t("another_sub")}</p>
+      ${rateBox}${coffeeBox()}
+      ${finished ? `<button class="linkish small" id="unlock" type="button">${t("unlock")}</button>` : ""}</div></section>`;
+  const modeLink = d.mode === "quick" ? `<button class="linkish small" id="tosteps" type="button">${t("show_steps")}</button>`
+    : `<button class="linkish small" id="toquick" type="button">${t("quick_on")}</button>`;
+  v.innerHTML = quickDone ? `${head}${finalCard}<div class="row">${modeLink}</div>` : `${head}${finished ? finalCard : ""}
+    ${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}${finished ? "" : finalCard}
+    <div class="row">${modeLink}</div>`;
+  wireProblem(); wireOrganise(W, name);
+  wirePlayers(() => api(`/api/work/${W}/listened`, { value: true }).catch(() => null));
+
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  const dl = $("#doclang"); if (dl) dl.onchange = () => ($("#hebnote").hidden = dl.value !== "he");
+  on("doimport", () => run(`/api/work/${W}/import`, { pages: $("#pages")?.value.trim() || "", repair: $("#repair")?.checked ?? false,
+    doc_lang: $("#doclang")?.value || "en" }, null, { step: 1 }));
+  on("toggletext", () => { S.open[name + ":text"] = !S.open[name + ":text"]; render(); });
+  on("openfolder", () => api("/api/open", { work: name }).catch(fail));
+  on("openaudio", () => api("/api/open", { work: name }).catch(fail));
+  on("newanswer", () => { S.open[name + ":answer"] = true; render(); });
+  on("copyprompt", async () => {
+    try { const p = await api(`/api/work/${W}/prompt`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); }
+  });
+  on("copyimprove", async () => {
+    try { const p = await api(`/api/work/${W}/improve`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); }
+  });
+  const saveFrom = (id, stepNo) => on(id + "-save", () => {
+    const text = $("#" + id).value;
+    if (!text.trim()) return toast(t("empty_answer"), true);
+    S.open[name + ":answer"] = false;
+    run(`/api/work/${W}/save`, { text }, null, { step: 3 });
+  });
+  saveFrom("answer", 2); saveFrom("improved", 3);
+  on("docheck", () => run(`/api/work/${W}/check`, {}, null, { step: 3 }));
+  const listen = () => !!$("#listen")?.checked;
+  on("tosteps", () => { S.open[name + ":unlock"] = true; api(`/api/work/${W}/mode`, { mode: "detailed" }).then(render).catch(fail); });
+  on("toquick", () => api(`/api/work/${W}/mode`, { mode: "quick" }).then(render).catch(fail));
+  on("renamebtn", () => { S.open[name + ":rename"] = true; render(); });
+  on("canceltitle", () => { S.open[name + ":rename"] = false; render(); });
+  on("savetitle", async () => {
+    try { await api(`/api/work/${W}/rename`, { title: $("#newtitle").value }); S.open[name + ":rename"] = false; await refresh(); toast(t("renamed")); render(); }
+    catch (e) { fail(e); }
+  });
+  on("sameuse", () => run(`/api/work/${W}/reuse_from`, { source: d.same_as.name }, null, { step: 1 }));
+  on("sameagain", () => { S.open[name + ":again"] = true; render(); });
+  on("unlock", () => { S.open[name + ":unlock"] = true; render(); });
+  on("openaudio2", () => api("/api/open", { work: name }).catch(fail));
+  on("another", async () => {
+    try { const s = await api(`/api/work/${W}/another`, {}); await refresh(); S.work = s.work; S.route = "work"; follow(s, null, { step: 2, work: s.work }); }
+    catch (e) { fail(e); }
+  });
+  on("audioall", async () => { if (await run(`/api/work/${W}/audio`, { listen_check: listen() }, null, { step: 4 })) madeDialog(name, est.minutes); });
+  // delete
+  on("delbtn", () => { S.open[name + ":delete"] = !S.open[name + ":delete"]; render(); });
+  on("delcancel", () => { S.open[name + ":delete"] = false; render(); });
+  on("delaudio", async () => {
+    try { await api(`/api/work/${W}/delete`, { what: "audio" }); S.open[name + ":delete"] = false; toast(t("del_done")); await refresh(); render(); } catch (e) { fail(e); }
+  });
+  on("delall", async () => {
+    try { await api(`/api/work/${W}/delete`, { what: "podcast" }); toast(t("del_done")); await refresh(); S.route = "home"; S.work = null; render(); } catch (e) { fail(e); }
+  });
+  // rating: a click on a half star; 4 and up is sent at once, under 4 asks for a few words first
+  const sendRating = async (v, comment) => {
+    try { const r = await api(`/api/work/${W}/rate`, { stars: v, comment }); S.rating = null; S.open[name + ":rerate"] = false;
+      toast(r.sent ? t("rate_sent_note") : t("rate_saved_note")); render(); } catch (e) { fail(e); }
+  };
+  const pick = document.querySelector(".stars.pick");
+  if (pick) {
+    pick.querySelectorAll("button").forEach((b) => {
+      b.onmouseenter = () => paintStars(pick, +b.dataset.v);
+      b.onfocus = () => paintStars(pick, +b.dataset.v);
+      b.onclick = () => { const v = +b.dataset.v; if (v >= 4) return sendRating(v, ""); S.rating = { work: name, v }; render(); };
+    });
+    pick.onmouseleave = () => paintStars(pick, pending || 0);
+  }
+  on("ratesend", () => sendRating(pending, $("#ratecomment").value.trim()));
+  on("rateskip", () => sendRating(pending, ""));
+  on("rerate", () => { S.open[name + ":rerate"] = true; render(); });
+  on("audiosample", () => run(`/api/work/${W}/audio`, { sections: "B0,B1", listen_check: listen() }, null, { step: 4 }));
+}
+
+// ------------------------------------------------------------------ the player: speed, carry on where you stopped, "listened"
+const SPEEDS = [1, 1.25, 1.5, 1.75];
+const store_ = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
+function playerHtml(src, key) {
+  const sp = +(store_.get("podcaster-speed") || 1);
+  return `<div class="player" data-key="${esc(key)}"><audio controls preload="metadata" src="${src}"></audio>
+    <div class="speeds">${SPEEDS.map((s) => `<button type="button" data-speed="${s}" class="${s === sp ? "on" : ""}">${s}×</button>`).join("")}</div></div>`;
+}
+function wirePlayers(onListened) {
+  document.querySelectorAll(".player").forEach((p) => {
+    const a = p.querySelector("audio"), key = "podcaster-pos:" + p.dataset.key;
+    const setRate = (s) => { a.playbackRate = s; a.defaultPlaybackRate = s;
+      p.querySelectorAll("[data-speed]").forEach((b) => b.classList.toggle("on", +b.dataset.speed === s)); };
+    setRate(+(store_.get("podcaster-speed") || 1));
+    p.querySelectorAll("[data-speed]").forEach((b) => (b.onclick = () => { setRate(+b.dataset.speed); store_.set("podcaster-speed", b.dataset.speed); }));
+    a.addEventListener("loadedmetadata", () => { const pos = +(store_.get(key) || 0); if (pos > 5 && pos < a.duration - 10) a.currentTime = pos; }, { once: true });
+    let last = 0;
+    a.addEventListener("timeupdate", () => {
+      if (Math.abs(a.currentTime - last) > 5) { last = a.currentTime; store_.set(key, String(Math.floor(a.currentTime))); }
+      if (a.duration && a.currentTime / a.duration > 0.95 && !p.dataset.done) { p.dataset.done = "1"; if (onListened) onListened(); }
+    });
+  });
+}
+
+// ------------------------------------------------------------------ voices: samples made once, two hosts
+function voicePanel() {
+  const all = (S.voices && S.voices.voices) || [], more = S.open["voices:more"];
+  const list = more ? all : all.slice(0, (S.voices && S.voices.featured) || 8);
+  const s = S.settings;
+  return `<div class="voices">${list.map((v) => `<div class="voice"><span class="vname"><strong>${esc(v.name)}</strong> <span class="muted small">${esc(v.style)}</span></span>
+      <button type="button" class="ghost small" data-sample="${esc(v.name)}">${v.sample ? t("play_sample") : t("make_sample")}</button>
+      <label class="small"><input type="radio" name="va" value="${esc(v.name)}" ${s.voice_a === v.name ? "checked" : ""}> ${t("host_a")}</label>
+      <label class="small"><input type="radio" name="vb" value="${esc(v.name)}" ${s.voice_b === v.name ? "checked" : ""}> ${t("host_b")}</label></div>`).join("")}</div>
+    <button type="button" class="linkish small" id="morevoices">${more ? t("fewer_voices") : t("more_voices")}</button>`;
+}
+function wireVoices(after) {
+  const m = $("#morevoices"); if (m) m.onclick = () => { S.open["voices:more"] = !S.open["voices:more"]; after(); };
+  document.querySelectorAll("[data-sample]").forEach((b) => (b.onclick = async () => {
+    const name = b.dataset.sample, v = S.voices.voices.find((x) => x.name === name);
+    if (!v.sample) {
+      b.disabled = true; b.textContent = t("sample_making");
+      try { await api("/api/voices/sample", { voice: name }); v.sample = true; }
+      catch (e) { b.disabled = false; b.textContent = t("make_sample"); return e.data && e.data.error === "nokey" ? toast(t("nokey"), true) : fail(e); }
+      b.disabled = false; b.textContent = t("play_sample");
+    }
+    new Audio(`/api/voicefile/${encodeURIComponent(name)}?t=${TOKEN}`).play().catch(() => null);
+  }));
+  document.querySelectorAll("input[name=va], input[name=vb]").forEach((r) => (r.onchange = async () => {
+    const key = r.name === "va" ? "voice_a" : "voice_b", other = r.name === "va" ? S.settings.voice_b : S.settings.voice_a;
+    if (r.value === other) { toast(t("voices_differ"), true); return after(); }
+    S.settings = await api("/api/settings", { [key]: r.value });
+  }));
+}
+
+// ------------------------------------------------------------------ stars, halves allowed
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="hg"><stop offset="50%" stop-color="currentColor"/>' +
+  '<stop offset="50%" stop-color="transparent"/></linearGradient></defs><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5 6.1 20.6l1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
+function starsHtml(value, interactive) {
+  return `<span class="stars ${interactive ? "pick" : ""}" role="${interactive ? "radiogroup" : "img"}" aria-label="${value || 0} / 5">${[1, 2, 3, 4, 5].map((n) => {
+    const fill = value >= n ? "full" : value >= n - 0.5 ? "half" : "empty";
+    return `<span class="star ${fill}" data-n="${n}">${STAR}${interactive ? `<button type="button" class="h1" data-v="${n - 0.5}" aria-label="${n - 0.5}"></button>
+      <button type="button" class="h2" data-v="${n}" aria-label="${n}"></button>` : ""}</span>`; }).join("")}</span>`;
+}
+function paintStars(box, v) {
+  box.querySelectorAll(".star").forEach((s) => { const n = +s.dataset.n; s.className = "star " + (v >= n ? "full" : v >= n - 0.5 ? "half" : "empty"); });
+}
+
+function organiseLine(d, name) {
+  if (!S.open[name + ":org"]) return `<div class="orgline small muted"><span dir="auto">📁 ${esc(d.course || t("no_course"))}${d.tags && d.tags.length ? " · " + esc(d.tags.join(", ")) : ""}</span>
+    <button type="button" class="linkish small" id="orgedit">${t("organise")}</button></div>`;
+  const courses = [...new Set(S.works.map((w) => w.course).filter(Boolean))];
+  return `<div class="row orgline"><input id="orgcourse" list="courselist" dir="auto" placeholder="${t("course")}" value="${esc(d.course || "")}">
+    <datalist id="courselist">${courses.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+    <input id="orgtags" dir="auto" placeholder="${t("tags")}" value="${esc((d.tags || []).join(", "))}">
+    <button type="button" class="primary" id="orgsave">${t("save")}</button><button type="button" class="ghost" id="orgcancel">${t("cancel")}</button></div>`;
+}
+function wireOrganise(W, name) {
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  on("orgedit", () => { S.open[name + ":org"] = true; render(); });
+  on("orgcancel", () => { S.open[name + ":org"] = false; render(); });
+  on("orgsave", async () => { try { await api(`/api/work/${W}/organise`, { course: $("#orgcourse").value, tags: $("#orgtags").value });
+    S.open[name + ":org"] = false; await refresh(); render(); } catch (e) { fail(e); } });
+}
+const untilText = (ts) => new Date(ts * 1000).toLocaleString(LOCALE[LANG], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+// ------------------------------------------------------------------ quick mode: only what needs the user
+// The page works out where the podcast stands and starts the next step that needs no one: reading (all pages, repairs on,
+// the language detected; a file read before is reused), the prompt, the script check, the audio (no listening check).
+// It stops for the AI chat, for must-fix items, for a missing key, and on any failure (the problem panel, no retry loop).
+async function renderQuick(v, d, name) {
+  const W = encodeURIComponent(name), mine = JOB.id && JOB.work === name, check = d.check;
+  // the server starts every step that needs no one (App.advance); the page only shows where things stand
+  let stage = 0, body = "";
+  if (!d.has_text) {
+    stage = 0; body = `<p>${t("q_reading")}</p>`;
+
+  } else if (!d.has_dialogue) {
+    stage = 1;
+    if (d.has_prompt) body = `<p>${t("q_turn")}</p>
+      <div class="copyrow"><button class="big" id="qcopy" type="button">⧉ ${t("copy_big")}</button></div>
+      <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
+        <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
+      <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("paste_answer")}"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("save_answer")}</button></div>`;
+  } else if (!check) {
+    stage = 2; body = `<p>${t("q_checking")}</p>`;
+  } else if (check.errors > 0 && !d.anyway) {
+    stage = 2; body = `<p>${t("q_fix", check.errors)}</p>
+      <div class="copyrow"><button class="big" id="qfix" type="button">⧉ ${t("imp_copy")}</button></div>
+      <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("imp_paste")}"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button>
+        <button class="linkish small" id="qanyway" type="button">${t("q_anyway")}</button></div>`;
+  } else {
+    stage = 3;
+    const est = d.estimate || { minutes: 0, requests: 0 };
+    if (!S.keys.length) body = `<p><strong>${t("q_key")}</strong></p>${keyPanel(false)}`;
+    else if (d.quota_until) body = `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>`;
+    else { body = `<p>${t("q_audio", Math.max(1, Math.round(est.minutes)), est.requests)}</p>`; madeDialog(name, est.minutes); }
+  }
+  const strip = `<ol class="dots quick">${t("q_steps").map((x, i) => `<li class="${i === stage ? "now" : i < stage ? "done" : ""}">${x}</li>`).join("")}</ol>`;
+  const failedStep = S.failed && S.failed.work === name;
+  v.innerHTML = `<div class="row"><h1 dir="auto">${esc(d.title || name)}</h1><span class="spacer"></span>
+      <button data-go="home" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("nav_home")}</button></div>
+    <div class="quickcard"><div class="quickname">${t("q_name")}</div>${strip}
+      ${mine ? liveBox() : ""}${failedStep ? problemBox() : ""}
+      ${d.quick_failed && !mine ? `<p class="small warn">${t("q_failed")} <button type="button" id="qretry">${t("q_retry")}</button></p>` : ""}${body}</div>
+    <div class="row"><button class="linkish small" id="tosteps" type="button">${t("show_steps")}</button></div>`;
+  wireProblem();
+  if (!S.keys.length && stage === 3) wireKeyPanel(async () => { await api(`/api/work/${W}/retry`, {}).catch(() => null); render(); });
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  on("qcopy", async () => { try { const p = await api(`/api/work/${W}/prompt`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); } });
+  on("qfix", async () => { try { const p = await api(`/api/work/${W}/improve`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); } });
+  on("qsave", () => { const text = $("#qanswer").value; if (!text.trim()) return toast(t("empty_answer"), true); run(`/api/work/${W}/save`, { text }, null, { step: 3 }); });
+  on("qanyway", () => api(`/api/work/${W}/anyway`, {}).then(() => setTimeout(render, 400)).catch(fail));
+  on("qretry", () => { S.failed = null; api(`/api/work/${W}/retry`, {}).then(() => setTimeout(render, 400)).catch(fail); });
+  on("tosteps", () => api(`/api/work/${W}/mode`, { mode: "detailed" }).then(render).catch(fail));
+  // while a step runs, the page looks again every few seconds (the server goes on by itself, also with the page closed)
+  clearTimeout(S.quickTimer);
+  if (!mine && stage !== 1 && !(stage === 2 && check && check.errors > 0) && !(stage === 3 && !S.keys.length)) S.quickTimer = setTimeout(() => S.route === "work" && S.work === name && render(), 3000);
+}
+
+// ------------------------------------------------------------------ Gemini key: the guided flow (setup and settings)
+function keyPanel(inSetup) {
+  const v = KEY_VIDEO;
+  return `${S.keys.length ? `<ol class="keys">${S.keys.map((k, i) => `<li>${esc(k)} <button class="ghost danger small" data-rm="${i}" type="button">${t("remove")}</button></li>`).join("")}</ol>` : inSetup ? "" : `<p class="muted">${t("keys_none")}</p>`}
+    <p class="note">${t("key_free")}</p><p class="small muted">${t("gemini_policy")}</p>
+    <ol class="guide">${t("key_guide").map((g) => `<li>${g}</li>`).join("")}</ol>
+    <div class="row"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="fakebtn">${t("key_open")}</a>
+      <button id="showvideo" type="button" class="ghost">▶ ${t("key_video")}</button></div>
+    <div id="video" hidden><iframe title="Get a Gemini API key" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen
+      data-src="https://www.youtube-nocookie.com/embed/${v.id}?start=${v.start}&end=${v.end}&rel=0&modestbranding=1&autoplay=1"></iframe></div>
+    <div class="row" style="margin-top:12px"><input id="newkey" dir="ltr" placeholder="${t("key_paste")}" style="flex:1;min-width:260px" autocomplete="off">
+      <button class="primary" id="addkey" type="button">${t("key_add")}</button></div>
+    <p class="small muted">${t("key_second")} ${t("key_privacy")}</p>`;
+}
+function wireKeyPanel(after) {
+  const sv = $("#showvideo");
+  if (sv) sv.onclick = () => { const box = $("#video"), f = box.querySelector("iframe"); if (!f.src) f.src = f.dataset.src; box.hidden = !box.hidden; };
+  $("#addkey").onclick = async () => {
+    const key = $("#newkey").value.trim(); if (!key) return;
+    const m = key.match(/AIza[\w-]{30,}/); const k = m ? m[0] : key;
+    const r = await api("/api/keys/test", { key: k }).catch(() => ({ ok: false, why: "offline" }));
+    if (!r.ok) return toast(t("key_bad")[r.why] || `${t("key_bad").other}: ${r.why}`, true);
+    try { await api("/api/keys/add", { key: k }); } catch (e) { return fail(e); }   // full keys never come back to the page
+    await refresh(); after(); toast(t("key_ok"));
+  };
+  document.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => { await api("/api/keys/remove", { index: +b.dataset.rm }); await refresh(); after(); }));
+}
+
+// ------------------------------------------------------------------ output folder (setup and settings)
+function folderPanel() {
+  const f = S.folders || {}, cur = S.settings.output_dir;
+  const choice = cur === f.documents ? "docs" : cur === f.desktop ? "desk" : "other";
+  return `<label class="radio"><input type="radio" name="out" value="docs" ${choice === "docs" ? "checked" : ""}> ${t("folder_docs")} <span class="muted small" dir="ltr">${esc(f.documents)}</span></label>
+    <label class="radio"><input type="radio" name="out" value="desk" ${choice === "desk" ? "checked" : ""}> ${t("folder_desk")} <span class="muted small" dir="ltr">${esc(f.desktop)}</span></label>
+    <label class="radio"><input type="radio" name="out" value="other" ${choice === "other" ? "checked" : ""}> ${t("folder_other")}
+      <input id="outdir" dir="ltr" style="flex:1;min-width:240px" value="${choice === "other" ? esc(cur) : ""}"></label>`;
+}
+async function saveFolder() {
+  const f = S.folders || {}, c = document.querySelector("input[name=out]:checked")?.value;
+  const path = c === "docs" ? f.documents : c === "desk" ? f.desktop : $("#outdir").value.trim();
+  if (path) { S.settings = await api("/api/settings", { output_dir: path }); await refresh(); }
+}
+
+// ------------------------------------------------------------------ extra tools (setup and settings)
+const mb = (b) => (b >= 2 ** 30 ? (b / 2 ** 30).toFixed(2) + " GB" : Math.round(b / 2 ** 20) + " MB");
+function extrasPanel() {
+  return `<div class="extras">${S.extras.map((x) => `<label class="extra">
+      <input type="checkbox" class="xpick" value="${x.id}" ${x.installed ? "checked disabled" : ""}>
+      <span><strong>${esc(x.name)}</strong><span class="muted small"> · ${mb(x.size)}${x.installed ? " · " + t("su_installed") : ""}</span>
+      ${x.licence_url && !x.installed ? `<br><span class="small">${t("su_licence")} <a href="${x.licence_url}" target="_blank" rel="noopener">${esc(x.licence)}</a></span>` :
+        `<br><span class="small muted">${esc(x.licence)}</span>`}</span></label>`).join("")}</div>
+    <div class="row"><button id="xfind" type="button" class="ghost">${t("su_extras_find")}</button>
+      <button id="xget" type="button" class="primary">${t("su_extras_get")}</button></div>`;
+}
+function wireExtras(after) {
+  $("#xfind").onclick = () => run("/api/extras/find", {}, () => after(), { step: "extras" });
+  $("#xget").onclick = async () => {
+    const ids = [...document.querySelectorAll(".xpick:checked:not(:disabled)")].map((c) => c.value);
+    if (!ids.length) return toast(t("su_extras_none"));
+    if (ids.includes("canary") || ids.includes("crisperwhisper")) ids.unshift("audiocpp");
+    try { followDownload(await api("/api/extras/install", { ids })); after(); } catch (e) { fail(e); }   // in the background
+  };
+}
+
+// ------------------------------------------------------------------ the check: its steps, times, and ticks as they pass
+function checkPanel(results) {
+  const total = S.plan.reduce((a, p) => a + p.seconds, 0);
+  return `<ul class="checklist">${S.plan.map((p) => {
+      const r = results[p.key];
+      return `<li class="${r ? (r.ok ? "ok" : "bad") : ""}"><span class="tick">${r ? (r.ok ? "✓" : "✗") : JOB.id && JOB.step === "check" ? '<span class="spinner"></span>' : "○"}</span>
+        <span>${t("checks")[p.key] || p.key}${r && !r.ok ? `<br><span class="small" dir="ltr">${esc(r.detail.slice(0, 200))}</span>` : ""}</span>
+        <span class="muted small">${t("seconds", p.seconds)}</span></li>`; }).join("")}</ul>
+    <p class="small muted">${t("su_total", total)}</p>`;
+}
+const parseChecks = (lines) => Object.fromEntries(lines.map((l) => l.match(/^\[(ok|FAIL)\] (\w+): (.*)$/)).filter(Boolean)
+  .map((m) => [m[2], { ok: m[1] === "ok", detail: m[3] }]));
+
+// ------------------------------------------------------------------ the public counter (a choice, on by default)
+const countBox = () => `<label class="row small count"><input type="checkbox" id="countpods" ${S.settings.count_podcasts ? "checked" : ""}>
+  <span>${t("count_label")}<br><span class="muted">${t("count_note")}</span></span></label>`;
+function wireCount() {
+  const c = $("#countpods"); if (c) c.onchange = async () => { S.settings = await api("/api/settings", { count_podcasts: c.checked }); };
+}
+
+// ------------------------------------------------------------------ this PC (processor, memory, graphics), from /api/machine
+const gbText = (b) => (b ? `${Math.max(1, Math.round(b / 2 ** 30))} GB` : "?");
+function loadMachine() {
+  if (S.machine !== undefined) return;
+  S.machine = null;
+  api("/api/machine").then((m) => { S.machine = m; const box = $("#machine"); if (box) box.outerHTML = machineBox(); })
+    .catch(() => (S.machine = undefined));
+}
+function machineBox() {
+  const m = S.machine;
+  if (!m) return `<div class="machine small muted" id="machine">${t("machine_wait")}</div>`;
+  const gpus = (m.gpus || []).map((g) => `${esc(g.name)} (${gbText(g.vram)})`).join("; ") || t("machine_nogpu");
+  return `<div class="machine small" id="machine"><strong>${t("machine_title")}</strong>
+    <div><bdi>${t("machine_cpu", esc(m.cpu || "?"), m.cores ?? "?", m.threads ?? "?")}</bdi></div>
+    <div>${t("machine_ram", gbText(m.ram))}</div><div><bdi>${t("machine_gpu", gpus)}</bdi></div>
+    <div class="muted">${t("machine_note")}</div></div>`;
+}
+
+// ------------------------------------------------------------------ "Buy me a coffee" (COFFEE_URL)
+const coffeeBox = () => (COFFEE_URL ? `<div class="coffee row"><a class="fakebtn" href="${esc(COFFEE_URL)}" target="_blank" rel="noopener">${t("coffee")}</a>
+  <span class="small muted">${t("coffee_sub")}</span></div>` : "");
+
+// ------------------------------------------------------------------ the pop-up once a podcast is being made (once per podcast per session)
+function madeDialog(name, minutes) {
+  S.madeShown = S.madeShown || new Set();
+  if (S.madeShown.has(name)) return;
+  S.madeShown.add(name);
+  const box = document.createElement("div");
+  box.className = "modal"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+  box.innerHTML = `<div class="modalcard"><h2>🎙 ${t("made_title")}</h2><p>${t("made_time", Math.max(1, Math.round(minutes || 1)))}</p>
+    <p>${t("made_ask")}</p><div class="row"><span class="spacer"></span><button class="primary" type="button">${t("made_ok")}</button></div></div>`;
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const close = () => { box.remove(); document.removeEventListener("keydown", onKey); };
+  box.querySelector("button").onclick = close;
+  box.onclick = (e) => { if (e.target === box) close(); };
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(box); box.querySelector("button").focus();
+}
+
+// ------------------------------------------------------------------ first run: the setup pages
+async function renderSetup(v) {
+  const n = S.setupStep, steps = t("su_steps"), s = S.settings;
+  if (n === 5) loadMachine();
+  const dots = `<ol class="dots">${steps.map((x, i) => `<li class="${i === n ? "now" : i < n ? "done" : ""}">${x}</li>`).join("")}</ol>`;
+  let body = "", sub = "";
+  if (n === 0) {
+    sub = t("su_lang_sub");
+    body = `<div class="field"><label>${t("set_ui")}</label><div class="seg" id="uiseg">
+        <button type="button" data-v="en" class="${s.ui_lang === "en" ? "on" : ""}">English</button><button type="button" data-v="he" class="${s.ui_lang === "he" ? "on" : ""}">עברית</button><button type="button" data-v="ar" class="${s.ui_lang === "ar" ? "on" : ""}">العربية</button></div></div>
+      <div class="field"><label>${t("set_podcast")}</label><div class="seg" id="podseg">
+        <button type="button" data-v="en" class="${s.podcast_lang === "en" ? "on" : ""}">${t("lang_en")}</button><button type="button" data-v="he" class="${s.podcast_lang === "he" ? "on" : ""}">${t("lang_he")}</button></div>
+        <span class="small muted">${t("set_podcast_note")}</span></div>`;
+  } else if (n === 1) { sub = t("su_key_sub"); body = keyPanel(true); }
+  else if (n === 2) { sub = t("su_voice_sub"); body = voicePanel(); }
+  else if (n === 3) { sub = t("su_folder_sub"); body = folderPanel(); }
+  else if (n === 4) { sub = t("su_extras_sub"); body = DL.running ? dlBox() : JOB.id && JOB.step === "extras" ? liveBox() : extrasPanel(); }
+  else if (DL.running) {   // only for users downloading right now: the check tests the new tools, so it waits for them
+    sub = t("su_check_sub");
+    body = machineBox() + `<p class="note dlwait">${t("dl_check_wait", DL.progress)}</p>` + countBox();
+  } else {
+    sub = t("su_check_sub");
+    body = machineBox() + checkPanel(S.checkResults || {}) + countBox() + (S.checkDone ? (S.checkFailed ? `<p class="warn small">${t("su_failed")}</p>` : "") : "")
+      + (failedHere("check") ? problemBox() : "");
+  }
+  const nextLabel = n === 5 ? (DL.running ? t("dl_start_now") : S.checkDone ? t("su_done") : t("su_check_run"))
+    : n === 1 && !S.keys.length ? t("skip") : t("next");
+  v.innerHTML = `<div class="setup"><div class="brandline"><img src="icon.svg" alt="" width="44" height="44"><h1>${t("su_title")}</h1></div>${dots}
+    <div class="panel"><p>${sub}</p>${body}</div>
+    <div class="row">${n ? `<button id="suback" type="button" class="ghost" ${JOB.id ? "disabled" : ""}>${t("back")}</button>` : ""}<span class="spacer"></span>
+      <button id="sunext" type="button" class="primary big" ${JOB.id ? "disabled" : ""}>${nextLabel}</button></div></div>`;
+  const seg = (id, key) => document.querySelectorAll(`#${id} button`).forEach((b) => (b.onclick = async () => {
+    S.settings = await api("/api/settings", { [key]: b.dataset.v }); setLang(S.settings.ui_lang); render(); }));
+  if (n === 0) { seg("uiseg", "ui_lang"); seg("podseg", "podcast_lang"); }
+  if (n === 1) wireKeyPanel(render);
+  if (n === 2) wireVoices(render);
+  if (n === 4 && !JOB.id && !DL.running) wireExtras(render);
+  wireProblem(); wireCount();
+  const back = $("#suback"); if (back) back.onclick = () => { S.setupStep--; render(); };
+  $("#sunext").onclick = async () => {
+    if (n === 3) await saveFolder();
+    if (n < 5) { S.setupStep++; return render(); }
+    if (DL.running) { S.settings = await api("/api/setup/done", {}); S.route = "home"; S.setupStep = 0; return render(); }
+    if (!S.checkDone) {
+      S.checkResults = {};
+      const st = await run("/api/doctor", {}, (ok, lines) => { S.checkResults = parseChecks(lines); S.checkDone = true; S.checkFailed = !ok; }, { step: "check" });
+      if (st) JOB.onLines = (lines) => { S.checkResults = parseChecks(lines); const list = $(".checklist"); if (list) list.outerHTML = checkPanel(S.checkResults).split("<p")[0]; };
+      return;
+    }
+    S.settings = await api("/api/setup/done", {}); S.route = "home"; S.setupStep = 0; render();
+  };
+}
+
+// ------------------------------------------------------------------ the bin
+async function renderBin(v) {
+  let items = []; try { items = (await api("/api/bin")).bin; } catch (e) { fail(e); }
+  const when = (s) => new Date(s * 1000).toLocaleString(LOCALE[LANG]);
+  v.innerHTML = `<div class="row"><h1>🗑 ${t("bin_title")}</h1><span class="spacer"></span>
+      ${items.length ? `<button id="binempty" type="button" class="danger">${t("bin_empty")}</button>` : ""}</div>
+    <p class="muted">${t("bin_sub")}</p>
+    ${items.length ? `<div class="binlist">${items.map((x) => `<div class="binitem">
+        <div><strong>${x.kind === "audio" ? t("bin_audio") : t("bin_podcast")}:</strong> <bdi dir="auto">${esc(x.title)}</bdi>
+          <div class="small muted">${when(x.deleted)} · ${x.mb} MB</div></div>
+        <span class="spacer"></span><button type="button" data-restore="${esc(x.id)}">${t("bin_restore")}</button>
+        <button type="button" class="ghost danger" data-forever="${esc(x.id)}">${t("bin_forever")}</button></div>`).join("")}</div>`
+      : `<p class="muted">${t("bin_empty_list")}</p>`}`;
+  document.querySelectorAll("[data-restore]").forEach((b) => (b.onclick = async () => {
+    try { const r = await api("/api/bin/restore", { id: b.dataset.restore }); toast(t("bin_restored")); await refresh(); S.route = "work"; S.work = r.work; render(); }
+    catch (e) { fail(e); }
+  }));
+  document.querySelectorAll("[data-forever]").forEach((b) => (b.onclick = async () => {
+    try { await api("/api/bin/delete", { id: b.dataset.forever }); await refresh(); render(); } catch (e) { fail(e); }
+  }));
+  const e = $("#binempty"); if (e) e.onclick = async () => { if (!confirm(t("bin_confirm"))) return; await api("/api/bin/empty", {}); await refresh(); render(); };
+}
+
+// ------------------------------------------------------------------ settings
+function renderSettings(v) {
+  const s = S.settings;
+  loadMachine();
+  v.innerHTML = `<h1>${t("set_title")}</h1>
+    <div class="panel"><div class="field"><label>${t("set_ui")}</label><select id="uilang"><option value="en">English</option><option value="he">עברית</option><option value="ar">العربية</option></select></div>
+      <div class="field"><label>${t("set_podcast")}</label><select id="podlang"><option value="en">${t("lang_en")}</option><option value="he">${t("lang_he")}</option></select>
+        <span class="small muted">${t("set_podcast_note")}</span></div>
+      <div class="field"><label>${t("set_theme")}</label><select id="theme"><option value="system">${t("theme_system")}</option>
+        <option value="light">${t("theme_light")}</option><option value="dark">${t("theme_dark")}</option></select></div>
+      ${countBox()}
+      <label class="row small count"><input type="checkbox" id="quickdef" ${S.settings.quick_mode ? "checked" : ""}>
+        <span><strong>${t("q_name")}</strong><br><span class="muted">${t("set_quick")}</span></span></label></div>
+    <div class="panel"><h2>${t("set_voice")}</h2>
+      <label class="radio"><input type="radio" name="avoice" value="1" ${S.settings.author_voice ? "checked" : ""}>
+        <span><strong>${t("vs_author")}</strong><br><span class="small muted">${t("vs_author_sub")}</span></span></label>
+      <label class="radio"><input type="radio" name="avoice" value="0" ${S.settings.author_voice ? "" : "checked"}>
+        <span><strong>${t("vs_plain")}</strong><br><span class="small muted">${t("vs_plain_sub")}</span></span></label>
+      <p class="small muted">${t("vs_note")}</p></div>
+    <div class="panel"><h2>${t("set_out")}</h2>${folderPanel()}<div class="row" style="margin-top:8px"><button id="saveout" type="button">${t("save")}</button>
+      <button id="openout" type="button" class="ghost">${t("open_folder")}</button></div></div>
+    <div class="panel"><h2>${t("set_keys")}</h2>${keyPanel(false)}</div>
+    <div class="panel"><h2>${t("set_voices")}</h2><p class="small muted">${t("su_voice_sub")}</p>${voicePanel()}</div>
+    <div class="panel"><h2>${t("set_copy")}</h2>
+      <label class="radio"><input type="radio" name="copy" value="" ${!s.copy_to ? "checked" : ""}> ${t("copy_none")}</label>
+      ${S.drive ? `<label class="radio"><input type="radio" name="copy" value="drive" ${s.copy_to === S.drive ? "checked" : ""}> ${t("copy_drive", "")}<span class="muted small" dir="ltr">${esc(S.drive)}</span></label>` : ""}
+      <label class="radio"><input type="radio" name="copy" value="other" ${s.copy_to && s.copy_to !== S.drive ? "checked" : ""}> ${t("copy_other")}
+        <input id="copyother" dir="ltr" style="flex:1;min-width:240px" value="${s.copy_to && s.copy_to !== S.drive ? esc(s.copy_to) : ""}"></label>
+      <div class="row"><button id="savecopy" type="button">${t("save")}</button></div>
+      <p class="small muted">${t("copy_note")}</p></div>
+    <div class="panel"><h2>${t("set_phone")}</h2><p class="small muted">${t("phone_sub")}</p>
+      ${S.phone ? `<div class="phone"><div id="qr"></div><div><bdi dir="ltr" class="small">${esc(S.phone.split("#")[0])}</bdi></div></div>` : ""}
+      <div class="row"><button id="phonebtn" type="button">${S.phone ? t("phone_off") : t("phone_on")}</button></div></div>
+    <div class="panel"><h2>${t("set_extras")}</h2>${DL.running ? dlBox() : JOB.id && JOB.step === "extras" ? liveBox() : extrasPanel()}</div>
+    ${COFFEE_URL ? `<div class="panel">${coffeeBox()}</div>` : ""}
+    <div class="panel"><h2>${t("set_check")}</h2>${machineBox()}${failedHere("check") ? problemBox() : ""}
+      ${S.checkView ? checkPanel(S.checkView) : ""}
+      ${DL.running ? `<p class="small muted">${t("dl_check_busy")}</p>` : ""}
+      <div class="row"><button id="doctor" type="button" ${JOB.id || DL.running ? "disabled" : ""}>${t("run_check")}</button><button id="resetup" type="button" class="ghost">${t("rerun_setup")}</button>
+        <span class="spacer"></span><button class="danger" id="quit" type="button">${t("quit")}</button></div></div>`;
+  $("#uilang").value = s.ui_lang; $("#podlang").value = s.podcast_lang; $("#theme").value = s.theme || "system";
+  wireCount();
+  $("#quickdef").onchange = async (e) => { S.settings = await api("/api/settings", { quick_mode: e.target.checked }); toast(t("saved_settings")); };
+  document.querySelectorAll("input[name=avoice]").forEach((r) => (r.onchange = async () => {
+    S.settings = await api("/api/settings", { author_voice: r.value === "1" }); toast(t("saved_settings")); }));
+  $("#theme").onchange = async (e) => { S.settings = await api("/api/settings", { theme: e.target.value }); setTheme(S.settings.theme); };
+  $("#uilang").onchange = async (e) => { S.settings = await api("/api/settings", { ui_lang: e.target.value }); setLang(S.settings.ui_lang); render(); };
+  $("#podlang").onchange = async (e) => { S.settings = await api("/api/settings", { podcast_lang: e.target.value }); S.voices = null;
+    await refresh(); toast(t("saved_settings")); renderSettings(v); };   // the voice samples are per language
+  $("#saveout").onclick = async () => { await saveFolder(); toast(t("saved_settings")); render(); };
+  $("#openout").onclick = () => api("/api/open", {}).catch(fail);
+  wireKeyPanel(() => renderSettings(v));
+  wireVoices(() => renderSettings(v));
+  $("#savecopy").onclick = async () => {
+    const c = document.querySelector("input[name=copy]:checked")?.value;
+    const path = c === "drive" ? S.drive : c === "other" ? $("#copyother").value.trim() : "";
+    S.settings = await api("/api/settings", { copy_to: path }); toast(t("saved_settings"));
+  };
+  $("#phonebtn").onclick = async () => { const r = await api("/api/phone", { on: !S.phone }); S.phone = r.url || ""; renderSettings(v); };
+  if (S.phone && window.qrcode) {   // the phone's own link as a QR code (app/ui/qrcode.js, MIT)
+    const q = qrcode(0, "M"); q.addData(S.phone); q.make(); $("#qr").innerHTML = q.createSvgTag({ cellSize: 5, margin: 2 });
+  }
+  if (!(JOB.id && JOB.step === "extras") && !DL.running) wireExtras(() => renderSettings(v));
+  $("#doctor").onclick = () => { S.checkView = {}; run("/api/doctor", {}, (ok, lines) => { S.checkView = parseChecks(lines); }, { step: "check" }); };
+  wireProblem();
+  $("#resetup").onclick = () => { S.route = "setup"; S.setupStep = 0; S.checkDone = false; render(); };
+  $("#quit").onclick = async () => { await api("/api/quit", {}).catch(() => null); document.body.innerHTML = `<main><p>${t("quit_done")}</p></main>`; };
+}
+
+// ------------------------------------------------------------------ start
+refresh().then(render).catch(() => { document.body.innerHTML = "<main><p>Open Podcaster from its icon (this page has no session).</p></main>"; });

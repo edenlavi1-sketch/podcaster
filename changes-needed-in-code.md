@@ -1,0 +1,145 @@
+# Changes needed in the tools' code (listed, not done)
+
+The author's rule (2026-12-21): the app runs the repo's tools unchanged (`design-ui.md` section 2). Some wanted features
+can't be built that way. This file lists, per feature, exactly which tool code would change and how, so each can be
+approved, or skipped, on its own. **None of it is done.** Line numbers are from commit `3eb51e2` (2026-12-21) and
+drift as files change: search for the quoted code.
+
+Features that need **no** tool change are at the end; they are app work only (`app/`).
+
+| Feature | Tool files touched | Size | Blocked on |
+|---|---|---|---|
+| A. Podcasts in Arabic (output language) | `run_pipeline.py`, `flow.py`, `multi.py`, `render_gemini.py`, `podcaster_env.py`, `skills/flow-step7-dialogue.md`, `skills/multi-source-dialogue.md`; Arabic OCR model | large (about a day, with tests) | the author's go; the questions in A9 |
+| B. Check results as data (`--json`) | `flow.py`, `multi.py` | small | only if reading the printed check breaks |
+| C. MP3 chapters, jump to a section | `render_gemini.py` | small | the author's go |
+| D. OCR review with the doubtful words marked on the page image | `ocr_pdf.py` (English scans); `pdf_text_layer.py` for Hebrew (bigger) | small / medium | the author's go |
+
+---
+
+## A. Podcasts in Arabic (the output language)
+The Arabic **interface** is done (app only). Arabic **podcasts** are not: every tool knows two output languages, Hebrew
+(`dialogue_he.txt`) and English (`dialogue.txt`), and decides "Hebrew or not" from Hebrew letters, so Arabic text would be
+treated as English.
+
+### A1. `tools/run_pipeline.py`: the language option and the file names
+- `--language` accepts only he/en in three places: `pr.add_argument("--language", choices=["he", "en"], default="he"` (prompt,
+  ~line 489), the same for `prompt-multi` (~502) and for `dialogue` (~506). Add `"ar"` to each.
+- The dialogue's file name is chosen by `"dialogue_he.txt" if language == "he" else "dialogue.txt"` in `build_prompt` (~278)
+  and in two messages (~261, ~337); the import's "next:" hint (~135). Replace with one mapping used everywhere:
+  `DIALOGUE_FILE = {"he": "dialogue_he.txt", "ar": "dialogue_ar.txt", "en": "dialogue.txt"}`.
+- `build_prompt` (~288): "...and its HEBREW DIALOGUE section" only for he; add "...and its ARABIC DIALOGUE section" for ar.
+- `dialogue_file()` (~342-352): `files = {"en": ..., "he": ...}` and the search order `for lang in ("he", "en")`: add ar
+  (order he, ar, en), and the "no dialogue" message.
+- The module docstring (lines 1-40): mention ar.
+
+### A2. `tools/flow.py`: the checks
+- `is_hebrew()` (~line 81) decides "Hebrew or English" by counting Hebrew vs Latin letters. Add `ARABIC_LETTER =
+  re.compile(r"[؀-ۿ]")` and a `script_of(text) -> "he" | "ar" | "en"`; keep `is_hebrew` for the callers that mean
+  Hebrew only, use `script_of` where the meaning is "a right-to-left language".
+- The summary check (~612-616): contractions are counted only for English (`if rate < 1.0 and not hebrew`). Arabic has
+  none either: skip for ar too, and print "Arabic, no contraction count".
+- `check_turn_text()` (~682-692): "Latin letters in a Hebrew dialogue" WARN. Apply to Arabic too, with the message
+  naming the language.
+- `check-dialogue`'s file choice (~873-875): `dialogue_he.txt` first, else `dialogue.txt`. Add `dialogue_ar.txt`.
+- The spoken-length estimate uses **183 words a minute** (the check's bounds, the per-section caps). Arabic words are
+  longer on average; the right rate for Gemini's Arabic voices must be measured (one sample: time a known number of
+  words), then made a per-language constant.
+- Verify: the rare-word check (`check-terms`, `tools/common_words.txt`, English) and anything else keyed on Latin words
+  must skip Arabic as it skips Hebrew. Search `flow.py` for `hebrew`, `LATIN`, `common_words`.
+- The `check-dialogue` sub-command's help text (~1599).
+
+### A3. `tools/multi.py`: the multi-source checks
+- `out_name = "dialogue_he.txt" if language == "he" else "dialogue.txt"` (~280) and the prompt note (~289): the same
+  mapping as A1.
+- The dialogue search (~591, ~593 message) and the stage choice (~687): add `dialogue_ar.txt`.
+- `F.is_hebrew(...)` (~476: a document's language vs the dialogue's; ~620: Hebrew-specific names rule): decide per call
+  whether Arabic behaves like Hebrew there (it should for ~476).
+
+### A4. `tools/render_gemini.py`: the audio
+- `HEBREW = re.compile(r"[א-ת]")` (~72) and the automatic language (~533: `"he" if HEBREW.search(...) else "en"`): add an
+  Arabic pattern so Arabic text is "ar", not "en".
+- `--language` choices (~500): add "ar".
+- The text sent to Gemini (~561): `P.prepare(text, ...)` (the English pronunciation clean-up of `prepare_tts.py`) runs for
+  everything that isn't Hebrew. For Arabic it must take the Hebrew path: markup removed, sent as written (`P.MARK.sub`).
+- Speech-to-text (`transcribe` ~325-345, `align` ~350-365): Canary for en, CrisperWhisper for everything else, with
+  `--language` passed through. CrisperWhisper is a Whisper model and Whisper knows Arabic, but this fine-tune's Arabic
+  quality is unknown: **test it on one sample** before relying on per-turn levelling and the listening check in Arabic.
+- The word comparison of the listening check: `HEBREW_SOUND` (~269-284) evens out Hebrew spellings that sound alike before
+  comparing. Arabic needs its own: drop diacritics (tashkeel, U+064B-U+0652) and tatweel (U+0640), and unify أ إ آ -> ا,
+  ة -> ه, ى -> ي.
+- The checker's names in messages (~639-660): "CrisperWhisper" for ar.
+
+### A5. `tools/podcaster_env.py`
+- `DEFAULT_SETTINGS["language"]` (~61, comment "en or he") and its check (~100): accept "ar".
+
+### A6. The prompts (`skills/`)
+- `skills/flow-step7-dialogue.md`, LANGUAGE (line 7): Hebrew stays the default; Arabic when asked.
+- A new **ARABIC DIALOGUE** section beside HEBREW DIALOGUE (~line 147), written the same way: which Arabic (see A9),
+  no Latin letters (names in Arabic letters, a foreign term once in brackets), numbers as Gemini reads them well, how to
+  write the reactions and audio tags for Gemini's Arabic voices. It should be read by an Arabic speaker before use.
+- `skills/multi-source-dialogue.md`: the same language note.
+
+### A7. Arabic documents in (OCR)
+- Tesseract's Arabic model `ara.traineddata` (tessdata_fast, about 1.4 MB): add `"ara"` to `LANGS` in
+  `app/build_app.py`, download it in `.github/workflows/app-build.yml` beside `heb`, and add it to the self-check's
+  language check (`app/main.py`, `tesseract`: needs eng, heb, ara).
+- `pdf_text_layer.py` already reads right-to-left PDFs (Hebrew, Arabic) with `--lang`: an Arabic PDF goes through it with
+  `--lang ara+eng`. Its repairs `--maqaf`, `--confusions`, `--he-common` are Hebrew-specific: off for Arabic.
+- App side (no tool change): `pdf_info` in `app/server.py` detects Arabic letters; the import offers "Arabic" as the
+  document's language and picks `--lang ara+eng`.
+
+### A8. App side (not tools; done after A1-A7)
+`app/store.py` (`podcast_lang` accepts "ar"), `app/server.py` (`dialogue_file` mapping, `LANG_NAME`, the title request in
+Arabic), `app/ui/app.js` (Arabic in the podcast-language choice).
+
+### A9. Tests and open questions
+- Tests: `tests/test_prompt.py` (`--language ar` writes `dialogue_ar.txt` and names the Arabic section),
+  `tests/test_flow.py` (an Arabic dialogue: no contraction ERROR, the Latin-letters WARN), `tests/test_render_gemini.py`
+  (Arabic detected as ar, the text not run through the English clean-up, the Arabic word normalising),
+  `tests/test_multi.py`, `tests/test_app_shell.py` (the self-check wants ara). A short Arabic dialogue as a test fixture.
+- **Which Arabic:** Modern Standard Arabic (written, formal; what Gemini reads most reliably) or a spoken dialect (more
+  natural for a podcast, less predictable)? The prompt section depends on it.
+- **Words a minute** for Arabic (A2): measured on one sample.
+- **Gemini's Arabic voices** by ear: one sample (2 requests).
+- **CrisperWhisper in Arabic** (A4): one sample, before trusting levelling and the listening check.
+
+---
+
+## B. Check results as data (optional robustness)
+Today the app reads `flow.py check-dialogue`'s printed lines (`parse_check` in `app/server.py`). If a message's wording
+changes, a finding could be counted wrongly. If that happens:
+- `tools/flow.py` `check-dialogue`: a `--json` option that prints one JSON object (`level`, `code`, `section`, `host`,
+  `turn`, `message`) per finding instead of the text. The text stays the default.
+- `tools/multi.py check`: the same.
+- App: `parse_check` uses `--json`.
+
+## C. MP3 chapters and jump to a section
+The finished MP3 has no chapters. To add them:
+- `tools/render_gemini.py`, after joining the audio (`join_turns` ~385, or `R.join_wavs` ~628): write
+  `OUT.sections.json` with each section's start time, from the durations it already sums (~655-657: `start += dur +
+  a.section_gap`).
+- App (no tool change): write ID3v2 `CHAP`/`CTOC` frames into the finished file from that JSON (a small writer, standard
+  library), and a player list "jump to section".
+
+## D. OCR review with the doubtful words marked on the page
+The review screen (`design-ui.md` 1b) can show the page image beside its text without any tool change: `ocr_pdf.py`
+keeps `ocr/page_NNN.png` and `ocr/review.md`. To also mark the doubtful words on the image:
+- `tools/ocr_pdf.py` `build_text` (~266-276) keeps only `(word, line, confidence)` for words under 60%; add the word's box
+  (`left`, `top`, `width`, `height`, already in Tesseract's TSV rows) and write them to `pages.json` (`low` per page).
+- Hebrew PDFs (`pdf_text_layer.py`) use Tesseract's plain-text output, which has no boxes: marking words there means a
+  second, TSV pass per page (slower; larger change). Its `--review` list (Latin tokens in Hebrew text) works without it.
+
+---
+
+## No tool change needed (app work only)
+| Feature | Why no tool change |
+|---|---|
+| Claude Desktop extension (way B, MCP) | the MCP tools call the same commands the app runs |
+| Quick mode going on with the app closed, a Windows notification at the end | the order of steps lives in the app (`app/server.py` would run it instead of the page) |
+| Daily limit: finish tomorrow by itself | `render_gemini.py` already stops with a clear "daily limit" error (`DailyLimit`, ~251, with Google's "retry in") and caches every finished request, so a run the next day only makes what's missing |
+| Phone remote (QR code, home Wi-Fi) | the server listens on the network too, with the token |
+| Class mode (2-4 files, one podcast) | `run_pipeline.py import-multi`, `prompt-multi`, `multi.py check` exist |
+| Courses, tags, search, listened marks | the app's own notes (`_app.json`) |
+| Choosing the two voices | `run_pipeline.py dialogue --voice-a/--voice-b` exist |
+| Problem reports through the Google Form | `app/` only (`google-form-setup.md`, the last section) |
+| Study aids (quiz, flashcards, a summary PDF) | a new tool and prompt beside the others; no existing tool changes |

@@ -1,0 +1,639 @@
+"""Tests for the app's server and settings (app/server.py, app/store.py; design-ui.md phase 1). The server runs in a thread with
+temporary settings and output folders and drives the real tools, as the page does. Run: python -m unittest discover tests -v"""
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+APP = Path(__file__).parent.parent / "app"
+sys.path.insert(0, str(APP))
+TMP = tempfile.TemporaryDirectory()
+os.environ["PODCASTER_SETTINGS_DIR"] = str(Path(TMP.name) / "settings")
+os.environ["PODCASTER_KEY_PREFIX"] = "PodcasterUnitTest/gemini/"   # never the real keys
+os.environ["PODCASTER_NO_RECYCLE"] = "1"   # deleted test folders don't go to the user's Recycle Bin
+
+import server  # noqa: E402
+import store  # noqa: E402
+from http.server import ThreadingHTTPServer  # noqa: E402
+
+
+class Store(unittest.TestCase):
+    def test_settings_defaults_and_save(self):
+        s = store.load()
+        self.assertEqual((s["ui_lang"], s["podcast_lang"]), ("en", "he"))
+        self.assertTrue(s["output_dir"])
+        s = store.save({"ui_lang": "he", "podcast_lang": "xx", "unknown": 1})
+        self.assertEqual((s["ui_lang"], s["podcast_lang"]), ("he", "he"))
+        self.assertNotIn("unknown", store.load())
+        store.save({"ui_lang": "en"})
+
+    def test_keys_round_trip_in_order(self):
+        try:
+            store.set_keys(["AIzaFirstKey0000000000000000000000000", " ", "AIzaSecondKey000000000000000000000000"])
+            self.assertEqual(store.keys(), ["AIzaFirstKey0000000000000000000000000", "AIzaSecondKey000000000000000000000000"])
+            store.set_keys(store.keys()[1:])
+            self.assertEqual(store.keys(), ["AIzaSecondKey000000000000000000000000"])
+            self.assertEqual(store.masked("AIzaSecondKey000000000000000000000000"), "AIza...000")
+        finally:
+            store.set_keys([])
+        self.assertEqual(store.keys(), [])
+
+
+class Helpers(unittest.TestCase):
+    def test_slug_keeps_hebrew_and_drops_punctuation(self):
+        self.assertEqual(server.slug("שיעור 6 - בדידות.pdf"), "שיעור-6-בדידות")
+        self.assertEqual(server.slug("Lesson (draft) #2.docx"), "lesson-draft-2")
+        self.assertEqual(server.slug("!!!.txt"), "lesson")
+
+
+class Net(unittest.TestCase):
+    def test_each_failure_gets_its_reason(self):
+        import socket
+        import ssl
+        import appenv
+        url = lambda r: urllib.error.URLError(r)  # noqa: E731
+        self.assertEqual(appenv.net_reason(url(socket.gaierror(11001, "getaddrinfo failed"))), "offline")
+        self.assertEqual(appenv.net_reason(url(TimeoutError())), "timeout")
+        self.assertEqual(appenv.net_reason(TimeoutError()), "timeout")
+        self.assertEqual(appenv.net_reason(url(ssl.SSLCertVerificationError("self-signed certificate"))), "tls")
+        self.assertEqual(appenv.net_reason(url(ConnectionResetError())), "blocked")
+        self.assertEqual(appenv.net_reason(url(OSError("other"))), "error")
+
+    def test_unreachable_site_fails_fast_with_a_reason(self):
+        import appenv
+        real = appenv.NET_SITES
+        appenv.NET_SITES = (("gemini", "https://podcaster-test.invalid/", True), ("other", "https://127.0.0.1:9/", False))
+        try:
+            t0 = time.monotonic()
+            r = appenv.internet(timeout=2)
+            self.assertLess(time.monotonic() - t0, 4)
+        finally:
+            appenv.NET_SITES = real
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["sites"]["gemini"], "offline")   # .invalid never resolves
+        self.assertIn(r["sites"]["other"], ("blocked", "error", "timeout"))
+
+
+class Script(unittest.TestCase):
+    def test_title_comes_off_the_answer(self):
+        for answer in ("TITLE: הבדידות של גברים\n[B0]\nA: שלום.\n", "**TITLE:** הבדידות של גברים\n\n[B0]\nA: שלום.\n",
+                       "```text\nכותרת: הבדידות של גברים\n[B0]\nA: שלום.\n```"):
+            title, script = server.split_title(answer)
+            self.assertEqual(title, "הבדידות של גברים", answer)
+            self.assertEqual(script.strip(), "[B0]\nA: שלום.")
+        self.assertEqual(server.split_title("[B0]\nA: no title here.\n")[0], None)
+
+    def test_safe_filename(self):
+        self.assertEqual(server.safe_filename('בדידות: "למה?" / גברים.'), "בדידות למה גברים")
+        self.assertEqual(server.safe_filename("CON", "lesson-6"), "lesson-6")
+        self.assertEqual(server.safe_filename("  ...  ", "lesson-6"), "lesson-6")
+        self.assertLessEqual(len(server.safe_filename("א" * 300)), 80)
+
+    def test_check_findings_and_request(self):
+        lines = ["$ python.exe flow.py check-dialogue W", "info  checking dialogue_he.txt", "ERROR B1: ends on a bare question",
+                 "WARN  conversation: few short turns; turns:", "        B1 A (turn 3): first words", "OK: a real conversation"]
+        c = server.parse_check(lines)
+        self.assertEqual((c["errors"], c["warnings"]), (1, 1))
+        self.assertIn("B1 A (turn 3)", c["items"][1]["text"])
+        r = server.improvement_request(c, "he")
+        self.assertIn("Must fix:\n- B1: ends on a bare question", r)
+        self.assertIn("Suggestions", r)
+
+
+class Extras(unittest.TestCase):
+    """app/extras.py: resumable download with a size and SHA-256 check, against a small local server."""
+
+    def test_resume_and_hash(self):
+        import extras
+        import hashlib
+        from http.server import BaseHTTPRequestHandler
+        data = bytes(range(256)) * 400
+        cut = {"n": 0}
+        ranges = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                ranges.append(self.headers.get("Range"))
+                start = int(self.headers.get("Range", "bytes=0-")[6:].split("-")[0] or 0)
+                body = data[start:]
+                self.send_response(206 if start else 200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if cut["n"] == 0:   # the first answer breaks off half way, like a weak connection
+                    cut["n"] += 1
+                    self.wfile.write(body[: len(body) // 2])
+                    self.wfile.flush()
+                    self.connection.close()
+                    return
+                self.wfile.write(body)
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "model.gguf"
+            said = []
+            extras.download(f"http://127.0.0.1:{srv.server_address[1]}/m", dest, len(data), "x", said.append, tries=4)
+            self.assertEqual(dest.read_bytes(), data)
+            self.assertEqual(ranges, [None, f"bytes={len(data) // 2}-"])   # the second request continued where the first stopped
+            self.assertEqual(extras.sha256(dest), hashlib.sha256(data).hexdigest())
+        srv.shutdown()
+
+    def test_env_vars_only_for_files_that_exist(self):
+        import extras
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["PODCASTER_EXTRAS_DIR"] = d
+            try:
+                (Path(d) / "a").mkdir()
+                (Path(d) / "a" / "audiocpp_cli.exe").write_bytes(b"")
+                extras.save_record({"audiocpp": str(Path(d) / "a"), "canary": str(Path(d) / "gone")})
+                self.assertEqual(extras.env_vars(), {"AUDIOCPP_CLI": str(Path(d) / "a" / "audiocpp_cli.exe")})
+                self.assertEqual([x["id"] for x in extras.status() if x["installed"]], ["audiocpp"])
+            finally:
+                del os.environ["PODCASTER_EXTRAS_DIR"]
+
+
+class Counter(unittest.TestCase):
+    """The public counter gets the word "podcast" and nothing else, once per podcast, only with the setting on."""
+
+    def test_once_per_podcast_and_only_the_word(self):
+        from http.server import BaseHTTPRequestHandler
+        got = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                got.append(self.rfile.read(int(self.headers["Content-Length"])).decode())
+                self.send_response(200)
+                self.end_headers()
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "counter.json"
+            cfg.write_text(json.dumps({"form_url": f"http://127.0.0.1:{srv.server_address[1]}/formResponse",
+                                       "field": "entry.123"}), encoding="utf-8")
+            os.environ["PODCASTER_COUNTER_CONFIG"] = str(cfg)
+            try:
+                w = Path(d) / "work"
+                w.mkdir()
+                store.save({"count_podcasts": False})
+                server.count_podcast(w)
+                time.sleep(0.5)
+                self.assertEqual(got, [])                       # the user said no
+                store.save({"count_podcasts": True})
+                server.count_podcast(w)
+                for _ in range(50):
+                    if server.meta(w).get("counted"):
+                        break
+                    time.sleep(0.1)
+                server.count_podcast(w)                         # the same podcast again: not counted twice
+                time.sleep(0.5)
+                self.assertEqual(got, ["entry.123=podcast"])
+            finally:
+                del os.environ["PODCASTER_COUNTER_CONFIG"]
+                store.save({"count_podcasts": True})
+        srv.shutdown()
+
+
+class Api(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.out = Path(TMP.name) / "out"
+        store.save({"output_dir": str(cls.out), "quick_mode": False})
+        os.environ["PODCASTER_NO_NOTIFY"] = "1"
+        cls.app = server.App()
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(cls.app))
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+
+    def api(self, path, body=None, raw=None, headers=None, token=True):
+        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+        h = {**({"X-Token": self.app.token} if token else {}), **(headers or {})}
+        req = urllib.request.Request(self.base + path, data=data, headers=h, method="POST" if data is not None else "GET")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read())
+
+    def wait(self, job):
+        nxt, lines = 0, []
+        for _ in range(600):
+            s = self.api(f"/api/job/{job['id']}?since={nxt}")
+            lines += s["lines"]
+            nxt = s["next"]
+            if not s["running"]:
+                return s["code"], lines
+            time.sleep(0.2)
+        self.fail("job did not end")
+
+    def test_page_and_token(self):
+        self.assertIn("<title>Podcaster</title>", urllib.request.urlopen(self.base + "/").read().decode())
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api("/api/state", token=False)
+        self.assertEqual(e.exception.code, 403)
+        with self.assertRaises(urllib.error.HTTPError):   # outside the ui folder
+            urllib.request.urlopen(self.base + "/../server.py")
+
+    def test_machine_is_read_once_and_kept(self):
+        m = self.api("/api/machine?again=1")
+        self.assertTrue(m["cpu"])
+        self.assertIsInstance(m["gpus"], list)
+        self.assertTrue((store.settings_dir() / "machine.json").is_file())
+        self.assertEqual(self.api("/api/machine"), m)   # from machine.json, not looked up again
+        line = server.machine_line(m)
+        self.assertTrue(line.startswith("CPU: ") and "GPU: " in line)
+
+    def test_net_is_kept_and_checked_again_on_request(self):
+        import appenv
+        calls, real = [], appenv.internet
+        answers = [{"ok": False, "why": "offline", "ms": 5, "sites": {"gemini": "offline"}},
+                   {"ok": True, "why": "", "ms": 80, "sites": {"gemini": "ok"}}]
+        appenv.internet = lambda: (calls.append(1), answers[min(len(calls), 2) - 1])[1]
+        server.NET.update(at=0.0, result=None)
+        try:
+            self.assertEqual(self.api("/api/net")["why"], "offline")
+            self.assertEqual(self.api("/api/net")["why"], "offline")   # kept: no second probe
+            self.assertEqual(len(calls), 1)
+            self.assertTrue(self.api("/api/net?again=1")["ok"])
+            self.assertEqual(len(calls), 2)
+        finally:
+            appenv.internet = real
+            server.NET.update(at=0.0, result=None)
+
+    def test_wrong_file_type_is_refused_cleanly(self):
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api("/api/upload", raw=b"x" * 50000, headers={"X-Filename": "song.mp3"})
+        self.assertEqual(e.exception.code, 400)
+
+    def test_upload_import_prompt_save_check(self):
+        lesson = "## בדידות\nבדידות היא פער בין הקשרים שאדם רוצה לבין הקשרים שיש לו.\n\nבידוד חברתי הוא עניין אחר.\n"
+        d = self.api("/api/upload", raw=lesson.encode("utf-8"), headers={"X-Filename": urllib.parse.quote("שיעור 7.txt")})
+        w = urllib.parse.quote(d["name"])
+        self.assertEqual((d["upload"], d["has_text"]), ("שיעור 7.txt", False))
+        code, lines = self.wait(self.api(f"/api/work/{w}/import", {}))   # the import makes the prompt too
+        self.assertEqual(code, 0, "\n".join(lines[-10:]))
+        d = self.api(f"/api/work/{w}")
+        self.assertTrue(d["has_text"] and d["has_prompt"])
+        self.assertIn("בדידות", d["source_preview"])   # a .txt import: shown from the paragraphs
+        prompt = self.api(f"/api/work/{w}/prompt")["text"]
+        self.assertIn("B1", prompt)
+        self.assertIn("TITLE: <the name>", prompt)   # the chat is asked to name the podcast
+        self.assertTrue(store.load()["author_voice"])   # on by default: the voice layer is in the copied prompt
+        self.assertIn("THE VOICE OF THIS PODCAST", prompt)
+        self.assertIn("## 6. How it should sound", prompt)
+        self.assertNotIn("## 5. Formal writing", prompt)   # papers and emails: not for a podcast
+        self.assertLess(prompt.index("THE VOICE OF THIS PODCAST"), prompt.index("TITLE: <the name>"))
+        store.save({"author_voice": False})   # kept as a setting: every later prompt follows it
+        try:
+            plain = self.api(f"/api/work/{w}/prompt")["text"]
+            self.assertNotIn("THE VOICE OF THIS PODCAST", plain)
+            self.assertIn("TITLE: <the name>", plain)
+            self.assertFalse(store.load()["author_voice"])
+        finally:
+            store.save({"author_voice": True})
+        answer = "```\nTITLE: בדידות ובידוד\n[B0]\nA: היום על בדידות.\nB: ומה זה?\n\n[B1]\nA: פער בין רצוי למצוי.\nB: והבידוד?\nA: עניין אחר.\n```\n"
+        s = self.api(f"/api/work/{w}/save", {"text": answer})   # saving checks the script at once
+        self.assertEqual(s["title"], "בדידות ובידוד")
+        self.wait(s)
+        d = self.api(f"/api/work/{w}")
+        self.assertTrue(d["dialogue"].startswith("[B0]\nA: היום"))   # the title line and the fences are not in the script
+        self.assertEqual(d["title"], "בדידות ובידוד")
+        self.assertGreater(d["check"]["errors"] + d["check"]["warnings"], 0)   # a 5-turn script can be improved
+        request = self.api(f"/api/work/{w}/improve")["text"]
+        self.assertIn("send back the WHOLE corrected script", request)
+        self.assertIn("in Hebrew", request)
+        with self.assertRaises(urllib.error.HTTPError) as e:   # no key yet
+            self.api(f"/api/work/{w}/audio", {})
+        self.assertEqual(json.loads(e.exception.read())["error"], "nokey")
+        names = [x["name"] for x in self.api("/api/state")["works"]]
+        self.assertIn(d["name"], names)
+
+    def lesson(self, filename: str, text: str = "## אחת\nפסקה ראשונה על בדידות.\n\nפסקה שנייה.\n") -> str:
+        d = self.api("/api/upload", raw=text.encode("utf-8"), headers={"X-Filename": urllib.parse.quote(filename)})
+        return d["name"]
+
+    def test_same_file_under_another_name_is_not_read_again(self):
+        first = self.lesson("article.txt", "## Same\nThe very same article text.\n")
+        code, _ = self.wait(self.api(f"/api/work/{urllib.parse.quote(first)}/import", {}))
+        self.assertEqual(code, 0)
+        second = self.lesson("renamed copy.txt", "## Same\nThe very same article text.\n")
+        d = self.api(f"/api/work/{urllib.parse.quote(second)}")
+        self.assertEqual(d["same_as"]["name"], first)
+        code, lines = self.wait(self.api(f"/api/work/{urllib.parse.quote(second)}/reuse_from", {"source": first}))
+        self.assertEqual(code, 0, lines)
+        d = self.api(f"/api/work/{urllib.parse.quote(second)}")
+        self.assertTrue(d["has_text"] and d["has_prompt"])
+        self.assertFalse(any("import_text.py" in ln for ln in lines))   # nothing was read again
+        other = self.lesson("different.txt", "## Other\nA different article.\n")
+        self.assertIsNone(self.api(f"/api/work/{urllib.parse.quote(other)}")["same_as"])
+
+    def test_rename_and_another_podcast_from_the_same_article(self):
+        name = self.lesson("lesson 9.txt")
+        w = urllib.parse.quote(name)
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        folder = self.out / name
+        (folder / "dialogue").mkdir(exist_ok=True)
+        (folder / "dialogue" / "dialogue_he.txt").write_text("[B0]\nA: שלום.\n", encoding="utf-8")
+        (folder / "audio_dialogue").mkdir(exist_ok=True)
+        (folder / "old name.mp3").write_bytes(b"ID3")
+        server.set_meta(folder, title="old name", final="old name.mp3")
+        d = self.api(f"/api/work/{w}/rename", {"title": 'New: "name"?'})
+        self.assertEqual((d["title"], d["final"]), ('New: "name"?', "New name.mp3"))
+        self.assertTrue((folder / "New name.mp3").is_file())
+        s = self.api(f"/api/work/{w}/another", {})
+        code, _ = self.wait(s)
+        self.assertEqual(code, 0)
+        new = self.out / s["work"]
+        self.assertTrue((new / "clean" / "paragraphs.json").is_file())    # the article came along
+        self.assertTrue((new / "dialogue" / "prompt.md").is_file())       # and a fresh prompt was made
+        self.assertFalse((new / "dialogue" / "dialogue_he.txt").exists())  # but not the script,
+        self.assertFalse(list(new.glob("*.mp3")))                          # nor the audio
+        self.assertNotIn("title", server.meta(new))
+
+    def test_problem_report_keeps_out_names_keys_and_text(self):
+        job = self.app.start("Importing the text", [sys.executable, "-c",
+            "import sys, pathlib; print('reading ' + str(pathlib.Path.home() / 'Documents' / 'שיעור 6.pdf'));"
+            "print('key ' + 'AIza' + 'SyA1234567890abcdefghijklmnopqrstuv'); print('ERROR B1: \u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd, \"a quoted line from the script\"');"
+            "sys.exit(3)"], APP)
+        code, _ = self.wait({"id": job.id})
+        self.assertEqual(code, 3)
+        r = self.api(f"/api/job/{job.id}/report", {"step": "1"})
+        text = r["text"]
+        self.assertIn("Exit code: 3", text)
+        for secret in (str(Path.home()), "שיעור", "AIzaSy", "שלום", "a quoted line"):
+            self.assertNotIn(secret, text)
+        self.assertTrue(r["issue_url"].startswith("https://github.com/edenlavi1-sketch/podcaster/issues/new?"))
+        self.assertFalse(r["can_send"])   # no form set (app/counter.json): no send button
+        self.assertFalse(self.api(f"/api/job/{job.id}/report/send", {"step": "1"})["sent"])
+        sent, real = [], server.post_form
+        server.post_form = lambda fields, done=None: sent.append(fields) or True
+        cfg = Path(TMP.name) / "form-report.json"
+        cfg.write_text(json.dumps({"form_url": "http://x/formResponse", "field": "entry.1", "report_field": "entry.4"}),
+                       encoding="utf-8")
+        os.environ["PODCASTER_COUNTER_CONFIG"] = str(cfg)
+        try:
+            self.assertTrue(self.api(f"/api/job/{job.id}/report", {"step": "1"})["can_send"])
+            self.assertTrue(self.api(f"/api/job/{job.id}/report/send", {"step": "1"})["sent"])
+        finally:
+            server.post_form = real
+            del os.environ["PODCASTER_COUNTER_CONFIG"]
+        self.assertEqual([set(f) for f in sent], [{"entry.1", "entry.4"}])
+        self.assertEqual((sent[0]["entry.1"], sent[0]["entry.4"]), ("report", text))   # exactly what the user saw
+
+    def test_rating_halves_and_the_form_row(self):
+        name = self.lesson("rated.txt")
+        w = urllib.parse.quote(name)
+        for bad in (0, 5.5, 3.3, "x"):
+            with self.assertRaises(urllib.error.HTTPError):
+                self.api(f"/api/work/{w}/rate", {"stars": bad})
+        sent = []
+        real = server.post_form
+        server.post_form = lambda fields, done=None: sent.append(fields) or True
+        cfg = Path(TMP.name) / "form.json"
+        cfg.write_text(json.dumps({"form_url": "http://x/formResponse", "field": "entry.1", "rating_field": "entry.2",
+                                   "comment_field": "entry.3"}), encoding="utf-8")
+        os.environ["PODCASTER_COUNTER_CONFIG"] = str(cfg)
+        try:
+            r = self.api(f"/api/work/{w}/rate", {"stars": 2.5, "comment": "the second part was too fast"})
+        finally:
+            server.post_form = real
+            del os.environ["PODCASTER_COUNTER_CONFIG"]
+        self.assertTrue(r["sent"])
+        self.assertEqual(sent, [{"entry.1": "rating", "entry.2": "2.5", "entry.3": "the second part was too fast"}])
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual((d["rating"], d["rating_comment"]), (2.5, "the second part was too fast"))
+
+    def test_delete_audio_then_the_podcast_and_its_text_is_kept(self):
+        text = "## Kept\nAn article that will be deleted and uploaded again.\n"
+        name = self.lesson("to delete.txt", text)
+        w = urllib.parse.quote(name)
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        folder = self.out / name
+        (folder / "audio_dialogue").mkdir(exist_ok=True)
+        (folder / "audio_dialogue" / "dialogue_he_gemini.mp3").write_bytes(b"ID3")
+        (folder / "x.mp3").write_bytes(b"ID3")
+        server.set_meta(folder, final="x.mp3", title="to delete")
+        d = self.api(f"/api/work/{w}/delete", {"what": "audio"})
+        self.assertIsNone(d["final"])
+        self.assertFalse((folder / "x.mp3").exists() or (folder / "audio_dialogue").exists())
+        self.assertTrue((folder / "clean" / "paragraphs.json").is_file())   # the podcast stays
+        self.api(f"/api/work/{w}/delete", {"what": "podcast"})
+        self.assertFalse(folder.exists())
+        self.assertNotIn(name, [x["name"] for x in self.api("/api/state")["works"]])
+        again = self.lesson("same article, new name.txt", text)               # the same file, later, another name
+        d = self.api(f"/api/work/{urllib.parse.quote(again)}")
+        self.assertTrue(d["same_as"]["deleted"])
+        self.assertTrue(d["same_as"]["name"].startswith(".library/"))
+        code, lines = self.wait(self.api(f"/api/work/{urllib.parse.quote(again)}/reuse_from", {"source": d["same_as"]["name"]}))
+        self.assertEqual(code, 0, lines)
+        self.assertTrue(self.api(f"/api/work/{urllib.parse.quote(again)}")["has_text"])
+        with self.assertRaises(urllib.error.HTTPError):   # nothing outside the library
+            self.api(f"/api/work/{urllib.parse.quote(again)}/reuse_from", {"source": ".library/../../x"})
+
+    def test_a_sample_counts_only_for_its_script(self):
+        name = self.lesson("sampled.txt")
+        w = urllib.parse.quote(name)
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        folder = self.out / name
+        s = self.api(f"/api/work/{w}/save", {"text": "[B0]\nA: שלום לכולם.\nB: היום על בדידות.\n"})
+        self.wait(s)
+        (folder / "audio_dialogue").mkdir(exist_ok=True)
+        (folder / "audio_dialogue" / "sample.mp3").write_bytes(b"ID3")
+        server.set_meta(folder, sample="sample.mp3", sample_script=server.script_sha(folder / "dialogue" / "dialogue_he.txt"))
+        self.assertEqual(self.api(f"/api/work/{w}")["sample"], "sample.mp3")
+        (folder / "dialogue" / "dialogue_he.txt").write_text("[B0]\nA: נוסח אחר.\n", encoding="utf-8")   # changed outside
+        self.assertIsNone(self.api(f"/api/work/{w}")["sample"])
+        server.set_meta(folder, sample_script=server.script_sha(folder / "dialogue" / "dialogue_he.txt"))
+        s = self.api(f"/api/work/{w}/save", {"text": "[B0]\nA: ועוד נוסח, שנשמר באפליקציה.\n"})   # changed in the app
+        self.wait(s)
+        self.assertIsNone(self.api(f"/api/work/{w}")["sample"])
+        self.assertFalse((folder / "audio_dialogue" / "sample.mp3").exists())
+
+    def test_download_runs_beside_the_tools_and_the_check_waits_for_it(self):
+        dl = self.app.start("Downloading the extra tools", [sys.executable, "-c",
+                            "import time; print('PROGRESS canary 50 100', flush=True); time.sleep(30)"], APP, background=True)
+        try:
+            for _ in range(50):
+                st = self.api("/api/state")
+                if st["download"] and st["download"]["progress"]:
+                    break
+                time.sleep(0.1)
+            self.assertEqual(st["download"]["progress"], {"id": "canary", "done": 50, "total": 100})
+            job = self.app.start("a tool job", [sys.executable, "-c", "print('ok')"], APP)   # not blocked by the download
+            self.assertEqual(self.wait({"id": job.id})[0], 0)
+            with self.assertRaises(urllib.error.HTTPError) as e:    # the check would test tools still arriving
+                self.api("/api/doctor", {})
+            self.assertEqual(json.loads(e.exception.read())["error"], "downloading")
+        finally:
+            dl.cancel()
+            self.wait({"id": dl.id})
+
+    def test_bin_restore_and_delete_forever(self):
+        name = self.lesson("binned.txt")
+        w = urllib.parse.quote(name)
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        folder = self.out / name
+        (folder / "audio_dialogue").mkdir(exist_ok=True)
+        (folder / "audio_dialogue" / "dialogue_he_gemini.mp3").write_bytes(b"ID3")
+        (folder / "binned.mp3").write_bytes(b"ID3")
+        server.set_meta(folder, final="binned.mp3", title="binned")
+        self.api(f"/api/work/{w}/delete", {"what": "audio"})
+        items = self.api("/api/bin")["bin"]
+        audio = next(x for x in items if x["work"] == name and x["kind"] == "audio")
+        self.assertEqual(self.api("/api/state")["bin"], len(items))
+        self.api("/api/bin/restore", {"id": audio["id"]})          # the audio comes back, and is the finished file again
+        self.assertEqual(self.api(f"/api/work/{w}")["final"], "binned.mp3")
+        self.api(f"/api/work/{w}/delete", {"what": "podcast"})
+        self.assertNotIn(name, [x["name"] for x in self.api("/api/state")["works"]])   # not on the main page
+        pod = next(x for x in self.api("/api/bin")["bin"] if x["work"] == name and x["kind"] == "podcast")
+        (self.out / name).mkdir()                                   # the name is taken meanwhile
+        r = self.api("/api/bin/restore", {"id": pod["id"]})
+        self.assertEqual(r["work"], name + "-restored")
+        self.assertEqual(self.api(f"/api/work/{urllib.parse.quote(r['work'])}")["final"], "binned.mp3")
+        (self.out / name).rmdir()
+        self.api(f"/api/work/{urllib.parse.quote(r['work'])}/delete", {"what": "podcast"})
+        pod = next(x for x in self.api("/api/bin")["bin"] if x["work"] == r["work"])
+        self.api("/api/bin/delete", {"id": pod["id"]})
+        self.assertNotIn(pod["id"], [x["id"] for x in self.api("/api/bin")["bin"]])
+        with self.assertRaises(urllib.error.HTTPError):
+            self.api("/api/bin/restore", {"id": "../../x"})
+
+    def wait_idle(self, seconds=60):
+        """Until no tool job runs and none is about to start (quick mode starts the next step a moment after the last)."""
+        quiet = 0
+        for _ in range(seconds * 5):
+            busy = self.app.current and self.app.current.ended is None
+            quiet = 0 if busy else quiet + 1
+            if quiet >= 5:
+                return
+            time.sleep(0.2)
+        self.fail("jobs kept running")
+
+    def test_quick_mode_runs_every_step_that_needs_no_one(self):
+        store.save({"quick_mode": True})
+        try:
+            name = self.lesson("quick one.txt")          # the upload alone starts the reading, then the prompt
+            w = urllib.parse.quote(name)
+            self.wait_idle()
+            d = self.api(f"/api/work/{w}")
+            self.assertEqual(d["mode"], "quick")
+            self.assertTrue(d["has_text"] and d["has_prompt"])
+            self.assertFalse(d["has_dialogue"])              # the user's turn: nothing more runs by itself
+            s = self.api(f"/api/work/{w}/save", {"text": "[B0]\nA: שלום לכולם, היום נדבר על בדידות.\nB: נושא חשוב.\n"})
+            self.wait_idle()
+            d = self.api(f"/api/work/{w}")
+            self.assertIsNotNone(d["check"])                 # checked by itself
+            self.assertIsNone(d["final"])                    # no key: the audio waits for the user
+            store.save({"quick_mode": False})
+            other = self.lesson("detailed one.txt")
+            self.assertEqual(self.api(f"/api/work/{urllib.parse.quote(other)}")["mode"], "detailed")
+            self.assertFalse(self.api(f"/api/work/{urllib.parse.quote(other)}")["has_text"])   # nothing started
+            self.assertEqual(self.api(f"/api/work/{w}/mode", {"mode": "detailed"})["mode"], "detailed")
+            self.api(f"/api/work/{w}/mode", {"mode": "quick"})
+            s = self.api(f"/api/work/{w}/another", {})
+            self.wait_idle()
+            self.assertEqual(self.api(f"/api/work/{urllib.parse.quote(s['work'])}")["mode"], "quick")   # its parent's mode
+        finally:
+            store.save({"quick_mode": False})
+
+    def test_quick_mode_stops_on_a_real_failure(self):
+        store.save({"quick_mode": True})
+        try:
+            name = self.lesson("broken.pdf", "%PDF-1.7\nnot a pdf\n")
+            self.wait_idle()
+            d = self.api(f"/api/work/{urllib.parse.quote(name)}")
+            self.assertTrue(d["quick_failed"])
+            self.assertFalse(d["has_text"])
+            self.app.advance()                                  # the scheduler's tick: it doesn't try again by itself
+            self.assertTrue(self.app.current.ended is not None)
+        finally:
+            store.save({"quick_mode": False})
+
+    def test_daily_limit_waits_then_resumes(self):
+        msg = ("Gemini's daily request limit is used up on the key (resets in 2h3m4s). Every finished request is cached: "
+               "run the same command again after the reset")
+        until = server.quota_reset(msg)
+        self.assertAlmostEqual(until - time.time(), 2 * 3600 + 3 * 60 + 4 + 300, delta=5)
+        self.assertGreater(server.quota_reset("no time given"), time.time())
+        name = self.lesson("quota.txt")
+        folder = self.out / name
+        job = self.app.start("Making the audio", [sys.executable, "-c", f"import sys; print({msg!r}); sys.exit(1)"], APP)
+        job.where = {"step": 4, "work": name}
+        self.wait({"id": job.id})
+        self.assertGreater(server.meta(folder).get("quota_until", 0), time.time())   # waiting for the reset
+        self.assertIsNotNone(self.api(f"/api/work/{urllib.parse.quote(name)}")["quota_until"])
+
+    def test_organise_search_voices_and_phone(self):
+        name = self.lesson("organised.txt", "## Topic\nAn article about migratory birds and their routes.\n")
+        w = urllib.parse.quote(name)
+        d = self.api(f"/api/work/{w}/organise", {"course": "Ornithology 101", "tags": "birds, exam , "})
+        self.assertEqual((d["course"], d["tags"]), ("Ornithology 101", ["birds", "exam"]))
+        self.api(f"/api/work/{w}/listened", {"value": True})
+        self.assertTrue(self.api(f"/api/work/{w}")["listened"])
+        self.assertIn(name, self.api("/api/search?q=ornithology")["names"])
+        self.assertNotIn(name, self.api("/api/search?q=volcano")["names"])
+        v = self.api("/api/voices")
+        self.assertEqual(v["voices"][0]["name"], "Sulafat")
+        self.assertEqual(len(v["voices"]), 30)
+        with self.assertRaises(urllib.error.HTTPError):
+            self.api("/api/voices/sample", {"voice": "NoSuchVoice"})
+        url = self.api("/api/phone", {"on": True})["url"]
+        token = url.split("#t=")[1]
+        port = int(url.split(":")[2].split("/")[0])
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/state", headers={"X-Token": token})
+        self.assertIn("works", json.loads(urllib.request.urlopen(req, timeout=20).read()))   # the phone's token works
+        self.api("/api/phone", {"on": False})
+        self.assertFalse(self.app.token_ok(token))                                           # and stops with it
+
+    def test_audio_is_sent_in_parts_for_seeking(self):
+        name = self.lesson("seek.txt")
+        folder = self.out / name
+        (folder / "audio_dialogue").mkdir(exist_ok=True)
+        data = bytes(range(256)) * 40
+        (folder / "audio_dialogue" / "x.mp3").write_bytes(data)
+        url = f"{self.base}/api/audio/{urllib.parse.quote(name)}/x.mp3?t={self.app.token}"
+        r = urllib.request.urlopen(urllib.request.Request(url, headers={"Range": "bytes=100-199"}), timeout=20)
+        self.assertEqual((r.status, r.headers["Content-Range"], r.read()), (206, f"bytes 100-199/{len(data)}", data[100:200]))
+        r = urllib.request.urlopen(url, timeout=20)
+        self.assertEqual((r.status, r.headers["Accept-Ranges"], len(r.read())), (200, "bytes", len(data)))
+
+    def test_copy_to_a_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            store.save({"copy_to": d})
+            try:
+                folder = self.out / self.lesson("copied.txt")
+                (folder / "x.mp3").write_bytes(b"ID3")
+                server.set_meta(folder, course="Course A")
+                server.copy_out(folder, "x.mp3")
+                self.assertTrue((Path(d) / "Podcaster" / "Course A" / "x.mp3").is_file())
+            finally:
+                store.save({"copy_to": ""})
+
+    def test_one_job_at_a_time_and_cancel(self):
+        job = self.app.start("sleep", [sys.executable, "-c", "import time; print('go', flush=True); time.sleep(30)"], APP)
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api("/api/doctor", {})
+        self.assertEqual(e.exception.code, 409)
+        self.api(f"/api/job/{job.id}/cancel", {})
+        code, lines = self.wait({"id": job.id})
+        self.assertNotEqual(code, 0)
+        self.assertEqual(lines[-1], "Cancelled.")
+
+
+if __name__ == "__main__":
+    unittest.main()
