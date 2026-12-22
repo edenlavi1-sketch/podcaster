@@ -32,7 +32,7 @@ engines were deleted, so the work that matters now is the script. The local rend
 
 ## Download the app (Windows, no programming needed)
 **[Download Podcaster for Windows](https://github.com/edenlavi1-sketch/podcaster/releases/latest/download/Podcaster-windows.zip)**
-(a zip of about 130 MB, the latest version; [all versions](https://github.com/edenlavi1-sketch/podcaster/releases)).
+(a zip of about 150 MB, the latest version; [all versions](https://github.com/edenlavi1-sketch/podcaster/releases)).
 1. Right-click the downloaded file, **Extract All...**, then **Extract**.
 2. Open the new folder and double-click **Podcaster.exe**.
 3. If Windows says "Windows protected your PC" (the app isn't signed yet): **More info**, then **Run anyway**.

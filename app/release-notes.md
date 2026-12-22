@@ -1,6 +1,6 @@
 ## Install (Windows 10 or 11, 64-bit; no programming needed)
 
-1. Download **Podcaster-windows.zip** below (about 130 MB).
+1. Download **Podcaster-windows.zip** below (about 150 MB).
 2. Right-click the downloaded file, choose **Extract All...**, then **Extract**.
 3. Open the new folder and double-click **Podcaster.exe**.
 4. Windows may say "Windows protected your PC", because the app isn't signed yet: click **More info**, then **Run anyway**.
