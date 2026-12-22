@@ -39,6 +39,7 @@ engines were deleted, so the work that matters now is the script. The local rend
 4. The app opens in your browser and walks you through a short setup, including a free Gemini key for the voices.
 
 Windows 10 or 11, 64-bit. Nothing else to install: Python, the OCR and the audio tools are inside the folder.
+What the app sends, and to whom: `CODE_SIGNING_POLICY.md` (Privacy).
 
 ## Quick start from the code (for programmers): a source becomes a two-host podcast
 1. Install [uv](https://docs.astral.sh/uv/) and Python 3.10+.

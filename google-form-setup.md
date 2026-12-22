@@ -12,6 +12,74 @@ Until `app/counter.json` is filled, the app sends nothing: the counter and the r
 Never sent: names, file names, the lesson's text, the script, keys, the user's email. Google sees the sender's IP address, as with
 any web request.
 
+## The quick way: one script does steps 1-6 (about 5 minutes)
+1. Open https://script.google.com, signed in with the Google account that should own the form. **New project**, name it `Podcaster form`.
+2. Replace the code with the script below. Save (Ctrl+S).
+3. In the toolbar, pick the function **setup** and press **Run**. Allow access when asked (Google warns the app isn't verified:
+   Advanced -> Go to Podcaster form (unsafe); it's your own script). It makes the form and its sheet, sends one `test` row
+   (never counted), and prints a block for `app/counter.json` in the Execution log. Copy that block.
+4. **Deploy -> New deployment** -> type **Web app**; Execute as **Me**; Who has access **Anyone**. Deploy, copy the **Web app URL**.
+5. Send both (the block and the URL) to whoever updates the repo: they go in `app/counter.json` and the README badges (step 7).
+6. Optional: open the form (its link is in the log), Responses -> three dots -> email notifications (step 8).
+
+```js
+// Podcaster's Google Form (google-form-setup.md). Run setup() once; then deploy as a web app for the README badges (doGet).
+function setup() {
+  const form = FormApp.create("Podcaster");
+  form.setDescription("Rows sent by the Podcaster app: counter, ratings, problem reports. See google-form-setup.md.");
+  try { form.setEmailCollectionType(FormApp.EmailCollectionType.DO_NOT_COLLECT); } catch (e) { form.setCollectEmail(false); }
+  form.setLimitOneResponsePerUser(false);   // true would force a Google sign-in, which the app can't do
+  try { form.setRequireLogin(false); } catch (e) {}   // only exists for work and school accounts
+  form.setAcceptingResponses(true);
+  form.addTextItem().setTitle("event");            // none is required: a counter row fills only "event"
+  form.addTextItem().setTitle("rating");
+  form.addParagraphTextItem().setTitle("comment");
+  form.addParagraphTextItem().setTitle("report");
+
+  const ss = SpreadsheetApp.create("Podcaster (Responses)");
+  form.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());
+  PropertiesService.getScriptProperties().setProperty("SHEET", ss.getId());
+
+  // The entry.NNN of each question, read from a pre-filled link (the same IDs the app posts)
+  const r = form.createResponse();
+  form.getItems().forEach((it, i) => {
+    const q = it.getType() === FormApp.ItemType.TEXT ? it.asTextItem() : it.asParagraphTextItem();
+    r.withItemResponse(q.createResponse("q" + i));
+  });
+  const ids = {};
+  for (const m of r.toPrefilledUrl().matchAll(/entry\.(\d+)=q(\d)/g)) ids[m[2]] = "entry." + m[1];
+  const formUrl = form.getPublishedUrl().replace(/\/viewform.*$/, "/formResponse");
+
+  // One "test" row, so the sheet has its columns (the badges count only "podcast" and "rating" rows)
+  form.createResponse().withItemResponse(form.getItems()[0].asTextItem().createResponse("test")).submit();
+
+  Logger.log("Form (to look at it): " + form.getPublishedUrl());
+  Logger.log("Sheet: " + ss.getUrl());
+  Logger.log("For app/counter.json:\n" + JSON.stringify({form_url: formUrl, field: ids[0], rating_field: ids[1],
+                                                         comment_field: ids[2], report_field: ids[3]}, null, 1));
+}
+
+// The README badges (shields.io "endpoint" JSON): ?show=rating for the average rating, otherwise the finished podcasts.
+function doGet(e) {
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET"));
+  const sheet = ss.getSheets().find((s) => s.getFormUrl()) || ss.getSheets()[0];
+  const data = sheet.getDataRange().getValues();
+  const head = data[0].map(String), rows = data.slice(1);
+  const ev = head.indexOf("event"), ra = head.indexOf("rating");
+  let out;
+  if (e && e.parameter && e.parameter.show === "rating") {
+    const r = rows.filter((x) => x[ev] === "rating").map((x) => Number(String(x[ra]).replace(",", "."))).filter((x) => x > 0);
+    out = {label: "rating", message: r.length ? (r.reduce((a, b) => a + b, 0) / r.length).toFixed(1) + " / 5 (" + r.length + ")" : "none yet"};
+  } else {
+    out = {label: "podcasts made", message: String(rows.filter((x) => x[ev] === "podcast").length)};
+  }
+  return ContentService.createTextOutput(JSON.stringify({schemaVersion: 1, color: "2f5d50", ...out}))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+```
+
+The steps below do the same by hand, and explain each setting.
+
 ## Checklist
 1. [ ] Make the form (4 questions, none required).
 2. [ ] Settings: no email collection, no sign-in, no one-response limit.
