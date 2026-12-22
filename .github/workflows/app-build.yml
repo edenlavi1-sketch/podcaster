@@ -102,7 +102,7 @@ jobs:
           "vpk download exit code: $LASTEXITCODE (not 0 is normal before the first installer release)"
           # PodcasterApp: the installer's own folder (%LOCALAPPDATA%\PodcasterApp), apart from the data in %LOCALAPPDATA%\Podcaster
           vpk pack -u PodcasterApp -v $env:VERSION -p dist\Podcaster -e Podcaster.exe -i app\launchers\podcaster.ico `
-            --packTitle Podcaster -o vpk --releaseNotes app\release-notes.md --skipVeloAppCheck
+            --packTitle Podcaster -o vpk --releaseNotes app\release-notes.md --skipVeloAppCheck --runtime win-x64
           # --skipVeloAppCheck: vpk looks for the Velopack call inside Podcaster.exe, but that is a small C# launcher and the call
           # is in Python (app/main.py, velopack_hooks), which answers the installer; the self-check step above tests that it does.
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
