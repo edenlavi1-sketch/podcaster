@@ -154,7 +154,7 @@ tesseract/              Tesseract OCR 5.5 (UB Mannheim build) + tessdata eng, he
 """
 LICENSES = {"pymupdf": "AGPL-3.0", "opencv_python_headless": "Apache-2.0 (OpenCV), wheel MIT", "numpy": "BSD-3-Clause",
             "symspellpy": "MIT", "python_docx": "MIT", "lxml": "BSD-3-Clause", "typing_extensions": "PSF-2.0",
-            "imageio_ffmpeg": "BSD-2-Clause"}
+            "imageio_ffmpeg": "BSD-2-Clause", "velopack": "MIT"}
 
 
 def source_commit() -> str:
@@ -319,7 +319,8 @@ def build(out: Path, python_zip: Path, tesseract: Path | None, wheels: Path | No
     absent = [s for s in still_missing if not (system32 / s.split()[0]).is_file()]
     if absent:   # not even on the build machine: the folder can't work anywhere
         raise SystemExit("DLLs missing from the app folder and from Windows:\n  " + "\n  ".join(absent))
-    info = {"built": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source, "python": python_zip.name,
+    info = {"built": datetime.now(timezone.utc).isoformat(timespec="seconds"), "source": source,
+            "version": os.environ.get("PODCASTER_VERSION", ""), "python": python_zip.name,
             "packages": [f"{n}=={v}" for n, v in pins().items()], "tesseract": str(tesseract) if tesseract else None,
             "pruned_bytes": pruned, "runtime_dlls_added": runtime,
             # found in the build machine's System32 but not on the list of Windows' own DLLs: check them on a clean PC

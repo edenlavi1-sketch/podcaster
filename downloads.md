@@ -14,6 +14,7 @@ Updated with every download (rule in `CLAUDE.md`). `requirements.md` lists only 
 |---|---|---|---|---|---|
 | uv | 0.13.9 | user install (astral.sh installer) | small | astral.sh | used: runs every tool script |
 | GitHub CLI (`gh`) | 2.108.0 | Program Files (winget `GitHub.cli`, MSI, hash verified; 2026-12-22) | about 40 MB installed (13 MB MSI) | github.com/cli/cli | used by the author, not by the tools: checking the GitHub repo (Actions, releases, issues) and recreating it before it goes public |
+| velopack (Python package, `pip install --user --no-deps`) | 1.2.161 | user site-packages of the system Python | 1.3 MB wheel (cp38-abi3 win_amd64) | PyPI | used: the app's installer and in-app updates (`app/main.py`, `app/server.py`); the app build installs the same pin on GitHub's machine (`app/requirements-app.txt`). Installed here to check its API and run the tests |
 | kokoro-tts (uv tool: kokoro-onnx 0.3.9, numpy, librosa, soundfile) | 2.3.2 | `uv tool dir`/kokoro-tts | - | PyPI | used: `speak.py` runs on its Python |
 | Kokoro model | v1.0 | `~/StudyAudio/kokoro-v1.0.onnx` | 325 MB | kokoro-onnx release `model-files-v1.0` | used: all speech |
 | Kokoro voices | v1.0 | `~/StudyAudio/voices-v1.0.bin` | 26 MB | same | used: all speech |

@@ -109,6 +109,7 @@ class App:
         self.phone_token = self.phone_url = ""
         self.lock = threading.Lock()
         self.next_where: dict = {}   # the step and podcast the next job belongs to (the page shows a failure there)
+        self.updates = Updates()
 
     # ---- places
     def output(self) -> Path:
@@ -687,7 +688,101 @@ def upload_hash(w: Path) -> str | None:
 
 
 # ---------------------------------------------------------------- the problem report (design-ui.md section 10)
-REPO_ISSUES = "https://github.com/edenlavi1-sketch/podcaster/issues/new"
+REPO_URL = "https://github.com/edenlavi1-sketch/podcaster"
+REPO_ISSUES = REPO_URL + "/issues/new"
+
+
+# ---------------------------------------------------------------- updates (design-ui.md section 5)
+def app_version() -> str:
+    """This build's version (0.YYYYMMDD.RUN, the release tag), written by app/build_app.py; "" in a repo checkout."""
+    try:
+        return json.loads((appenv.ROOT / "build-info.json").read_text(encoding="utf-8")).get("version") or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def version_key(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", v or ""))
+
+
+def latest_release() -> str:
+    """The newest release's version on GitHub (no token: 60 checks an hour per address, plenty for one every 6 hours)."""
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO_URL.split('github.com/')[1]}/releases/latest",
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "Podcaster"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read()).get("tag_name", "").lstrip("v")
+
+
+class Updates:
+    """A newer Podcaster on GitHub Releases. Installed with Podcaster-Setup.exe (Velopack): downloaded and applied in place,
+    then the app restarts. The plain zip: the page only links to the download. A repo checkout has no version: no check.
+    state["status"]: idle, none, available (installer), manual (zip), downloading, restarting, error."""
+    EVERY = 6 * 3600
+
+    def __init__(self):
+        self.state = {"status": "idle", "current": app_version()}
+        self.info = None
+        self.checked = 0.0
+        self.lock = threading.Lock()
+
+    def manager(self):
+        import main as appmain
+        if not appmain.installed_by_velopack():
+            return None
+        import velopack
+        return velopack.UpdateManager(velopack.GithubSource(REPO_URL))
+
+    def check(self) -> dict:
+        with self.lock:
+            if self.state["status"] in ("downloading", "restarting"):
+                return dict(self.state)
+            self.checked = time.time()
+            base = {"current": self.state["current"], "checked": self.checked}
+            try:
+                um = self.manager()
+                if um:
+                    self.info = um.check_for_updates()
+                    target = self.info.TargetFullRelease if self.info else None
+                    self.state = base | ({"status": "available", "version": target.Version, "mb": round(target.Size / 2**20)}
+                                         if target else {"status": "none"})
+                elif base["current"]:
+                    latest = latest_release()
+                    self.state = base | ({"status": "manual", "version": latest, "url": REPO_URL + "/releases/latest"}
+                                         if version_key(latest) > version_key(base["current"]) else {"status": "none"})
+                else:
+                    self.state = base | {"status": "none"}
+            except Exception as e:  # noqa: BLE001 (offline, GitHub busy...: try again later)
+                self.state = base | {"status": "error", "why": str(e)[:200]}
+            return dict(self.state)
+
+    def loop(self) -> None:
+        """A first check a little after the start, then every 6 hours (design-ui.md 5: on start and every few hours)."""
+        time.sleep(20)
+        while True:
+            if time.time() - self.checked >= self.EVERY - 60:
+                self.check()
+            time.sleep(600)
+
+    def apply(self, app: "App") -> dict:
+        """Download the update (progress in state["percent"]), then let Velopack swap the app folder and restart it."""
+        with self.lock:
+            if self.state["status"] != "available" or not self.info:
+                return dict(self.state)
+            self.state["status"], self.state["percent"] = "downloading", 0
+
+        def run() -> None:
+            try:
+                um = self.manager()
+                um.download_updates(self.info, lambda p: self.state.__setitem__("percent", int(p)))
+                self.state["status"] = "restarting"
+                app.phone_off()
+                um.apply_updates_and_restart(self.info)   # Update.exe waits for this process to end, then restarts the app
+                time.sleep(3)
+                os._exit(0)
+            except Exception as e:  # noqa: BLE001
+                self.state.update(status="error", why=str(e)[:200])
+        threading.Thread(target=run, daemon=True).start()
+        return dict(self.state)
 HEBREW_RUN = re.compile(r"[\u0590-\u05ff][\u0590-\u05ff\s\"'.,:;!?()-]{2,}")
 QUOTED = re.compile(r"(?<!\w)(['\"“„])(?!<path>)[^'\"”\n]{3,}(['\"”])(?!\w)")   # not the apostrophe in "can't"
 
@@ -1114,6 +1209,8 @@ def make_handler(app: App):
                     return self.send(200, machine_info(again=q.get("again", [""])[0] == "1"))
                 if p == "/api/net":   # can this PC reach Gemini (and the downloads)? ?again=1 checks now
                     return self.send(200, net_status(again=q.get("again", [""])[0] == "1"))
+                if p == "/api/update":   # a newer version on GitHub Releases (checked in the background)
+                    return self.send(200, dict(app.updates.state))
                 if p == "/api/state":
                     s = store.load()
                     import main as appmain
@@ -1220,6 +1317,14 @@ def make_handler(app: App):
                         if item.parent == root and item.is_dir():
                             recycle(item)
                     return self.send(200, {"bin": bin_items(app.output())})
+                if p == "/api/update/check":   # Settings: "Check for updates"
+                    self.body()
+                    return self.send(200, app.updates.check())
+                if p == "/api/update/apply":   # installer only: download, swap, restart (never during a job)
+                    self.body()
+                    if (app.current and app.current.ended is None) or (app.download and app.download.ended is None):
+                        return self.send(409, {"error": "busy"})
+                    return self.send(200, app.updates.apply(app))
                 if p == "/api/setup/done":
                     return self.send(200, store.save({"setup_done": True}))
                 if p.startswith("/api/extras/"):
@@ -1395,6 +1500,7 @@ def serve(port: int = 0, open_browser: bool = True) -> None:
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
     url = f"http://127.0.0.1:{httpd.server_address[1]}/#t={app.token}"
     threading.Thread(target=app.scheduler, daemon=True).start()   # quick mode and the daily-limit wait go on by themselves
+    threading.Thread(target=app.updates.loop, daemon=True).start()   # a newer version: checked soon after the start, then every 6 h
     print(f"Podcaster is running at {url}", flush=True) if sys.stdout else None
     if open_browser:
         import webbrowser

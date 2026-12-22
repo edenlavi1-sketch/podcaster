@@ -31,12 +31,15 @@ engines were deleted, so the work that matters now is the script. The local rend
 [Legacy: local audio](#legacy-local-audio)) but no longer part of the normal path. The reasons are in `decisions.md`.
 
 ## Download the app (Windows, no programming needed)
-**[Download Podcaster for Windows](https://github.com/edenlavi1-sketch/podcaster/releases/latest/download/Podcaster-windows.zip)**
-(a zip of about 150 MB, the latest version; [all versions](https://github.com/edenlavi1-sketch/podcaster/releases)).
-1. Right-click the downloaded file, **Extract All...**, then **Extract**.
-2. Open the new folder and double-click **Podcaster.exe**.
-3. If Windows says "Windows protected your PC" (the app isn't signed yet): **More info**, then **Run anyway**.
-4. The app opens in your browser and walks you through a short setup, including a free Gemini key for the voices.
+**[Download Podcaster for Windows](https://github.com/edenlavi1-sketch/podcaster/releases/latest/download/Podcaster-Setup.exe)**
+(the installer, about 150 MB, the latest version; [all versions](https://github.com/edenlavi1-sketch/podcaster/releases)).
+1. Open the downloaded **Podcaster-Setup.exe**. It installs for your user only (no admin) and adds Start-menu and desktop icons.
+2. If Windows says "Windows protected your PC" (the app isn't signed yet): **More info**, then **Run anyway**.
+3. The app opens in your browser and walks you through a short setup, including a free Gemini key for the voices.
+
+The installed app updates itself: it offers **Update now** when a new version is out. Without an installer, take the
+[zip](https://github.com/edenlavi1-sketch/podcaster/releases/latest/download/Podcaster-windows.zip) instead: Extract All, then open
+`Podcaster.exe` (it tells you about new versions, but you download them yourself).
 
 Windows 10 or 11, 64-bit. Nothing else to install: Python, the OCR and the audio tools are inside the folder.
 What the app sends, and to whom: `CODE_SIGNING_POLICY.md` (Privacy).

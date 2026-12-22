@@ -85,6 +85,44 @@ class Net(unittest.TestCase):
         self.assertIn(r["sites"]["other"], ("blocked", "error", "timeout"))
 
 
+class Updates(unittest.TestCase):
+    def test_installer_calls_end_at_once_and_a_normal_start_goes_on(self):
+        import main as appmain
+        self.assertFalse(appmain.installed_by_velopack())   # a repo checkout
+        self.assertTrue(appmain.velopack_hooks(["--veloapp-install", "0.20261222.5"]))
+        self.assertTrue(appmain.velopack_hooks(["--veloapp-uninstall", "0.20261222.5"]))
+        self.assertFalse(appmain.velopack_hooks(["--no-open"]))
+        self.assertEqual(appmain.main(["--veloapp-updated", "0.1.2"]), 0)   # returns before any server starts
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "current").mkdir()
+            (Path(d) / "current" / "sq.version").write_text("x", encoding="utf-8")
+            self.assertFalse(appmain.installed_by_velopack(Path(d) / "current"))   # no Update.exe beside it
+            (Path(d) / "Update.exe").write_bytes(b"")
+            self.assertTrue(appmain.installed_by_velopack(Path(d) / "current"))
+
+    def test_zip_gets_a_download_link_and_a_checkout_no_check(self):
+        u = server.Updates()
+        self.assertEqual(u.state["current"], "")   # a repo checkout has no build-info.json
+        self.assertEqual(u.check()["status"], "none")
+        real = server.latest_release
+        try:
+            u.state["current"] = "0.20261222.4"
+            server.latest_release = lambda: "0.20261223.1"
+            s = u.check()
+            self.assertEqual((s["status"], s["version"]), ("manual", "0.20261223.1"))
+            self.assertTrue(s["url"].endswith("/releases/latest"))
+            server.latest_release = lambda: "0.20261222.4"
+            self.assertEqual(u.check()["status"], "none")
+            self.assertEqual(u.apply(None)["status"], "none")   # nothing to apply: nothing starts
+            def offline():
+                raise urllib.error.URLError("no internet")
+            server.latest_release = offline
+            self.assertEqual(u.check()["status"], "error")
+        finally:
+            server.latest_release = real
+        self.assertGreater(server.version_key("0.20261222.10"), server.version_key("0.20261222.9"))
+
+
 class Script(unittest.TestCase):
     def test_title_comes_off_the_answer(self):
         for answer in ("TITLE: הבדידות של גברים\n[B0]\nA: שלום.\n", "**TITLE:** הבדידות של גברים\n\n[B0]\nA: שלום.\n",

@@ -26,7 +26,9 @@ Podcaster runs on the user's PC. It sends data only for these, and says so on it
 - **The project's Google Form**, only if the user leaves the choice on or presses a button: the word "podcast" when a podcast is
   finished (the public counter), a rating with the user's own words, or a problem report the user has read first (no lesson
   text, script, keys or file names). See `google-form-setup.md`.
-- **GitHub**, only when the user opens a link: the releases page, or a prefilled issue.
+- **GitHub**, when the user opens a link (the releases page, or a prefilled issue), and for **updates**: about 20 seconds
+  after the start and then every 6 hours, the app asks GitHub for the newest release. The installed app downloads it only
+  when the user presses "Update now". Nothing about the user is sent.
 - **Hugging Face and GitHub**, only when the user chooses to download the optional extra tools.
 - **The internet check:** while the app is open, an empty request to Gemini's, GitHub's and Hugging Face's addresses (at most
   once a minute) to see that they answer, so the app can warn before a step needs them. Nothing about the user is sent.

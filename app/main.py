@@ -196,7 +196,27 @@ def doctor() -> tuple[bool, list[str]]:
     return ok, lines
 
 
+def installed_by_velopack(root: Path = appenv.ROOT) -> bool:
+    """The installer (Podcaster-Setup.exe, Velopack) puts the app in %LOCALAPPDATA%\\PodcasterApp\\current with an sq.version
+    beside it and Update.exe one folder up. The plain zip and a repo checkout have neither."""
+    return (root / "sq.version").is_file() and (root.parent / "Update.exe").is_file()
+
+
+def velopack_hooks(argv: list[str]) -> bool:
+    """Velopack runs Podcaster.exe with --veloapp-install / -updated / -obsolete / -uninstall VERSION and kills it after
+    15-30 s; nothing may be shown. Answered first, before anything else starts. -> True when this run was such a call."""
+    if installed_by_velopack():
+        try:
+            import velopack
+            velopack.App().run()   # handles the call and ends the process; a normal start goes on
+        except Exception:  # noqa: BLE001 (a broken updater must never stop the app from starting)
+            pass
+    return any(a.startswith("--veloapp-") for a in argv)
+
+
 def main(argv: list[str]) -> int:
+    if velopack_hooks(argv):
+        return 0
     if "--doctor" in argv:
         global STREAM
         STREAM = sys.stdout is not None   # each line as it is checked

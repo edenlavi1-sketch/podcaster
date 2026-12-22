@@ -137,6 +137,10 @@ const WORDS = {
       blocked: "A firewall stops Podcaster from reaching Google. Allow Podcaster in the firewall, or try another network.",
       error: "Gemini can't be reached right now." },
     net_retry: "Check again",
+    upd_ready: (v, mb) => `Podcaster ${v} is ready (${mb} MB).`, upd_now: "Update now", upd_manual: (v) => `A new version of Podcaster (${v}) is out.`,
+    upd_get: "Download it", upd_dl: (p) => `Downloading the update… ${p}%`, upd_restart: "Installing the update: Podcaster restarts in a new tab. You can close this one.",
+    upd_busy: "Wait for the running step to finish, then update.", set_version: "Version", upd_check: "Check for updates",
+    upd_none: "You have the latest version.", upd_err: "Couldn't check for updates (no internet?).", upd_dev: "a development copy (no updates)",
     seconds: (s) => `~${s} s`,
     machine_title: "This PC", machine_wait: "Looking at this PC…", machine_nogpu: "no graphics card found",
     machine_cpu: (n, c, th) => `Processor: ${n} (${c} cores, ${th} threads)`, machine_ram: (x) => `Memory: ${x}`,
@@ -268,6 +272,10 @@ const WORDS = {
       blocked: "חומת אש מונעת מ-Podcaster להגיע ל-Google. מאשרים את Podcaster בחומת האש, או מנסים רשת אחרת.",
       error: "אי אפשר להגיע ל-Gemini כרגע." },
     net_retry: "לבדוק שוב",
+    upd_ready: (v, mb) => `גרסה ${v} של Podcaster מוכנה (${mb} MB).`, upd_now: "לעדכן עכשיו", upd_manual: (v) => `יצאה גרסה חדשה של Podcaster (${v}).`,
+    upd_get: "להורדה", upd_dl: (p) => `העדכון יורד… ${p}%`, upd_restart: "העדכון מותקן: Podcaster ייפתח מחדש בלשונית חדשה. אפשר לסגור את הלשונית הזו.",
+    upd_busy: "מחכים שהשלב הנוכחי יסתיים, ואז מעדכנים.", set_version: "גרסה", upd_check: "בדיקת עדכונים",
+    upd_none: "יש לך את הגרסה האחרונה.", upd_err: "לא הצלחנו לבדוק עדכונים (אין אינטרנט?).", upd_dev: "עותק פיתוח (בלי עדכונים)",
     seconds: (s) => `~${s} שנ'`,
     machine_title: "המחשב הזה", machine_wait: "בודקים את המחשב…", machine_nogpu: "לא נמצא כרטיס גרפי",
     machine_cpu: (n, c, th) => `מעבד: ${n} (${c} ליבות, ${th} תהליכונים)`, machine_ram: (x) => `זיכרון: ${x}`,
@@ -403,6 +411,10 @@ const WORDS = {
       blocked: "جدار حماية يمنع Podcaster من الوصول إلى Google. اسمح لـ Podcaster في جدار الحماية، أو جرّب شبكة أخرى.",
       error: "لا يمكن الوصول إلى Gemini الآن." },
     net_retry: "تحقّق مرة أخرى",
+    upd_ready: (v, mb) => `الإصدار ${v} من Podcaster جاهز (${mb} MB).`, upd_now: "التحديث الآن", upd_manual: (v) => `صدر إصدار جديد من Podcaster (${v}).`,
+    upd_get: "تنزيله", upd_dl: (p) => `جارٍ تنزيل التحديث… ${p}%`, upd_restart: "يجري تثبيت التحديث: سيُفتح Podcaster من جديد في علامة تبويب جديدة. يمكنك إغلاق هذه.",
+    upd_busy: "انتظر حتى تنتهي الخطوة الجارية، ثم حدّث.", set_version: "الإصدار", upd_check: "التحقق من التحديثات",
+    upd_none: "لديك أحدث إصدار.", upd_err: "تعذّر التحقق من التحديثات (لا يوجد إنترنت؟).", upd_dev: "نسخة تطوير (بلا تحديثات)",
     seconds: (s) => `~${s} ث`,
     machine_title: "هذا الحاسوب", machine_wait: "نفحص هذا الحاسوب…", machine_nogpu: "لم يُعثر على بطاقة رسوميات",
     machine_cpu: (n, c, th) => `المعالج: ${n} (${c} أنوية، ${th} خيوط)`, machine_ram: (x) => `الذاكرة: ${x}`,
@@ -467,6 +479,7 @@ async function refresh() {
   if (st.job && !st.job.running && st.job.code && !st.job.cancelled && S.dismissed !== st.job.id && !S.failed)
     S.failed = { id: st.job.id, title: st.job.title, step: (st.job.where || {}).step, work: (st.job.where || {}).work };
   checkNet();   // not awaited: the page never waits for it
+  await checkUpdate();   // local only (the server checks GitHub in the background): fast
 }
 
 // ------------------------------------------------------------------ can this PC reach Gemini? (/api/net; a bar under the top)
@@ -488,6 +501,30 @@ function paintNet() {
 }
 $("#netretry").onclick = () => checkNet(true);
 window.addEventListener("online", () => checkNet(true));
+
+// ------------------------------------------------------------------ a newer version (/api/update; the server checks GitHub every 6 h)
+// Installed with Podcaster-Setup.exe: "Update now" downloads it here and restarts the app. The zip: a link to the download.
+const UPD = { s: {}, timer: null };
+async function checkUpdate() {
+  try { UPD.s = await api("/api/update"); } catch { return; }
+  paintUpdate();
+  clearTimeout(UPD.timer);
+  if (UPD.s.status === "downloading") UPD.timer = setTimeout(checkUpdate, 1000);
+}
+function paintUpdate() {
+  const bar = $("#updbar"), s = UPD.s, btn = $("#updbtn"); if (!bar) return;
+  const text = { available: () => t("upd_ready", s.version, s.mb), manual: () => t("upd_manual", s.version),
+    downloading: () => t("upd_dl", s.percent || 0), restarting: () => t("upd_restart") }[s.status];
+  bar.hidden = !text; if (!text) return;
+  $("#updtext").textContent = text();
+  btn.hidden = !(s.status === "available" || s.status === "manual");
+  btn.textContent = s.status === "manual" ? t("upd_get") : t("upd_now");
+}
+$("#updbtn").onclick = async () => {
+  if (UPD.s.status === "manual") return window.open(UPD.s.url, "_blank", "noopener");
+  try { UPD.s = await api("/api/update/apply", {}); paintUpdate(); checkUpdate(); }
+  catch (e) { toast(e.status === 409 ? t("upd_busy") : e.message, true); }
+};
 window.addEventListener("offline", () => { NET.why = "offline"; paintNet(); clearTimeout(NET.timer); NET.timer = setTimeout(() => checkNet(true), 20000); });
 function setTheme(v) {
   if (v === "light" || v === "dark") document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
@@ -500,7 +537,7 @@ function setLang(l) {
   LANG = WORDS[l] ? l : "en";
   document.documentElement.lang = LANG; document.documentElement.dir = RTL.has(LANG) ? "rtl" : "ltr";
   document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
-  paintNet();
+  paintNet(); paintUpdate();
 }
 
 // ------------------------------------------------------------------ the running job: top bar, the step's own card, bottom bar
@@ -1238,7 +1275,9 @@ function renderSettings(v) {
       <div class="row"><button id="phonebtn" type="button">${S.phone ? t("phone_off") : t("phone_on")}</button></div></div>
     <div class="panel"><h2>${t("set_extras")}</h2>${DL.running ? dlBox() : JOB.id && JOB.step === "extras" ? liveBox() : extrasPanel()}</div>
     ${COFFEE_URL ? `<div class="panel">${coffeeBox()}</div>` : ""}
-    <div class="panel"><h2>${t("set_check")}</h2>${machineBox()}${failedHere("check") ? problemBox() : ""}
+    <div class="panel"><h2>${t("set_check")}</h2>
+      <div class="row small"><span>${t("set_version")}: <bdi dir="ltr">${esc(UPD.s.current || t("upd_dev"))}</bdi></span>
+        ${UPD.s.current ? `<button id="updcheck" type="button" class="ghost small">${t("upd_check")}</button>` : ""}</div>${machineBox()}${failedHere("check") ? problemBox() : ""}
       ${S.checkView ? checkPanel(S.checkView) : ""}
       ${DL.running ? `<p class="small muted">${t("dl_check_busy")}</p>` : ""}
       <div class="row"><button id="doctor" type="button" ${JOB.id || DL.running ? "disabled" : ""}>${t("run_check")}</button><button id="resetup" type="button" class="ghost">${t("rerun_setup")}</button>
@@ -1268,6 +1307,11 @@ function renderSettings(v) {
   if (!(JOB.id && JOB.step === "extras") && !DL.running) wireExtras(() => renderSettings(v));
   $("#doctor").onclick = () => { S.checkView = {}; run("/api/doctor", {}, (ok, lines) => { S.checkView = parseChecks(lines); }, { step: "check" }); };
   wireProblem();
+  const uc = $("#updcheck"); if (uc) uc.onclick = async () => {
+    try { UPD.s = await api("/api/update/check", {}); paintUpdate();
+      if (UPD.s.status === "none") toast(t("upd_none")); else if (UPD.s.status === "error") toast(t("upd_err"), true); }
+    catch (e) { fail(e); }
+  };
   $("#resetup").onclick = () => { S.route = "setup"; S.setupStep = 0; S.checkDone = false; render(); };
   $("#quit").onclick = async () => { await api("/api/quit", {}).catch(() => null); document.body.innerHTML = `<main><p>${t("quit_done")}</p></main>`; };
 }

@@ -51,9 +51,11 @@ the commit named in the app's `build-info.json` ("source"). Podcaster's own code
 | lxml | BSD-3-Clause | https://github.com/lxml/lxml |
 | typing_extensions | PSF-2.0 | https://github.com/python/typing_extensions |
 | imageio-ffmpeg | BSD-2-Clause | https://github.com/imageio/imageio-ffmpeg |
+| velopack (Python package) | MIT | https://github.com/velopack/velopack |
 | FFmpeg (the binary inside imageio-ffmpeg) | GPL-3.0 (`licenses/GPL-3.0.txt`) | https://ffmpeg.org/download.html (the version is in the binary's file name, listed in the app's `THIRD-PARTY-NOTICES.txt`) |
 | Tesseract OCR 5.5 + tessdata (eng, heb) | Apache-2.0 | https://github.com/tesseract-ocr/tesseract |
 | `uv.exe`, `Podcaster.exe` | MIT (this repository, `app/launchers/`) | this repository |
+| `Podcaster-Setup.exe`, `Update.exe` (the installer and updater, made by Velopack's `vpk`) | MIT | https://github.com/velopack/velopack |
 
 Each Python package's own licence text is kept in its `*.dist-info` folder inside the app; Tesseract's beside it.
 

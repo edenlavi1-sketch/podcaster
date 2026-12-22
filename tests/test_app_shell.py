@@ -256,7 +256,8 @@ class BuildHelpers(unittest.TestCase):
         p = build_app.pins()
         self.assertEqual(p["pymupdf"], "2.2")
         self.assertEqual(p["opencv_python_headless"], "5.1.0.95")
-        self.assertEqual(len(p), 8)
+        self.assertEqual(p["velopack"], "1.2.161")   # the installer's updates
+        self.assertEqual(len(p), 9)
 
     def test_offline_copy_takes_exact_versions_only(self):
         with tempfile.TemporaryDirectory() as t:
