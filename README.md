@@ -30,7 +30,17 @@ author rejected the local voices by ear, the machine was too slow for the better
 engines were deleted, so the work that matters now is the script. The local rendering code is still here (see
 [Legacy: local audio](#legacy-local-audio)) but no longer part of the normal path. The reasons are in `decisions.md`.
 
-## Quick start: a source becomes a two-host podcast
+## Download the app (Windows, no programming needed)
+**[Download Podcaster for Windows](https://github.com/edenlavi1-sketch/podcaster/releases/latest/download/Podcaster-windows.zip)**
+(a zip of about 130 MB, the latest version; [all versions](https://github.com/edenlavi1-sketch/podcaster/releases)).
+1. Right-click the downloaded file, **Extract All...**, then **Extract**.
+2. Open the new folder and double-click **Podcaster.exe**.
+3. If Windows says "Windows protected your PC" (the app isn't signed yet): **More info**, then **Run anyway**.
+4. The app opens in your browser and walks you through a short setup, including a free Gemini key for the voices.
+
+Windows 10 or 11, 64-bit. Nothing else to install: Python, the OCR and the audio tools are inside the folder.
+
+## Quick start from the code (for programmers): a source becomes a two-host podcast
 1. Install [uv](https://docs.astral.sh/uv/) and Python 3.10+.
 2. Copy `.env.example` to `.env`. Set `PODCASTER_OUTPUT` to the folder for your work (e.g. this repo's `output/`). For the
    audio step, also paste a free Gemini key (https://aistudio.google.com/apikey) after `GEMINI_API_KEY=`.
