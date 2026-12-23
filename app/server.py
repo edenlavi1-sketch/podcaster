@@ -1872,6 +1872,9 @@ def make_handler(app: App):
                     return self.send(200, net_status(again=q.get("again", [""])[0] == "1"))
                 if p == "/api/update":   # a newer version on GitHub Releases (checked in the background)
                     return self.send(200, dict(app.updates.state))
+                if p == "/api/current":   # the running tool job, if any: every screen looks every few seconds (follow it)
+                    job = app.current
+                    return self.send(200, {"job": job.state(10**9) if job and job.ended is None else None})
                 if p == "/api/state":
                     s = store.load()
                     import main as appmain

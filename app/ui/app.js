@@ -679,12 +679,12 @@ function setLang(l) {
 
 // ------------------------------------------------------------------ the running job: top bar, the step's own card, bottom bar
 const JOB = { id: null, next: 0, done: null, timer: null, lines: [], title: "", seconds: 0, step: null, work: null };
-function follow(state, done, where = {}) {
+function follow(state, done, where = {}, quiet = false) {
   Object.assign(JOB, { id: state.id, next: 0, done, lines: [], title: state.title, seconds: 0, step: where.step ?? null, work: where.work ?? S.work });
   document.body.classList.add("busy");
   $("#jobbar").hidden = false; $("#jobbar").classList.remove("finished");
   $("#jobtitle").textContent = jt(state.title); $("#joblog").textContent = ""; $("#jobcancel").hidden = false;
-  clearInterval(JOB.timer); JOB.timer = setInterval(poll, 600); poll(); render();
+  clearInterval(JOB.timer); JOB.timer = setInterval(poll, 600); poll(); if (!quiet) render();
 }
 async function poll() {
   if (!JOB.id) return;
@@ -1679,6 +1679,16 @@ function renderSettings(v) {
   $("#quit").onclick = async () => { if (JOB.id && JOB.title === "Making the audio" && !confirm(t("quit_audio"))) return;
     await api("/api/quit", {}).catch(() => null); document.body.innerHTML = `<main><p>${t("quit_done")}</p></main>`; };
 }
+
+// ------------------------------------------------------------------ jobs the server starts by itself, on every screen
+// Quick mode's next step, the audio after the daily-limit wait, audio resumed after a close: the page looks every few
+// seconds and follows such a job (the job bar, its timer, the step's progress box), on whatever screen is open
+// (2026-12-23: it showed only after reopening a podcast). A form being filled in (Settings, setup) isn't redrawn.
+setInterval(async () => {
+  if (JOB.id || document.hidden) return;
+  let c; try { c = await api("/api/current"); } catch { return; }
+  if (c.job && c.job.running && !JOB.id) follow(c.job, null, c.job.where || {}, !["home", "work"].includes(S.route));
+}, 4000);
 
 // ------------------------------------------------------------------ start
 refresh().then(render).catch(() => { document.body.innerHTML = "<main><p>Open Podcaster from its icon (this page has no session).</p></main>"; });
