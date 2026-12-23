@@ -131,6 +131,9 @@ body.busy .topbar-progress { display: block; }
 button.big { font-size: 17px; padding: 12px 22px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
   font-weight: 700; border-radius: 10px; }
 button.big:hover { filter: brightness(1.08); }
+.fakebtn.big { font-size: 17px; padding: 12px 22px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+  font-weight: 700; border-radius: 10px; }   /* "Save as a file" as the first, main way (a prompt too long to paste) */
+.fakebtn.big:hover { filter: brightness(1.08); }
 /* setup: the step's work is done, Next is the way on (a key saved) */
 button.big.ready { font-size: 19px; padding: 14px 30px; box-shadow: 0 0 0 4px var(--accent-soft); animation: ready 1.6s ease-in-out 3; }
 @keyframes ready { 50% { box-shadow: 0 0 0 9px var(--accent-soft); } }

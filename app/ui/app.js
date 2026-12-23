@@ -577,13 +577,13 @@ const turnCount = (text) => (text.match(/^\s*[AB]\s*:/gm) || []).length;
 // Over NO_PASTE characters Copy is off: every chat tried cut the pasted text there (Gemini, Claude, ChatGPT)
 const LONG_PROMPT = 30000, NO_PASTE = 32000;
 const noPaste = (d) => d.has_prompt && d.prompt_chars > NO_PASTE;
-const copyBtn = (d, id) => noPaste(d)
-  ? `<button class="big" id="${id}" type="button" disabled title="${t("no_paste_btn")}">⧉ ${t("copy_big")}</button>`
-  : `<button class="big" id="${id}" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>`;
-const promptFile = (d, W) => d.has_prompt ? `<a class="fakebtn ${d.prompt_chars > LONG_PROMPT ? "primary" : ""}" id="saveprompt"
+const copyBtn = (d, id, big = true) => noPaste(d)
+  ? `<button class="${big ? "big" : ""}" id="${id}" type="button" disabled title="${t("no_paste_btn")}">⧉ ${t("copy_big")}</button>`
+  : `<button class="${big ? "big" : ""}" id="${id}" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>`;
+const promptFile = (d, W, big = false) => d.has_prompt ? `<a class="fakebtn ${big ? "big" : d.prompt_chars > LONG_PROMPT ? "primary" : ""}" id="saveprompt"
   href="/api/work/${W}/prompt.txt?t=${TOKEN}" download>⇩ ${t("save_prompt")}</a>` : "";
-// the prompt's two ways out, in order: a prompt too long to paste goes as a file, so that button comes first
-const promptButtons = (d, W, id) => (noPaste(d) ? `${promptFile(d, W)}${copyBtn(d, id)}` : `${copyBtn(d, id)}${promptFile(d, W)}`);
+// the prompt's two ways out, in order: a prompt too long to paste goes as a file, so that button comes first and big
+const promptButtons = (d, W, id) => (noPaste(d) ? `${promptFile(d, W, true)}${copyBtn(d, id, false)}` : `${copyBtn(d, id)}${promptFile(d, W)}`);
 const longNote = (d) => !d.has_prompt || d.prompt_chars <= LONG_PROMPT ? ""
   : `<p class="note">${t(noPaste(d) ? "no_paste" : "long_prompt", d.prompt_chars.toLocaleString(LOCALE[LANG]))}</p>`;
 
