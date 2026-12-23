@@ -203,6 +203,50 @@ const WORDS = {
     made_ask: "After you listen, please rate it and say what could be better: every answer helps improve Podcaster.", made_ok: "OK",
     gemini_policy: "Podcaster uses Gemini's free plan, which Google can change at any time. If it does, Podcaster will switch to voice AI that runs on your own PC. Podcaster runs locally, so your PC only handles your own podcasts.",
     coffee: "☕ Buy me a coffee", coffee_sub: "Podcaster is free. If it helps you, you can thank the author with a coffee.",
+    // the modes (beta, design-ui.md section 11)
+    md_drop: "Drop 1 to 4 files here (.pdf, .docx, .pptx, .txt)", md_choose: "Choose files", md_max4: "Up to 4 files: the first 4 were added.",
+    md_new_title: "What should Podcaster make?", md_files: "Your files", md_add: "＋ Add a file", md_remove: "Remove",
+    md_files_note: "Up to 4 files, of the same kinds as always (.pdf, .docx, .pptx, .txt).", md_beta: "Beta",
+    md_single: "Single file podcast", md_single_sub: "Two hosts talk one file through: the usual podcast.",
+    md_lesson: "Lesson prep", md_lesson_sub: "One podcast from 2-4 files for one class: every idea of every file, and what ties them together.",
+    md_summary: "Summary", md_summary_sub: "A short written summary of one file, to read: its main ideas, each with where it came from.",
+    md_suggested: "Suggested", md_lesson_why: "Lesson prep needs 2-4 files: add another file to use it.",
+    md_single_why: "With several files, use Lesson prep: one podcast from all of them.",
+    md_summary_why: "A summary is made from one file: remove the others to use it.",
+    md_kind_new: "Mode not picked yet", md_pill_summary: "Summary", md_pill_ready: "Ready",
+    md_l_s1: "The files", md_l_s5: "An idea per paragraph",
+    md_l_names: "How the hosts call each file (a short name, such as the author's surname)",
+    md_l_course: "Course (optional)", md_l_lesson: "Lesson (optional)",
+    md_l_course_sub: "The hosts say which course and lesson this is, and tie a few points to them where the files allow. Nothing about the course is made up.",
+    md_l_lang: "Language of this PDF", md_l_read: "Read the files", md_l_reread: "Change the names or read the files again",
+    md_l_doc: (id, name, p) => `${id} · ${name}: ${p} paragraphs`,
+    md_l_locked: "The script cites these files' paragraphs, so they can't be read again now. To change them, make another podcast.",
+    md_l_ideas_intro: "First the chat writes one idea for each paragraph of each file. Podcaster checks them, then makes the prompt for the script.",
+    md_l_prompt_n: (i, n) => `Ideas prompt ${i} of ${n}`, md_l_all_docs: "all the files", md_l_saved: "Answer saved",
+    md_l_paste: "Paste the chat's whole ideas answer here", md_l_save: "Save the ideas",
+    md_l_saved_next: "Saved. Paste the next answer: the ideas are checked once all of them are in.",
+    md_l_new_chat: "Paste each prompt as the first message of a new chat. The prompt for the script comes once the ideas are checked.",
+    md_l_check: "Check the ideas", md_l_ok: "The ideas passed the check. The prompt for the script is ready in the next step.",
+    md_l_found: (n) => `The check found ${n} thing${n === 1 ? "" : "s"} to fix in the ideas.`,
+    md_l_fix_copy: "Copy the fix request", md_l_fix_how: "Paste it into the chat that wrote those ideas, then paste its corrected answer into that prompt's box above.",
+    md_l_no_ideas: "That answer has no idea records ([D1-P1|S] ...): paste the chat's whole answer.",
+    md_l_none: "Every file has its ideas already.", md_l_newideas: "Paste corrected ideas",
+    md_l_count: "Lesson prep takes 2 to 4 files.",
+    md_s_s2: "Write the summary", md_s_s3: "Check the summary", md_s_paste_answer: "Paste the AI's whole answer (the summary) here",
+    md_s_saved: (n, title) => `Summary saved: ${n} words${title ? ` · “${title}”` : ""}.`, md_s_show: "Show the summary", md_s_hide: "Hide the summary",
+    md_s_imp_ready: "Your summary passed the check: it's ready to read below.",
+    md_s_imp_found: (n) => `We found ${n} way${n === 1 ? "" : "s"} to make your summary better.`,
+    md_s_imp_must: (m) => `${m} of them must be fixed before it's ready.`, md_s_imp_optional: "All of them are optional: the summary is ready to read.",
+    md_s_imp_how: "Paste it into the same conversation as the first prompt, then paste the improved summary below.",
+    md_s_imp_same_chat: "Important: send this request in the same chat conversation where you sent the first prompt, not in a new chat. Only that conversation has the article and the rules the summary was written from.",
+    md_s_imp_paste: "Paste the improved summary here", md_s_imp_waiting: "The summary is checked as soon as you save it.",
+    md_s_must_title: "Must fix before the summary is ready", md_s_should_title: "Should fix (the summary is ready without them)",
+    md_s_q_anyway: "Use the summary as it is",
+    md_s_stuck_sub: "By now the chat should have fixed these, so the problem is most likely in Podcaster's check, not in your summary or the chat. Please send a report: it holds only the check's findings (no names, quotes or text from the article). Then you can use the summary as it is.",
+    md_s_should_repeat: "The chat didn't manage these suggestions. That's fine: the summary is ready.",
+    md_s_done_title: "Your summary", md_s_copy: "Copy the summary", md_s_save: "Save as a file", md_s_another: "Make another from this article",
+    md_s_places: "Each paragraph ends with where it came from in the source. A scan's page is the PDF's page, which can differ from the number printed on it.",
+    md_s_nosections: "That answer has no [B0], [B1]... sections: paste the chat's whole answer.", md_speech: "for listening only",
   },
   he: {
     nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
@@ -395,7 +439,52 @@ const WORDS = {
     jobs: { "Importing the text": "ייבוא הטקסט", "Fixing the text": "תיקון הטקסט", "Reading the Hebrew PDF (OCR)": "קריאת ה-PDF העברי (OCR)",
       "Reading the scan (OCR)": "קריאת הסריקה (OCR)", "Making the prompt": "הכנת הפרומפט", "Checking the script": "בדיקת התסריט",
       "Making the audio": "הפקת השמע", "Self-check": "בדיקה עצמית", "Downloading the extra tools": "הורדת הכלים הנוספים",
-      "Looking for the extra tools on this PC": "חיפוש הכלים הנוספים במחשב" },
+      "Looking for the extra tools on this PC": "חיפוש הכלים הנוספים במחשב",
+      "Reading the lesson files": "קריאת קבצי השיעור", "Checking the ideas": "בדיקת הרעיונות", "Checking the summary": "בדיקת הסיכום" },
+    // the modes (beta)
+    md_drop: "גררו לכאן 1 עד 4 קבצים (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "בחירת קבצים", md_max4: "עד 4 קבצים: נוספו 4 הראשונים.",
+    md_new_title: "מה Podcaster יכין?", md_files: "הקבצים שלך", md_add: "＋ הוספת קובץ", md_remove: "הסרה",
+    md_files_note: "עד 4 קבצים, מאותם סוגים כמו תמיד (‎.pdf, .docx, .pptx, .txt‎).", md_beta: "בטא",
+    md_single: "פודקאסט מקובץ אחד", md_single_sub: "שני מנחים משוחחים על קובץ אחד: הפודקאסט הרגיל.",
+    md_lesson: "הכנה לשיעור", md_lesson_sub: "פודקאסט אחד מ-2 עד 4 קבצים לשיעור אחד: כל רעיון מכל קובץ, ומה שמחבר ביניהם.",
+    md_summary: "סיכום", md_summary_sub: "סיכום כתוב וקצר של קובץ אחד, לקריאה: הרעיונות המרכזיים, ולצד כל אחד מאיפה הוא לקוח.",
+    md_suggested: "מומלץ", md_lesson_why: "הכנה לשיעור צריכה 2 עד 4 קבצים: הוסיפו עוד קובץ כדי להשתמש בה.",
+    md_single_why: "כשיש כמה קבצים, השתמשו בהכנה לשיעור: פודקאסט אחד מכולם.",
+    md_summary_why: "סיכום נעשה מקובץ אחד: הסירו את האחרים כדי להשתמש בו.",
+    md_kind_new: "עוד לא נבחר סוג", md_pill_summary: "סיכום", md_pill_ready: "מוכן",
+    md_l_s1: "הקבצים", md_l_s5: "רעיון לכל פסקה",
+    md_l_names: "איך המנחים יקראו לכל קובץ (שם קצר, למשל שם המשפחה של הכותב)",
+    md_l_course: "קורס (לא חובה)", md_l_lesson: "שיעור (לא חובה)",
+    md_l_course_sub: "המנחים יאמרו באיזה קורס ושיעור מדובר, ויקשרו אליהם כמה נקודות במקומות שהקבצים מאפשרים. שום דבר על הקורס לא מומצא.",
+    md_l_lang: "שפת ה-PDF הזה", md_l_read: "קריאת הקבצים", md_l_reread: "שינוי השמות או קריאה מחדש של הקבצים",
+    md_l_doc: (id, name, p) => `${id} · ${name}: ${p} פסקאות`,
+    md_l_locked: "התסריט מפנה לפסקאות של הקבצים האלה, ולכן אי אפשר לקרוא אותם מחדש עכשיו. כדי לשנות אותם, צרו פודקאסט נוסף.",
+    md_l_ideas_intro: "קודם הצ'אט כותב רעיון אחד לכל פסקה בכל קובץ. Podcaster בודק אותם, ואז מכין את הפרומפט לתסריט.",
+    md_l_prompt_n: (i, n) => `פרומפט רעיונות ${i} מתוך ${n}`, md_l_all_docs: "כל הקבצים", md_l_saved: "התשובה נשמרה",
+    md_l_paste: "הדביקו כאן את כל תשובת הרעיונות של הצ'אט", md_l_save: "שמירת הרעיונות",
+    md_l_saved_next: "נשמר. הדביקו את התשובה הבאה: הרעיונות נבדקים כשכל התשובות נמצאות.",
+    md_l_new_chat: "הדביקו כל פרומפט כהודעה הראשונה של צ'אט חדש. הפרומפט לתסריט מגיע אחרי שהרעיונות נבדקו.",
+    md_l_check: "בדיקת הרעיונות", md_l_ok: "הרעיונות עברו את הבדיקה. הפרומפט לתסריט מוכן בשלב הבא.",
+    md_l_found: (n) => (n === 1 ? "הבדיקה מצאה דבר אחד לתקן ברעיונות." : `הבדיקה מצאה ${n} דברים לתקן ברעיונות.`),
+    md_l_fix_copy: "העתקת בקשת התיקון", md_l_fix_how: "הדביקו אותה בצ'אט שכתב את הרעיונות האלה, ואז הדביקו את התשובה המתוקנת שלו בתיבה של אותו פרומפט למעלה.",
+    md_l_no_ideas: "אין בתשובה הזו רשומות רעיונות (‎[D1-P1|S] ...‎): הדביקו את כל תשובת הצ'אט.",
+    md_l_none: "לכל הקבצים כבר יש רעיונות.", md_l_newideas: "הדבקת רעיונות מתוקנים",
+    md_l_count: "הכנה לשיעור מקבלת 2 עד 4 קבצים.",
+    md_s_s2: "כתיבת הסיכום", md_s_s3: "בדיקת הסיכום", md_s_paste_answer: "הדביקו כאן את כל תשובת הבינה המלאכותית (הסיכום)",
+    md_s_saved: (n, title) => `הסיכום נשמר: ${n} מילים${title ? ` · „${title}”` : ""}.`, md_s_show: "הצגת הסיכום", md_s_hide: "הסתרת הסיכום",
+    md_s_imp_ready: "הסיכום עבר את הבדיקה: הוא מוכן לקריאה למטה.",
+    md_s_imp_found: (n) => (n === 1 ? "מצאנו דרך אחת לשפר את הסיכום." : `מצאנו ${n} דרכים לשפר את הסיכום.`),
+    md_s_imp_must: (m) => `${m} מהן חייבות תיקון לפני שהסיכום מוכן.`, md_s_imp_optional: "כולן לא חובה: הסיכום מוכן לקריאה.",
+    md_s_imp_how: "הדביקו אותה באותה שיחה של הפרומפט הראשון, ואז הדביקו למטה את הסיכום המשופר.",
+    md_s_imp_same_chat: "חשוב: שלחו את הבקשה באותה שיחה בצ'אט שבה שלחתם את הפרומפט הראשון, לא בצ'אט חדש. רק בשיחה הזו יש את המאמר ואת הכללים שלפיהם נכתב הסיכום.",
+    md_s_imp_paste: "הדביקו כאן את הסיכום המשופר", md_s_imp_waiting: "הסיכום נבדק מיד כשהוא נשמר.",
+    md_s_must_title: "חייב תיקון לפני שהסיכום מוכן", md_s_should_title: "כדאי לתקן (הסיכום מוכן גם בלי)",
+    md_s_q_anyway: "להשתמש בסיכום כמו שהוא",
+    md_s_stuck_sub: "בשלב הזה הצ'אט היה אמור לתקן את אלה, ולכן הבעיה כנראה בבדיקה של Podcaster, לא בסיכום שלך או בצ'אט. נשמח לדיווח: יש בו רק את ממצאי הבדיקה (בלי שמות, ציטוטים או טקסט מהמאמר). אחר כך אפשר להשתמש בסיכום כמו שהוא.",
+    md_s_should_repeat: "הצ'אט לא הצליח עם ההצעות האלה. זה בסדר: הסיכום מוכן.",
+    md_s_done_title: "הסיכום שלך", md_s_copy: "העתקת הסיכום", md_s_save: "שמירה כקובץ", md_s_another: "עוד אחד מהמאמר הזה",
+    md_s_places: "כל פסקה מסתיימת במקום שממנו היא לקוחה במקור. בסריקה, העמוד הוא העמוד בקובץ ה-PDF, שיכול להיות שונה מהמספר המודפס עליו.",
+    md_s_nosections: "אין בתשובה הזו קטעי ‎[B0], [B1]...‎: הדביקו את כל תשובת הצ'אט.", md_speech: "רלוונטי רק להאזנה",
   },
   ar: {
     nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
@@ -588,7 +677,52 @@ const WORDS = {
     jobs: { "Importing the text": "استيراد النص", "Fixing the text": "تصحيح النص", "Reading the Hebrew PDF (OCR)": "قراءة ملف PDF العبري (تعرّف ضوئي)",
       "Reading the scan (OCR)": "قراءة المسح الضوئي (تعرّف ضوئي)", "Making the prompt": "إعداد الموجِّه", "Checking the script": "تدقيق النص الحواري",
       "Making the audio": "إنتاج الصوت", "Self-check": "الفحص الذاتي", "Downloading the extra tools": "تنزيل الأدوات الإضافية",
-      "Looking for the extra tools on this PC": "البحث عن الأدوات الإضافية على هذا الحاسوب" },
+      "Looking for the extra tools on this PC": "البحث عن الأدوات الإضافية على هذا الحاسوب",
+      "Reading the lesson files": "قراءة ملفات الدرس", "Checking the ideas": "تدقيق الأفكار", "Checking the summary": "تدقيق الملخّص" },
+    // the modes (beta)
+    md_drop: "اسحب إلى هنا من ملف واحد إلى 4 ملفات (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "اختيار ملفات", md_max4: "حتى 4 ملفات: أُضيفت الملفات الأربعة الأولى.",
+    md_new_title: "ماذا يُعِدّ Podcaster؟", md_files: "ملفاتك", md_add: "＋ إضافة ملف", md_remove: "إزالة",
+    md_files_note: "حتى 4 ملفات، من الأنواع نفسها كالمعتاد (‎.pdf, .docx, .pptx, .txt‎).", md_beta: "تجريبي",
+    md_single: "بودكاست من ملف واحد", md_single_sub: "مقدّمان يتحاوران حول ملف واحد: البودكاست المعتاد.",
+    md_lesson: "التحضير للدرس", md_lesson_sub: "بودكاست واحد من 2 إلى 4 ملفات لدرس واحد: كل فكرة من كل ملف، وما يربط بينها.",
+    md_summary: "ملخّص", md_summary_sub: "ملخّص مكتوب وقصير لملف واحد، للقراءة: أفكاره الرئيسية، ومع كل منها موضعها في المصدر.",
+    md_suggested: "مُقترَح", md_lesson_why: "التحضير للدرس يحتاج إلى 2 إلى 4 ملفات: أضف ملفًا آخر لاستخدامه.",
+    md_single_why: "مع عدة ملفات، استخدم التحضير للدرس: بودكاست واحد منها كلها.",
+    md_summary_why: "الملخّص يُعَدّ من ملف واحد: أزل الملفات الأخرى لاستخدامه.",
+    md_kind_new: "لم يُختَر النوع بعد", md_pill_summary: "الملخّص", md_pill_ready: "جاهز",
+    md_l_s1: "الملفات", md_l_s5: "فكرة لكل فقرة",
+    md_l_names: "كيف يسمّي المقدّمان كل ملف (اسم قصير، مثل اسم عائلة المؤلف)",
+    md_l_course: "المساق (اختياري)", md_l_lesson: "الدرس (اختياري)",
+    md_l_course_sub: "يذكر المقدّمان المساق والدرس، ويربطان بهما بعض النقاط حيث تسمح الملفات. لا يُختلَق شيء عن المساق.",
+    md_l_lang: "لغة ملف PDF هذا", md_l_read: "قراءة الملفات", md_l_reread: "تغيير الأسماء أو قراءة الملفات من جديد",
+    md_l_doc: (id, name, p) => `${id} · ${name}: ${p} فقرة`,
+    md_l_locked: "النص الحواري يشير إلى فقرات هذه الملفات، لذا لا يمكن قراءتها من جديد الآن. لتغييرها، أنشئ بودكاست آخر.",
+    md_l_ideas_intro: "أولًا تكتب المحادثة فكرة واحدة لكل فقرة من كل ملف. يدقّقها Podcaster، ثم يُعِدّ الموجِّه للنص الحواري.",
+    md_l_prompt_n: (i, n) => `موجِّه الأفكار ${i} من ${n}`, md_l_all_docs: "كل الملفات", md_l_saved: "حُفظت الإجابة",
+    md_l_paste: "الصق هنا إجابة الأفكار كاملة من المحادثة", md_l_save: "حفظ الأفكار",
+    md_l_saved_next: "تم الحفظ. الصق الإجابة التالية: تُدقَّق الأفكار عندما تكتمل الإجابات كلها.",
+    md_l_new_chat: "الصق كل موجِّه كأول رسالة في محادثة جديدة. يأتي موجِّه النص الحواري بعد تدقيق الأفكار.",
+    md_l_check: "تدقيق الأفكار", md_l_ok: "اجتازت الأفكار التدقيق. موجِّه النص الحواري جاهز في الخطوة التالية.",
+    md_l_found: (n) => (n === 1 ? "وجد التدقيق أمرًا واحدًا يجب إصلاحه في الأفكار." : `وجد التدقيق ${n} أمور يجب إصلاحها في الأفكار.`),
+    md_l_fix_copy: "نسخ طلب الإصلاح", md_l_fix_how: "الصقه في المحادثة التي كتبت تلك الأفكار، ثم الصق إجابتها المصحّحة في خانة ذلك الموجِّه أعلاه.",
+    md_l_no_ideas: "لا توجد في هذه الإجابة سجلات أفكار (‎[D1-P1|S] ...‎): الصق إجابة المحادثة كاملة.",
+    md_l_none: "لكل الملفات أفكارها بالفعل.", md_l_newideas: "لصق أفكار مصحّحة",
+    md_l_count: "التحضير للدرس يأخذ من 2 إلى 4 ملفات.",
+    md_s_s2: "كتابة الملخّص", md_s_s3: "تدقيق الملخّص", md_s_paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة (الملخّص)",
+    md_s_saved: (n, title) => `تم حفظ الملخّص: ${n} كلمة${title ? ` · «${title}»` : ""}.`, md_s_show: "عرض الملخّص", md_s_hide: "إخفاء الملخّص",
+    md_s_imp_ready: "اجتاز ملخّصك التدقيق: إنه جاهز للقراءة أدناه.",
+    md_s_imp_found: (n) => (n === 1 ? "وجدنا طريقة واحدة لتحسين الملخّص." : `وجدنا ${n} طرق لتحسين الملخّص.`),
+    md_s_imp_must: (m) => `${m} منها يجب إصلاحه قبل أن يصبح جاهزًا.`, md_s_imp_optional: "كلها اختيارية: الملخّص جاهز للقراءة.",
+    md_s_imp_how: "الصقه في المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق الملخّص المحسَّن أدناه.",
+    md_s_imp_same_chat: "مهم: أرسل هذا الطلب في محادثة الدردشة نفسها التي أرسلت فيها الموجِّه الأول، لا في محادثة جديدة. هذه المحادثة وحدها فيها المقال والقواعد التي كُتب الملخّص وفقها.",
+    md_s_imp_paste: "الصق الملخّص المحسَّن هنا", md_s_imp_waiting: "يُدقَّق الملخّص فور حفظه.",
+    md_s_must_title: "يجب إصلاحه قبل أن يصبح الملخّص جاهزًا", md_s_should_title: "يُستحسن إصلاحه (الملخّص جاهز من دونه)",
+    md_s_q_anyway: "استخدام الملخّص كما هو",
+    md_s_stuck_sub: "كان على المحادثة أن تصلح هذه الأمور حتى الآن، لذا فالمشكلة على الأرجح في تدقيق Podcaster، لا في ملخّصك أو في المحادثة. أرسل بلاغًا من فضلك: لا يحوي إلا نتائج التدقيق (بلا أسماء أو اقتباسات أو نص من المقال). بعد ذلك يمكنك استخدام الملخّص كما هو.",
+    md_s_should_repeat: "لم تنجح المحادثة في هذه الاقتراحات. لا بأس: الملخّص جاهز.",
+    md_s_done_title: "ملخّصك", md_s_copy: "نسخ الملخّص", md_s_save: "حفظ كملف", md_s_another: "إعداد آخر من هذا المقال",
+    md_s_places: "تنتهي كل فقرة بموضعها في المصدر. في الملف الممسوح ضوئيًا، الصفحة هي صفحة ملف PDF، وقد تختلف عن الرقم المطبوع عليها.",
+    md_s_nosections: "لا توجد في هذه الإجابة أقسام ‎[B0], [B1]...‎: الصق إجابة المحادثة كاملة.", md_speech: "يخصّ الاستماع فقط",
   },
 };
 let LANG = "en";
@@ -774,8 +908,10 @@ async function run(path, body, done, where) {
   try { const s = await api(path, body); follow(s, done, where); return s; }
   catch (e) { if (e.data && e.data.error === "nokey") toast(t("nokey"), true); else if (e.data && e.data.error === "empty") toast(t("empty_answer"), true);
     else if (e.data && e.data.error === "same") { toast(t("same_script"), true); render(); }
-    else if (e.data && e.data.error === "terms") { toast(t("terms_first"), true); render(); } else fail(e); }
+    else if (e.data && e.data.error === "terms") { toast(t("terms_first"), true); render(); }
+    else if (e.data && MODE_ERRORS[e.data.error]) toast(t(MODE_ERRORS[e.data.error]), true); else fail(e); }
 }
+const MODE_ERRORS = { nosections: "md_s_nosections", noideas: "md_l_no_ideas", locked: "md_l_locked", count: "md_l_count" };   // the modes
 const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
 const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
 // a job that stopped with an error: say so in its own step, offer the self-check and a report (design-ui.md section 10)
@@ -816,22 +952,22 @@ async function showReport(box, get, sendIt) {
 // ------------------------------------------------------------------ the script check's findings (the improvement loop, 2026-12-23)
 // Must fix (the checker's errors) holds the audio back; should fix (warnings) doesn't. A finding found again after the chat's fix
 // is marked; after round_limit rounds the app stops asking: a report (the findings only), and "make it as it is".
-function findingsHtml(check) {
+function findingsHtml(check, T = t) {   // T: the words of the mode (a summary says "summary", not "script")
   const items = check.items || [];
   const li = (i) => { const [first, ...rest] = i.text.split("\n");
-    return `<li><span dir="auto">${esc(first)}</span>${i.rounds > 1 ? ` <span class="pill again">${t("again_n", i.rounds)}</span>` : ""}
+    return `<li><span dir="auto">${esc(first)}</span>${i.rounds > 1 ? ` <span class="pill again">${t("again_n", i.rounds)}</span>` : ""}${i.speech ? ` <span class="pill">${t("md_speech")}</span>` : ""}
       ${rest.length ? `<div class="small muted" dir="auto">${rest.slice(0, 6).map(esc).join("<br>")}</div>` : ""}</li>`; };
   const must = items.filter((i) => i.level === "ERROR"), should = items.filter((i) => i.level !== "ERROR");
-  return `${must.length ? `<div class="findings must"><strong>${t("must_title")}</strong><ul>${must.map(li).join("")}</ul></div>` : ""}
-    ${should.length ? `<div class="findings should"><strong>${t("should_title")}</strong><ul>${should.map(li).join("")}</ul></div>` : ""}`;
+  return `${must.length ? `<div class="findings must"><strong>${T("must_title")}</strong><ul>${must.map(li).join("")}</ul></div>` : ""}
+    ${should.length ? `<div class="findings should"><strong>${T("should_title")}</strong><ul>${should.map(li).join("")}</ul></div>` : ""}`;
 }
 const stuckLoop = (d) => !!(d.check && d.check.items && d.check.items.length && d.rounds >= d.round_limit);
-function loopNotes(d) {
+function loopNotes(d, T = t) {
   const c = d.check, repeated = !c.errors && c.items.some((i) => i.rounds > 1);
-  return `${repeated && !stuckLoop(d) ? `<p class="note">${t("should_repeat")}</p>` : ""}
-    ${stuckLoop(d) ? `<div class="problem"><strong>${t("stuck_title", d.rounds)}</strong><div class="small">${t("stuck_sub")}</div>
+  return `${repeated && !stuckLoop(d) ? `<p class="note">${T("should_repeat")}</p>` : ""}
+    ${stuckLoop(d) ? `<div class="problem"><strong>${t("stuck_title", d.rounds)}</strong><div class="small">${T("stuck_sub")}</div>
       <div class="row" style="margin-top:8px"><button id="stuckreport" type="button">${t("err_report")}</button>
-        ${c.errors && !d.anyway ? `<button class="primary" id="stuckanyway" type="button">${t("q_anyway")}</button>` : ""}</div>
+        ${c.errors && !d.anyway ? `<button class="primary" id="stuckanyway" type="button">${T("q_anyway")}</button>` : ""}</div>
       <div id="stuckbox" hidden></div></div>` : ""}
     ${d.rounds && !stuckLoop(d) ? `<p class="small muted">${t("rounds_note", d.rounds, d.round_limit)}</p>` : ""}`;
 }
@@ -936,14 +1072,15 @@ function renderHome(v) {
       <div class="name" dir="auto">${esc(w.title || w.name)}${w.listened ? ` <span class="okmark" title="${t("listened")}">✓</span>` : ""}</div>
       ${w.course || (w.tags && w.tags.length) || (semOn && !act) ? `<div class="small muted" dir="auto">${semOn && !act ? esc(semName(semById(w.semester))) + (w.course ? " · " : "") : ""}${esc(w.course || "")}${w.tags && w.tags.length ? " · " + esc(w.tags.join(", ")) : ""}</div>` : ""}
       <div class="muted small">${new Date(w.modified * 1000).toLocaleString(LOCALE[LANG])}</div>
-      <div class="pills">
-        <span class="pill ${w.has_text ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t("pill_script")}</span>
-        <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span><span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>
+      <div class="pills">${S.beta || w.kind !== "single" ? `<span class="pill kind">${t(w.kind === "new" ? "md_kind_new" : "md_" + w.kind)}</span>` : ""}
+        ${w.kind === "new" ? "" : `<span class="pill ${(w.kind === "lesson" ? w.lesson_read : w.has_text) ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t(w.kind === "summary" ? "md_pill_summary" : "pill_script")}</span>
+        <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span>${w.kind === "summary" ? `<span class="pill ${w.final ? "done" : ""}">${t("md_pill_ready")}</span>`
+          : `<span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>`}`}
         ${w.sample && !w.final ? `<span class="pill sample">▶ ${t("pill_sample")}</span>` : ""}${w.rating ? starsHtml(w.rating, false) : ""}
       </div></button>${w.final ? "" : `<button class="dangerbtn small carddel" type="button" data-del="${esc(w.name)}" data-title="${esc(w.title || w.name)}">🗑 ${t("del_card")}</button>`}</div>`).join("");
   const main = `<h1>${act ? esc(semName(semById(act))) : t("home_title")}</h1><div class="muted">${t("home_sub")}</div>
-    <label class="drop" id="drop"><div>${t("drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t("choose")}</span></div>
-      <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt" hidden></label>
+    <label class="drop" id="drop"><div>${t(S.beta ? "md_drop" : "drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t(S.beta ? "md_choose" : "choose")}</span></div>
+      <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt" ${S.beta ? "multiple" : ""} hidden></label>
     ${S.works.length ? `<div class="filters"><input id="search" type="search" dir="auto" placeholder="${t("search_ph")}" value="${esc(F.q)}">
         <div class="chips"><button type="button" data-course="" class="${!F.course ? "on" : ""}">${t("all_courses")}</button>
           ${courses.map((c) => `<button type="button" data-course="${esc(c)}" class="${F.course === c ? "on" : ""}" dir="auto">${esc(c)}</button>`).join("")}
@@ -977,8 +1114,24 @@ function renderHome(v) {
   const drop = $("#drop");
   ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && upload(ev.dataTransfer.files[0]));
-  $("#file").onchange = (ev) => ev.target.files[0] && upload(ev.target.files[0]);
+  drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && (S.beta ? uploadMany(ev.dataTransfer.files) : upload(ev.dataTransfer.files[0])));
+  $("#file").onchange = (ev) => ev.target.files[0] && (S.beta ? uploadMany(ev.target.files) : upload(ev.target.files[0]));
+}
+// the modes (beta): 1-4 files make one new podcast (the first file starts it, the others join it); the mode is picked after.
+// HAVE: the files the podcast WORK already has (adding to it from its page).
+async function uploadMany(list, work = null, have = 0) {
+  let files = [...list];
+  if (files.length > 4 - have) { toast(t("md_max4"), true); files = files.slice(0, Math.max(0, 4 - have)); }
+  if (!files.length) return;
+  let d = null;
+  try {
+    for (const f of files) {
+      const to = work || (d && d.name);
+      d = await api("/api/upload", f, { raw: true, headers: { "X-Filename": encodeURIComponent(f.name), ...(to ? { "X-Work": encodeURIComponent(to) } : {}) } });
+    }
+  } catch (e) { fail(e); }
+  if (!d) return;
+  await refresh(); S.route = "work"; S.work = d.name; render();
 }
 async function upload(file) {
   try {
@@ -993,25 +1146,33 @@ async function renderWork(v, name) {
   // a step the server started by itself (quick mode, audio resumed after a close): follow it here, with its timer,
   // without waiting for the next full refresh (2026-12-23: the timer showed only after reopening the podcast)
   if (d.job_running && !JOB.id) { await refresh(); if (JOB.id) return; }
-  if (d.mode === "quick" && !d.final) return renderQuick(v, d, name);
+  if (d.kind === "new") return renderNew(v, d, name);   // the modes (beta): the files are in, the mode is picked next
+  if (d.mode === "quick" && !d.final && d.kind === "single") return renderQuick(v, d, name);
   const W = encodeURIComponent(name);
+  // the modes (beta): a lesson has its files and ideas steps first; a summary is read, so its last step is the reading card
+  const kind = d.kind, L = kind === "lesson" ? d.lesson : null, summ = kind === "summary";
+  const T = (k, ...a) => (summ && WORDS.en["md_s_" + k] !== undefined ? t("md_s_" + k, ...a) : t(k, ...a));
   const check = d.check, found = check ? check.errors + check.warnings : null;
   const st = (n, done, attention, locked) => runningHere(n) ? ["running", t("st_running")] : done ? ["done", t("st_done")] :
     attention ? ["attention", t("st_attention")] : locked ? ["locked", t("st_wait")] : ["", t("st_todo")];
-  const s1 = st(1, d.has_text), s2 = st(2, d.has_dialogue, false, !d.has_text),
-    s3 = st(3, check && found === 0, check && found > 0, !d.has_dialogue), s4 = st(4, !!d.final, false, !d.has_dialogue);
+  const ic = L && L.check, ideasOk = !!(L && L.ideas_done && ic && !ic.errors);
+  const s1 = st(1, L ? L.read : d.has_text), s2 = st(2, d.has_dialogue, false, L ? !d.has_prompt : !d.has_text),
+    s3 = st(3, check && found === 0, check && found > 0, !d.has_dialogue), s4 = st(4, !!d.final, false, !d.has_dialogue),
+    s5 = L ? st(5, ideasOk && d.has_prompt, !!(ic && ic.errors), !L.read) : null;
   const busy = !!JOB.id;
   const dis = busy ? "disabled" : "";
   const jobHere = busy && JOB.work === name;   // a step of this podcast is running (deleting it stops the step first)
   // a finished podcast: its steps are greyed out and closed, unless the user asks to change something
-  const finished = !!d.final && !S.open[name + ":unlock"] && !runningHere(4);
-  const quickDone = finished && d.mode === "quick";   // quick mode: the finished card only, no steps
-  const step = (n, title, s, body) => `<section class="step ${s[0]} ${finished ? "past" : ""}" id="step${n}"><div class="head"><span class="num">${s[0] === "done" ? "✓" : s[0] === "running" ? '<span class="spinner"></span>' : n}</span>
+  const finished = !!d.final && !S.open[name + ":unlock"] && !runningHere(4) && !(summ && runningHere(3));
+  const quickDone = finished && d.mode === "quick" && kind === "single";   // quick mode: the finished card only, no steps
+  const step = (n, title, s, body, shown = n) => `<section class="step ${s[0]} ${finished ? "past" : ""}" id="step${n}"><div class="head"><span class="num">${s[0] === "done" ? "✓" : s[0] === "running" ? '<span class="spinner"></span>' : shown}</span>
       <h2>${title}</h2><span class="state">${s[1]}</span></div><div class="body">${runningHere(n) ? liveBox() : ""}${failedHere(n) ? problemBox() : ""}${s[0] === "locked" || finished ? "" : body}</div></section>`;
 
-  // 1. text in
+  // 1. text in (a lesson: its files, the names the hosts use, the course and the lesson)
   let b1;
-  if (!d.has_text && d.upload && d.same_as && !S.open[name + ":again"] && !runningHere(1)) {
+  if (L) {
+    b1 = runningHere(1) ? "" : lessonFiles(d, name, dis);
+  } else if (!d.has_text && d.upload && d.same_as && !S.open[name + ":again"] && !runningHere(1)) {
     b1 = `<div class="same"><strong>${esc(d.same_as.deleted ? t("same_deleted", d.same_as.title) : t("same_title", d.same_as.title))}</strong><div class="small">${t("same_sub")}</div>
       <div class="row" style="margin-top:8px"><button class="primary" id="sameuse" type="button" ${dis}>${t("same_use")}</button>
         <button id="sameagain" type="button" class="ghost">${t("same_again")}</button></div></div>`;
@@ -1038,26 +1199,34 @@ async function renderWork(v, name) {
   const pasteBox = (id, placeholder, button) => `<textarea id="${id}" class="script" rows="7" dir="${scriptDir()}" placeholder="${placeholder}"></textarea>
     <div class="row" style="margin-top:8px"><button class="primary" id="${id}-save" type="button" ${dis}>${button}</button></div>`;
   const showAnswerBox = !d.has_dialogue || S.open[name + ":answer"];
-  const b2 = !d.has_text || runningHere(2) ? "" : `
+  const showSumm = summ && d.has_dialogue && S.open[name + ":summ"];
+  const saved = !d.has_dialogue ? "" : summ ? t("md_s_saved", (d.summary_text.match(/\S+/g) || []).length, d.title)
+    : t("script_saved", turnCount(d.dialogue), d.title);
+  const b2 = (L ? !d.has_prompt : !d.has_text) || runningHere(2) ? "" : `
     <div class="copyrow">${promptButtons(d, W, "copyprompt")}
       <span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
     <p class="small"><strong>${t("new_chat")}</strong></p>
     <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
       <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
-    ${d.has_dialogue ? `<p>${t("script_saved", turnCount(d.dialogue), d.title)} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}</p>` : ""}
-    ${showAnswerBox ? pasteBox("answer", t("paste_answer"), t("save_answer")) : ""}`;
+    ${d.has_dialogue ? `<p>${saved} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}
+      ${summ ? `<button class="linkish" id="togglesumm" type="button">${showSumm ? t("md_s_hide") : t("md_s_show")}</button>` : ""}</p>` : ""}
+    ${showSumm ? `<div class="reading" dir="${scriptDir()}">${summaryHtml(d)}</div>` : ""}
+    ${showAnswerBox ? pasteBox("answer", T("paste_answer"), t("save_answer")) : ""}`;
+
+  // a lesson's ideas (shown second): the ideas prompt(s), the answers, the check; then the script's prompt is made
+  const b5 = L && L.read && !runningHere(5) ? lessonIdeas(d, name, W, dis) : "";
 
   // 3. improve: a number, the list (must fix / should fix), and one request to paste back
   let b3 = "";
   if (d.has_dialogue && !runningHere(3)) {
-    if (!check) b3 = `<p class="muted small">${t("imp_waiting")}</p><button id="docheck" type="button" ${dis}>${t("check_again")}</button>`;
-    else if (found === 0) b3 = `<p class="good">✓ ${t("imp_ready")}</p>`;
-    else b3 = `<p class="headline">${t("imp_found", found)}</p>
-      <p class="small ${check.errors ? "warn" : "muted"}">${check.errors ? t("imp_must", check.errors) : t("imp_optional")}</p>
-      ${findingsHtml(check)}${loopNotes(d)}
-      <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${t("imp_how")}</span></div>
-      <p class="note">${t("imp_same_chat")}</p>
-      ${pasteBox("improved", t("imp_paste"), t("imp_save"))}`;
+    if (!check) b3 = `<p class="muted small">${T("imp_waiting")}</p><button id="docheck" type="button" ${dis}>${t("check_again")}</button>`;
+    else if (found === 0) b3 = `<p class="good">✓ ${T("imp_ready")}</p>`;
+    else b3 = `<p class="headline">${T("imp_found", found)}</p>
+      <p class="small ${check.errors ? "warn" : "muted"}">${check.errors ? T("imp_must", check.errors) : T("imp_optional")}</p>
+      ${findingsHtml(check, T)}${loopNotes(d, T)}
+      <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${T("imp_how")}</span></div>
+      <p class="note">${T("imp_same_chat")}</p>
+      ${pasteBox("improved", T("imp_paste"), t("imp_save"))}`;
   }
 
   // 4. audio
@@ -1103,7 +1272,7 @@ async function renderWork(v, name) {
         <div class="pills" style="margin:6px 0 10px"><span class="pill ${d.has_text ? "done" : ""}">${t("pill_text")}</span><span class="pill ${d.has_dialogue ? "done" : ""}">${t("pill_script")}</span>
           <span class="pill ${check && !check.errors ? "done" : ""}">${t("pill_ready")}${check && check.errors ? ` (${t("del_check_n", check.errors)})` : ""}</span>${d.sample ? `<span class="pill done">${t("pill_sample")}</span>` : ""}<span class="pill ${d.final || d.audio.length ? "done" : ""}">${t("pill_audio")}</span>
           ${jobHere ? `<span class="pill sample"><span class="spinner"></span> ${esc(jt(JOB.title || ""))}</span>` : ""}</div>
-        ${d.final || d.audio.length || d.sample ? `<div class="row"><button id="delaudio" type="button" ${jobHere ? "disabled" : ""}>${t("del_audio")}</button><span class="small muted">${t("del_audio_sub")}</span></div>` : ""}
+        ${!summ && (d.final || d.audio.length || d.sample) ? `<div class="row"><button id="delaudio" type="button" ${jobHere ? "disabled" : ""}>${t("del_audio")}</button><span class="small muted">${t("del_audio_sub")}</span></div>` : ""}
         <div class="row" style="margin-top:8px"><button id="delall" type="button" class="dangerbtn">${t(jobHere ? "del_stop" : "del_all")}</button><span class="small muted">${t("del_all_sub")}</span></div>
         <div class="row" style="margin-top:8px"><button id="delcancel" type="button" class="ghost">${t("cancel")}</button></div></div>` : ""}`;
   const rated = d.rating && !S.open[name + ":rerate"];
@@ -1115,7 +1284,17 @@ async function renderWork(v, name) {
       ${pending && askWords(pending) ? `<div class="ratelow"><div class="small">${t("rate_low")}</div>
         <textarea id="ratecomment" rows="3" dir="auto" placeholder="${t("rate_low_ph")}"></textarea>
         <div class="row"><button class="primary" id="ratesend" type="button">${t("rate_send")}</button><button class="ghost" id="rateskip" type="button">${t("rate_skip")}</button></div></div>` : ""}`;
-  const finalCard = !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">♪</span><h2>${t("finished_title")}</h2></div>
+  // a summary is read: the text itself, with where each paragraph came from, to copy or save (no player, no rating)
+  const summaryCard = !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">✓</span><h2>${t("md_s_done_title")}</h2></div>
+    <div class="body"><div class="reading" dir="${scriptDir()}">${summaryHtml(d)}</div>
+      <p class="small muted">${t("md_s_places")}</p>
+      <div class="row"><button class="big" id="sumcopy" type="button">⧉ ${t("md_s_copy")}</button>
+        <a class="fakebtn" href="/api/work/${W}/summary.txt?t=${TOKEN}" download>⇩ ${t("md_s_save")}</a>
+        <button id="openaudio2" type="button" class="ghost">${t("open_folder")}</button></div>
+      ${d.copied_to ? `<div class="small muted">${t("copied_to")} <bdi dir="ltr">${esc(d.copied_to)}</bdi></div>` : ""}
+      <div class="row" style="margin-top:10px"><button id="another" type="button" ${dis}>＋ ${t("md_s_another")}</button></div>
+      ${finished ? `<button class="linkish small" id="unlock" type="button">${t("unlock")}</button>` : ""}</div></section>`;
+  const finalCard = summ ? summaryCard : !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">♪</span><h2>${t("finished_title")}</h2></div>
     <div class="body"><div class="final"><div><strong>${t("final_file")}:</strong> <bdi dir="auto">${esc(d.final.replace(/\.mp3$/i, ""))}</bdi> <span class="muted small">MP3</span></div>
       ${playerHtml(finalSrc, name + "/" + d.final)}
       ${d.copied_to ? `<div class="small muted">${t("copied_to")} <bdi dir="ltr">${esc(d.copied_to)}</bdi></div>` : ""}</div>
@@ -1126,9 +1305,12 @@ async function renderWork(v, name) {
       ${finished ? `<button class="linkish small" id="unlock" type="button">${t("unlock")}</button>` : ""}</div></section>`;
   const modeLink = d.mode === "quick" ? `<button class="linkish small" id="tosteps" type="button">${t("show_steps")}</button>`
     : `<button class="linkish small" id="toquick" type="button">${t("quick_on")}</button>`;
+  const steps = L ? `${step(1, t("md_l_s1"), s1, b1)}${step(5, t("md_l_s5"), s5, b5, 2)}${step(2, t("s2"), s2, b2, 3)}${step(3, t("s3"), s3, b3, 4)}${step(4, t("s4"), s4, b4, 5)}`
+    : summ ? `${step(1, t("s1"), s1, b1)}${step(2, t("md_s_s2"), s2, b2)}${step(3, t("md_s_s3"), s3, b3)}`
+    : `${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}`;
   v.innerHTML = quickDone ? `${head}${finalCard}<div class="row">${modeLink}</div>` : `${head}${finished ? finalCard : ""}
-    ${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}${finished ? "" : finalCard}
-    <div class="row">${modeLink}</div>`;
+    ${steps}${finished ? "" : finalCard}
+    ${kind === "single" ? `<div class="row">${modeLink}</div>` : ""}`;
   wireProblem(); wireOrganise(W, name); wireLoop(W); wireTerms(d);
   wirePlayers(() => api(`/api/work/${W}/listened`, { value: true }).catch(() => null));
 
@@ -1199,7 +1381,117 @@ async function renderWork(v, name) {
   on("ratesend", () => sendRating(pending, $("#ratecomment").value.trim()));
   on("rateskip", () => sendRating(pending, ""));
   on("rerate", () => { S.open[name + ":rerate"] = true; render(); });
-  on("audiosample", () => run(`/api/work/${W}/audio`, { sections: "B0,B1", listen_check: listen() }, null, { step: 4 }));
+  on("audiosample", () => run(`/api/work/${W}/audio`, { sections: kind === "lesson" ? "T0,T1" : "B0,B1", listen_check: listen() }, null, { step: 4 }));
+  // the modes (beta)
+  on("togglesumm", () => { S.open[name + ":summ"] = !S.open[name + ":summ"]; render(); });
+  on("sumcopy", async () => { if (await copyText(d.summary_text)) toast(t("copied")); });
+  if (L) wireLesson(d, name, W);
+}
+
+// ------------------------------------------------------------------ the modes (beta, design-ui.md section 11)
+// A new podcast: its 1-4 files, then three tiles. One file: Single file podcast or Summary (Lesson prep grey: it needs 2-4).
+// Two or more: Lesson prep green (suggested); Single file podcast and Summary grey, each saying why when pointed at.
+function renderNew(v, d, name) {
+  const W = encodeURIComponent(name), files = d.files || [], n = files.length, one = n === 1;
+  const tile = (k, ok, suggest, why) => `<button type="button" class="tile ${ok ? "" : "off"} ${suggest ? "suggest" : ""}" data-kind="${k}"
+      ${ok ? "" : 'aria-disabled="true"'} title="${esc(why)}"><span class="tilehead"><strong>${t("md_" + k)}</strong>${suggest ? `<span class="pill done">${t("md_suggested")}</span>` : ""}</span>
+      <span class="small">${t("md_" + k + "_sub")}</span>${why ? `<span class="why small">${esc(why)}</span>` : ""}</button>`;
+  v.innerHTML = `<div class="row"><h1 dir="auto">${esc(d.title || name)}</h1><span class="pill">${t("md_beta")}</span>
+      <button class="dangerbtn small" id="delnew" type="button">🗑 ${t("del_card")}</button><span class="spacer"></span>
+      <button data-go="home" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("nav_home")}</button></div>
+    <section class="panel"><h2>${t("md_files")}</h2>
+      <ol class="filelist">${files.map((f) => `<li><bdi dir="auto">${esc(f)}</bdi>${n > 1 ? ` <button class="ghost small" type="button" data-unup="${esc(f)}">${t("md_remove")}</button>` : ""}</li>`).join("")}</ol>
+      ${n < 4 ? `<label class="fakebtn">${t("md_add")}<input type="file" id="addfile" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>` : ""}
+      <p class="small muted">${t("md_files_note")}</p></section>
+    <h2>${t("md_new_title")}</h2>
+    <div class="tiles">${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("summary", one, false, one ? "" : t("md_summary_why"))}</div>`;
+  document.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = async () => {
+    if (b.getAttribute("aria-disabled") === "true") return toast(b.title);
+    try { await api(`/api/work/${W}/kind`, { kind: b.dataset.kind }); await refresh(); render(); } catch (e) { fail(e); }
+  }));
+  document.querySelectorAll("[data-unup]").forEach((b) => (b.onclick = async () => {
+    try { await api(`/api/work/${W}/unupload`, { file: b.dataset.unup }); render(); } catch (e) { fail(e); }
+  }));
+  const add = $("#addfile"); if (add) add.onchange = (ev) => uploadMany(ev.target.files, name, n);
+  $("#delnew").onclick = async () => {
+    if (!confirm(t("del_confirm", d.title || name))) return;
+    try { await api(`/api/work/${W}/delete`, { what: "podcast" }); toast(t("del_done")); await refresh(); S.route = "home"; S.work = null; render(); }
+    catch (e) { fail(e); }
+  };
+}
+// a summary to read: the explanations Podcaster added (terms the source leaves unexplained) set off from the source's text
+function summaryHtml(d) {
+  let h = esc(d.summary_text);
+  for (const n of new Set(d.summary_notes || [])) h = h.split(esc(n)).join(`<span class="addnote">${esc(n)}</span>`);
+  return h;
+}
+// Lesson prep, step 1: the files (D1-D4 in the order added), the name the hosts use for each, a PDF's language, the course
+// and the lesson; then "Read the files" (import-multi). Once read: the documents and their paragraphs.
+function lessonFiles(d, name, dis) {
+  const L = d.lesson, info = d.files_info || [];
+  if (L.read && !S.open[name + ":reread"]) return `<ul class="doclist">${L.docs.map((x) => `<li dir="auto">${esc(t("md_l_doc", x.id, x.name, x.paragraphs))}</li>`).join("")}</ul>
+    ${d.course || L.lesson_name ? `<p class="small muted" dir="auto">${esc([d.course, L.lesson_name].filter(Boolean).join(" · "))}</p>` : ""}
+    <div class="row"><button id="openfolder" type="button" class="ghost">${t("open_folder")}</button>
+      ${d.has_dialogue ? `<span class="small muted">${t("md_l_locked")}</span>` : `<button id="reread" type="button" class="ghost">${t("md_l_reread")}</button>`}</div>`;
+  const stem = (f) => f.replace(/\.[^.]+$/, "");
+  return `<p class="small"><strong>${t("md_l_names")}</strong></p>
+    ${info.map((f, i) => `<div class="docrow"><span class="pill">D${i + 1}</span><bdi dir="auto" class="small">${esc(f.name)}</bdi>
+      <input class="docname" data-i="${i}" dir="auto" maxlength="60" value="${esc(L.names[i] || stem(f.name))}">
+      ${f.pdf ? `<label class="small">${t("md_l_lang")} <select class="doclang" data-f="${esc(f.name)}"><option value="en" ${f.pdf.hebrew_text ? "" : "selected"}>${t("lang_en")}</option>
+        <option value="he" ${f.pdf.hebrew_text ? "selected" : ""}>${t("lang_he")}</option></select></label>` : ""}</div>`).join("")}
+    <div class="row" style="margin-top:10px"><input id="lcourse" dir="auto" maxlength="80" placeholder="${t("md_l_course")}" value="${esc(d.course || "")}">
+      <input id="llesson" dir="auto" maxlength="120" placeholder="${t("md_l_lesson")}" value="${esc(L.lesson_name || "")}"></div>
+    <p class="small muted">${t("md_l_course_sub")}</p>
+    <div class="row"><button class="primary" id="lessonread" type="button" ${dis}>${t("md_l_read")}</button></div>`;
+}
+// Lesson prep, the ideas: each ideas prompt with Copy and Save as a file, a box for its answer; the check's findings
+function lessonIdeas(d, name, W, dis) {
+  const L = d.lesson, c = L.check, ok = !!(L.ideas_done && c && !c.errors), n = L.prompts.length;
+  const showBoxes = !ok || S.open[name + ":ideas"];
+  const doc = (id) => (L.docs.find((x) => x.id === id) || {}).name || "";
+  const box = (p, i) => `<div class="ideabox"><div class="row"><strong>${t("md_l_prompt_n", i + 1, n)}</strong>
+      <span class="small muted" dir="auto">${p.doc ? `${p.doc} · ${esc(doc(p.doc))}` : t("md_l_all_docs")}</span>${p.saved ? `<span class="pill done">${t("md_l_saved")}</span>` : ""}</div>
+    <div class="copyrow"><button class="${p.saved ? "" : "big"}" type="button" data-icopy="${esc(p.file)}" ${p.chars > NO_PASTE ? `disabled title="${t("no_paste_btn")}"` : ""}>⧉ ${t("copy_big")}</button>
+      <a class="fakebtn" href="/api/work/${W}/ideas_prompt.txt?file=${encodeURIComponent(p.file)}&t=${TOKEN}" download>⇩ ${t("save_prompt")}</a></div>
+    ${p.chars > LONG_PROMPT ? `<p class="note">${t(p.chars > NO_PASTE ? "no_paste" : "long_prompt", p.chars.toLocaleString(LOCALE[LANG]))}</p>` : ""}
+    ${showBoxes ? `<textarea class="script" rows="5" dir="auto" data-ians="${esc(p.answer)}" placeholder="${t("md_l_paste")}"></textarea>
+      <div class="row" style="margin-top:6px"><button class="primary" type="button" data-isave="${esc(p.answer)}" ${dis}>${t("md_l_save")}</button></div>` : ""}</div>`;
+  return `<p class="small">${t("md_l_ideas_intro")}</p><p class="small"><strong>${t("md_l_new_chat")}</strong></p>
+    ${n ? L.prompts.map(box).join("") : `<p class="small muted">${t("md_l_none")}</p>`}
+    ${!c && L.prompts.every((p) => p.saved) ? `<div class="row"><button id="ideascheck" type="button" ${dis}>${t("md_l_check")}</button></div>` : ""}
+    ${c && c.errors ? `<p class="headline">${t("md_l_found", c.errors + c.warnings)}</p>${findingsHtml(c)}
+      <div class="copyrow"><button class="big" id="ideasfix" type="button">⧉ ${t("md_l_fix_copy")}</button><span class="small muted">${t("md_l_fix_how")}</span></div>` : ""}
+    ${ok ? `<p class="good">✓ ${t("md_l_ok")}</p>${c.warnings ? findingsHtml(c) : ""}
+      ${d.has_prompt ? "" : `<button id="ideascheck" type="button" ${dis}>${t("md_l_check")}</button>`}
+      ${showBoxes ? "" : `<button class="linkish small" id="newideas" type="button">${t("md_l_newideas")}</button>`}` : ""}`;
+}
+function wireLesson(d, name, W) {
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  on("reread", () => { S.open[name + ":reread"] = true; render(); });
+  on("lessonread", () => {
+    const names = [...document.querySelectorAll(".docname")].map((x) => x.value.trim());
+    const langs = Object.fromEntries([...document.querySelectorAll(".doclang")].map((x) => [x.dataset.f, x.value]));
+    S.open[name + ":reread"] = false;
+    run(`/api/work/${W}/lesson_read`, { names, langs, course: $("#lcourse").value.trim(), lesson: $("#llesson").value.trim() }, null, { step: 1 });
+  });
+  on("ideascheck", () => run(`/api/work/${W}/ideas_check`, {}, null, { step: 5 }));
+  on("newideas", () => { S.open[name + ":ideas"] = true; render(); });
+  on("ideasfix", async () => {
+    try { const p = await api(`/api/work/${W}/improve?stage=ideas`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); }
+  });
+  document.querySelectorAll("[data-icopy]").forEach((b) => (b.onclick = async () => {
+    try { const p = await api(`/api/work/${W}/ideas_prompt?file=${encodeURIComponent(b.dataset.icopy)}`); if (await copyText(p.text)) toast(t("copied")); }
+    catch (e) { fail(e); }
+  }));
+  document.querySelectorAll("[data-isave]").forEach((b) => (b.onclick = async () => {
+    const answer = b.dataset.isave, text = document.querySelector(`[data-ians="${answer}"]`).value;
+    if (!text.trim()) return toast(t("empty_answer"), true);
+    try {
+      const s = await api(`/api/work/${W}/ideas_save`, { answer, text });
+      S.open[name + ":ideas"] = false;
+      if (s.id) follow(s, null, { step: 5 }); else { toast(t("md_l_saved_next")); render(); }
+    } catch (e) { if (e.data && MODE_ERRORS[e.data.error]) toast(t(MODE_ERRORS[e.data.error]), true); else fail(e); }
+  }));
 }
 
 // ------------------------------------------------------------------ 1b. Read the text (design-ui.md section 1, tbd.md M1)

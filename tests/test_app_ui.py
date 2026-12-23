@@ -1139,6 +1139,173 @@ class Api(unittest.TestCase):
             finally:
                 store.save({"copy_to": ""})
 
+    # ---------------------------------------------------------------- the modes (beta, design-ui.md section 11)
+    def beta(self):
+        old = os.environ.get("PODCASTER_BETA")
+        os.environ["PODCASTER_BETA"] = "1"
+        self.addCleanup(lambda: os.environ.pop("PODCASTER_BETA") if old is None else os.environ.__setitem__("PODCASTER_BETA", old))
+
+    def upload_to(self, filename: str, text: str, work: str | None = None) -> dict:
+        h = {"X-Filename": urllib.parse.quote(filename), **({"X-Work": urllib.parse.quote(work)} if work else {})}
+        return self.api("/api/upload", raw=text.encode("utf-8"), headers=h)
+
+    def refused(self, path: str, body: dict) -> str:
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api(path, body)
+        self.assertEqual(e.exception.code, 400)
+        return json.loads(e.exception.read())["error"]
+
+    def test_modes_off_without_beta(self):
+        d = self.upload_to("no-beta.txt", "## א\nפסקה.\n")   # beta off: a podcast as before the modes
+        self.assertEqual(d["kind"], "single")
+        self.assertNotIn("kind", server.meta(self.out / d["name"]))
+        self.assertFalse(self.api("/api/state")["beta"])
+
+    def test_modes_files_first_then_the_tiles_rules(self):
+        self.beta()
+        self.assertTrue(self.api("/api/state")["beta"])
+        d = self.upload_to("first.txt", "## א\nפסקה ראשונה.\n")
+        w = urllib.parse.quote(d["name"])
+        self.assertEqual((d["kind"], d["files"], d["has_text"]), ("new", ["first.txt"], False))   # nothing read yet
+        self.assertEqual(self.refused(f"/api/work/{w}/import", {}), "nokind")                  # the mode comes first
+        self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "lesson"}), "count")     # lesson prep needs 2-4 files
+        d = self.upload_to("second.txt", "## ב\nפסקה שנייה.\n", d["name"])
+        d = self.upload_to("first.txt", "## ג\nעוד.\n", d["name"])                             # the same name twice
+        self.assertEqual(d["files"], ["first.txt", "second.txt", "first (2).txt"])
+        self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "single"}), "count")
+        self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "summary"}), "count")
+        self.upload_to("fourth.txt", "ד\n", d["name"])
+        with self.assertRaises(urllib.error.HTTPError) as e:                                   # a fifth file: no room
+            self.upload_to("fifth.txt", "ה\n", d["name"])
+        self.assertEqual(json.loads(e.exception.read())["error"], "full")
+        d = self.api(f"/api/work/{w}/unupload", {"file": "first.txt"})
+        self.assertEqual(d["files"], ["second.txt", "first (2).txt", "fourth.txt"])
+        d = self.api(f"/api/work/{w}/kind", {"kind": "lesson"})
+        self.assertEqual((d["kind"], d["lesson"]["read"]), ("lesson", False))
+        self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "single"}), "kind")      # picked once
+        self.assertEqual(self.refused(f"/api/work/{w}/unupload", {"file": "fourth.txt"}), "file")
+        card = next(x for x in self.api("/api/state")["works"] if x["name"] == d["name"])
+        self.assertEqual(card["kind"], "lesson")                                               # the card shows the mode
+        one = self.upload_to("alone.txt", "## א\nפסקה.\n")
+        self.assertEqual(self.refused(f"/api/work/{urllib.parse.quote(one['name'])}/unupload", {"file": "alone.txt"}), "last")
+        d = self.api(f"/api/work/{urllib.parse.quote(one['name'])}/kind", {"kind": "single"})
+        self.assertEqual(d["kind"], "single")
+        code, _ = self.wait(self.api(f"/api/work/{urllib.parse.quote(one['name'])}/import", {}))   # today's flow from here
+        self.assertEqual(code, 0)
+
+    def test_lesson_prep_files_ideas_script_and_audio(self):
+        self.beta()
+        doc1 = "## בדידות\nבדידות היא פער בין הקשרים הרצויים לקשרים הקיימים.\n\nהיא איננה בידוד חברתי.\n"
+        doc2 = "## קהילה\nקהילה נותנת תחושת שייכות.\n\nשייכות מפחיתה בדידות.\n"
+        d = self.upload_to("cohen.txt", doc1)
+        d = self.upload_to("levi.txt", doc2, d["name"])
+        name, w = d["name"], urllib.parse.quote(d["name"])
+        folder = self.out / name
+        self.api(f"/api/work/{w}/kind", {"kind": "lesson"})
+        self.assertEqual(self.refused(f"/api/work/{w}/import", {}), "lesson")
+        code, lines = self.wait(self.api(f"/api/work/{w}/lesson_read", {"names": ["כהן", ""], "course": "פסיכולוגיה חברתית",
+                                                                       "lesson": "שבוע 3"}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        mj = json.loads((folder / "multi.json").read_text(encoding="utf-8"))
+        self.assertEqual([x["name"] for x in mj["docs"]], ["כהן", "levi"])                      # an empty name: the file's
+        self.assertEqual(mj["topic"], "Course: פסיכולוגיה חברתית. Lesson: שבוע 3.")
+        self.assertEqual(server.meta(folder)["course"], "פסיכולוגיה חברתית")                   # the podcast's course too
+        self.assertFalse((self.out / server.STAGING / name).exists())                            # the staging copy is gone
+        d = self.api(f"/api/work/{w}")
+        L = d["lesson"]
+        self.assertTrue(L["read"])
+        self.assertEqual([p["answer"] for p in L["prompts"]], ["ideas.txt"])
+        self.assertIn("[D2-P1]", self.api(f"/api/work/{w}/ideas_prompt?file=ideas_prompt.md")["text"])
+        self.assertEqual(self.api(f"/api/work/{w}/ideas_prompt?file=../_app.json")["text"], "")   # only the prompts
+        self.assertEqual(self.refused(f"/api/work/{w}/ideas_save", {"answer": "ideas.txt", "text": "no records"}), "noideas")
+        ids = {k: [p["id"] for p in json.loads((folder / "docs" / f"D{k}" / "clean" / "paragraphs.json").read_text(encoding="utf-8"))]
+               for k in (1, 2)}
+        answer = "```\n" + "\n".join(f"[D{k}-P{i}|S] רעיון קצר." for k in (1, 2) for i in ids[k]) + "\n```\n"
+        job = self.api(f"/api/work/{w}/ideas_save", {"answer": "ideas.txt", "text": answer})   # the only answer: checked
+        code, lines = self.wait(job)
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        d = self.api(f"/api/work/{w}")
+        self.assertTrue(d["lesson"]["ideas_done"])
+        self.assertEqual(d["lesson"]["check"]["errors"], 0, d["lesson"]["check"])
+        self.assertTrue(d["has_prompt"])                                                         # the script's prompt, at once
+        prompt = self.api(f"/api/work/{w}/prompt")["text"]
+        self.assertIn("Course: פסיכולוגיה חברתית. Lesson: שבוע 3.", prompt)                      # through --topic
+        self.assertIn("THE COURSE AND THE LESSON", prompt)                                       # and the app's own paragraph
+        self.assertIn('the course "פסיכולוגיה חברתית" and the lesson "שבוע 3"', prompt)
+        self.assertLess(prompt.index("THE COURSE AND THE LESSON"), prompt.index("TITLE: <the name>"))
+        script = ("TITLE: בדידות וקהילה\n# names: D1=כהן; D2=לוי\n[T0]\nA: היום כהן ולוי.\nB: נתחיל.\n"
+                  "[T1: D1-P1-P2 D2-P1-P2]\nA: כהן אומרת שבדידות היא פער.\nB: ולוי מדבר על שייכות.\n"
+                  "[CONNECT]\nA: שניהם על קשרים.\nB: נכון.\n[KEYS]\nA: פער ושייכות.\nB: זהו.\n")
+        s = self.api(f"/api/work/{w}/save", {"text": script})
+        code, lines = self.wait(s)
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        self.assertTrue(any("multi.py" in x for x in lines[:1]))                                 # the class mode's check
+        d = self.api(f"/api/work/{w}")
+        self.assertTrue(d["check"]["items"])
+        self.assertIn("[CONNECT]", self.api(f"/api/work/{w}/improve")["text"])
+        self.assertIn("the WHOLE ideas file again", self.api(f"/api/work/{w}/improve?stage=ideas")["text"])
+        seen = self.fake_audio(folder)
+        code, _ = self.wait(self.api(f"/api/work/{w}/audio", {"sections": "T0,T1"}))
+        self.assertEqual(code, 0)
+        self.assertEqual(seen[-1][:2], ["run_pipeline.py", "dialogue"])                          # run_pipeline renders multi.json
+        self.assertIn("T0,T1", seen[-1])
+        self.assertEqual(self.refused(f"/api/work/{w}/lesson_read", {}), "locked")              # the script cites the paragraphs
+
+    def test_summary_is_written_checked_and_read(self):
+        self.beta()
+        text = "## בדידות\nבדידות היא פער בין הקשרים שאדם רוצה לבין הקשרים שיש לו.\n\nבידוד חברתי הוא עניין אחר לגמרי.\n"
+        d = self.upload_to("summary-lesson.txt", text)
+        name, w = d["name"], urllib.parse.quote(d["name"])
+        folder = self.out / name
+        self.api(f"/api/work/{w}/kind", {"kind": "summary"})
+        self.assertEqual(server.meta(folder)["mode"], "detailed")
+        code, lines = self.wait(self.api(f"/api/work/{w}/import", {}))
+        self.assertEqual(code, 0, "\n".join(lines[-10:]))
+        prompt = self.api(f"/api/work/{w}/prompt")["text"]
+        for part in ("OUTPUT LANGUAGE: HEBREW", "WRITTEN summary", "[src: P12, P13]", "PICK per batch the MAIN ideas",
+                     "[explained: TERM = short explanation]",
+                     "TITLE: <the name>", "[P1]", "REMINDER: write the summary in Hebrew"):
+            self.assertIn(part, prompt)
+        self.assertNotIn("RENDER:", prompt)                    # the skill's audio line: not for a written summary
+        self.assertNotIn("THE VOICE OF THIS PODCAST", prompt)  # the author's voice is for a dialogue
+        self.assertNotIn("write the script in", prompt)        # the dialogue prompt's closing line is left out
+        answer = ("TITLE: סיכום בדידות\n[B0]\nזה סיכום של שיעור על בדידות.\n[B1]\nבדידות היא פער בין רצוי למצוי. [src: P1]\n"
+                  "ובידוד הוא עניין אחר. [src: P2, P9]\nפסקה בלי מקור.\n")
+        code, lines = self.wait(self.api(f"/api/work/{w}/save", {"text": answer}))
+        self.assertEqual(code, 0, "\n".join(lines[-10:]))
+        self.assertTrue(any("check-summary" in x and "summary_he.checked.txt" in x for x in lines[:1]))
+        self.assertNotIn("[src:", (folder / "summary" / "summary_he.checked.txt").read_text(encoding="utf-8"))
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual(d["title"], "סיכום בדידות")
+        texts = [i["text"] for i in d["check"]["items"]]
+        self.assertIn("B1: paragraph 2 cites P9, not in the text", texts)
+        self.assertIn("B1: paragraph 3 has no [src: Pn] mark (where in the source it came from)", texts)
+        self.assertIn("(פסקה 1)", d["summary_text"])
+        self.assertNotIn("[src:", d["summary_text"])
+        self.assertEqual(self.refused(f"/api/work/{w}/audio", {}), "noaudio")                   # read, never heard
+        request = self.api(f"/api/work/{w}/improve")["text"]
+        self.assertIn("[src: Pn]", request)
+        with tempfile.TemporaryDirectory() as out:
+            store.save({"copy_to": out})
+            try:
+                if d["check"]["errors"]:                       # must-fix left: "use it as it is"
+                    self.assertIsNone(d["final"])
+                    self.api(f"/api/work/{w}/anyway", {})
+                d = self.api(f"/api/work/{w}")
+                self.assertEqual(d["final"], "סיכום בדידות.txt")
+                made = (folder / d["final"]).read_text(encoding="utf-8-sig")
+                self.assertTrue(made.startswith("סיכום בדידות\n\nזה סיכום"))
+                self.assertIn("בדידות היא פער בין רצוי למצוי. (פסקה 1)", made)
+                self.assertTrue((Path(out) / "Podcaster" / d["final"]).is_file())               # copied out, as a podcast is
+            finally:
+                store.save({"copy_to": ""})
+        got = urllib.request.urlopen(f"{self.base}/api/work/{w}/summary.txt?t={self.app.token}").read().decode("utf-8-sig")
+        self.assertEqual(got, made)
+        self.api(f"/api/work/{w}/rename", {"title": "שם חדש"})
+        self.assertEqual(self.api(f"/api/work/{w}")["final"], "שם חדש.txt")                      # a .txt stays a .txt
+        card = next(x for x in self.api("/api/state")["works"] if x["name"] == name)
+        self.assertEqual((card["kind"], card["audio"]), ("summary", []))
+
     def test_one_job_at_a_time_and_cancel(self):
         job = self.app.start("sleep", [sys.executable, "-c", "import time; print('go', flush=True); time.sleep(30)"], APP)
         with self.assertRaises(urllib.error.HTTPError) as e:
@@ -1367,6 +1534,138 @@ class ReviewHelpers(unittest.TestCase):
         self.assertLessEqual(used, keys["en"])
         for lang in ("he", "ar"):
             self.assertIn('"Fixing the text":', blocks[lang])
+
+    def test_every_mode_word_in_three_languages(self):
+        """The modes' words (md_*) exist in English, Hebrew and Arabic, and so do the names of their jobs."""
+        import re
+        js = (APP / "ui" / "app.js").read_text(encoding="utf-8")
+        start = {k: js.index(f"\n  {k}: {{") for k in ("en", "he", "ar")}
+        blocks = {"en": js[start["en"]:start["he"]], "he": js[start["he"]:start["ar"]], "ar": js[start["ar"]:js.index("\nlet LANG")]}
+        keys = {k: set(re.findall(r"\b(md_\w+):", b)) for k, b in blocks.items()}
+        self.assertGreater(len(keys["en"]), 60)
+        self.assertEqual(keys["he"], keys["en"])
+        self.assertEqual(keys["ar"], keys["en"])
+        used = {k for k in re.findall(r"""t\("(md_\w+)\"""", js) if not k.endswith("_")} | {f"md_s_{k}" for k in re.findall(r"""T\("(\w+)\"""", js)
+                                                             if f"md_s_{k}" in keys["en"]}
+        self.assertLessEqual(used, keys["en"])
+        for k in ("single", "lesson", "summary"):   # the tiles: t("md_" + k), t("md_" + k + "_sub")
+            self.assertTrue({f"md_{k}", f"md_{k}_sub"} <= keys["en"])
+        for lang in ("he", "ar"):
+            for title in ("Reading the lesson files", "Checking the ideas", "Checking the summary"):
+                self.assertIn(f'"{title}":', blocks[lang])
+
+
+class ModeHelpers(unittest.TestCase):
+    """The modes' app-side helpers (design-ui.md section 11): a summary's places in the source, its reading text, its check."""
+    def work(self, pars: list[dict], upload: str = "lesson.txt") -> Path:
+        w = Path(tempfile.mkdtemp(dir=TMP.name))
+        (w / "clean").mkdir()
+        (w / "clean" / "paragraphs.json").write_text(json.dumps(pars, ensure_ascii=False), encoding="utf-8")
+        (w / "_upload").mkdir()
+        (w / "_upload" / upload).write_text("x", encoding="utf-8")
+        (w / "flow").mkdir()
+        (w / "flow" / "batches.json").write_text(json.dumps([{"batch": 1, "ids": [1, 2]}, {"batch": 2, "ids": [3]}]), encoding="utf-8")
+        return w
+
+    def test_places_of_a_scan_by_page_and_paragraph(self):
+        # a scan (clean_text.py keeps the PDF page): page 8 holds P1-P8 (its paragraphs 1-8), page 9 P9-P10, page 11 P11
+        pars = [{"id": i, "page": 8, "text": "x"} for i in range(1, 9)] + [{"id": 9, "page": 9, "text": "x"},
+                {"id": 10, "page": 9, "text": "x"}, {"id": 11, "page": 11, "text": "x"}]
+        pl = server.paragraph_places(self.work(pars))
+        self.assertEqual(pl[10], {"page": 9, "k": 2})
+        place = lambda ids, lang="en": server.place_text(ids, pl, lang)   # noqa: E731
+        self.assertEqual(place([5]), "page 8, paragraph 5")
+        self.assertEqual(place([5, 6, 7, 8]), "page 8, paragraphs 5-8")
+        self.assertEqual(place([5, 6, 7, 8, 9, 10]), "page 8, paragraph 5 - page 9, paragraph 2")
+        self.assertEqual(place([6, 5, 11]), "page 8, paragraphs 5-6; page 11, paragraph 1")
+        self.assertEqual(place([5, 99]), "page 8, paragraph 5")                       # an unknown id is left out
+        lrm = "‎"
+        self.assertEqual(place([5, 6, 7, 8], "he"), f"עמוד 8, פסקאות {lrm}5-8{lrm}")
+        self.assertEqual(place([5, 6, 7, 8], "ar"), f"الصفحة 8، الفقرات {lrm}5-8{lrm}")
+        self.assertEqual(place([6, 5, 11], "ar"), f"الصفحة 8، الفقرات {lrm}5-6{lrm}؛ الصفحة 11، الفقرة 1")
+        self.assertEqual(place([9], "he"), "עמוד 9, פסקה 1")
+
+    def test_places_without_pages_and_of_slides(self):
+        pars = [{"id": i, "page": 0, "section": "A", "text": "x"} for i in range(1, 16)]   # text PDF, .docx, .txt: page 0
+        pl = server.paragraph_places(self.work(pars))
+        self.assertEqual(server.place_text([12, 13, 14, 15], pl, "en"), "paragraphs 12-15")
+        self.assertEqual(server.place_text([3], pl, "he"), "פסקה 3")
+        slides = [{"id": 1, "page": 0, "section": "Intro", "text": "x"}, {"id": 2, "page": 0, "section": "Intro", "text": "x"},
+                  {"id": 3, "page": 0, "section": "Slide 2", "text": "x"}, {"id": 4, "page": 0, "section": "Method", "text": "x"}]
+        pl = server.paragraph_places(self.work(slides, "deck.pptx"))
+        self.assertEqual(server.place_text([1, 2], pl, "en"), "slide 1")
+        self.assertEqual(server.place_text([3, 4], pl, "en"), "slides 2-3")
+
+    def test_reading_text_puts_the_place_at_the_end_of_each_paragraph(self):
+        w = self.work([{"id": i, "page": 8, "text": "x"} for i in range(1, 9)])
+        text = "[B0]\nA summary of the article.\n[B1]\nThe first idea. {T:term} More. [src: P5]\nThe second. [src: P5-P8]\n"
+        out = server.reading_text(w, text, "en", "My title")
+        self.assertEqual(out, "My title\n\nA summary of the article.\n\nThe first idea. More. (page 8, paragraph 5)\n"
+                              "The second. (page 8, paragraphs 5-8)\n")
+
+    def test_source_marks_are_checked_and_stripped_for_the_check(self):
+        w = self.work([{"id": i, "page": 0, "text": "x"} for i in range(1, 4)])
+        text = "[B0]\nOpening.\n[B1]\nOne. [src: P1]\nTwo.\nThree. [src: P3, P7]\n[B2] Four. [src: ]\n[B3]\nFive. [src: P3]\n"
+        found = server.source_findings(w, text)
+        self.assertEqual([f["text"] for f in found], ["B1: paragraph 2 has no [src: Pn] mark (where in the source it came from)",
+                                                      "B1: paragraph 3 cites P7, not in the text",
+                                                      "B2: paragraph 1 has a [src: ] mark with no paragraph number",
+                                                      "B3: the source has no batch 3 (it has B1, B2): write one section per batch"])
+        self.assertEqual([f["level"] for f in found], ["WARN", "WARN", "WARN", "ERROR"])   # a section with no source: must-fix
+        (w / "summary").mkdir()
+        f = w / "summary" / "summary.txt"
+        f.write_text(text, encoding="utf-8")
+        copy = server.summary_check_copy(f).read_text(encoding="utf-8")
+        self.assertNotIn("[src", copy)
+        self.assertNotIn("[B3]", copy)   # check-summary stops with a traceback on a batch that doesn't exist
+        self.assertEqual(server.src_ids("P12, P13-P15"), [12, 13, 14, 15])
+
+    def test_added_explanations_are_marked_as_podcasters(self):
+        w = self.work([{"id": i, "page": 8, "text": "x"} for i in range(1, 9)])
+        text = ("[B0]\nOpening.\n[B1]\nThe author uses attachment theory [explained: attachment theory = the idea that early bonds "
+                "with carers shape later relationships.] to read the case. [src: P5]\n")
+        self.assertEqual(server.reading_text(w, text, "en").splitlines()[-1],
+                         "The author uses attachment theory (attachment theory: the idea that early bonds with carers shape later "
+                         "relationships. Explained by Podcaster; not in the text.) to read the case. (page 8, paragraph 5)")
+        he = "[B1]\nתאוריית ההתקשרות [explained: תאוריית ההתקשרות = הרעיון שקשרים מוקדמים מעצבים קשרים מאוחרים] היא הבסיס. [src: P1]\n"
+        self.assertIn("(תאוריית ההתקשרות: הרעיון שקשרים מוקדמים מעצבים קשרים מאוחרים. הוסבר על ידי Podcaster; לא מופיע בטקסט.)",
+                      server.reading_text(w, he, "he"))
+        ar = "[B1]\nنظرية التعلّق [explained: نظرية التعلّق = فكرة أن الروابط المبكرة تشكّل العلاقات اللاحقة] أساس. [src: P1]\n"
+        self.assertIn("(نظرية التعلّق: فكرة أن الروابط المبكرة تشكّل العلاقات اللاحقة. شرحه Podcaster؛ غير موجود في النص.)",
+                      server.reading_text(w, ar, "ar"))
+        self.assertEqual(server.summary_notes(he, "he"),
+                         ["(תאוריית ההתקשרות: הרעיון שקשרים מוקדמים מעצבים קשרים מאוחרים. הוסבר על ידי Podcaster; לא מופיע בטקסט.)"])
+        long_one = " ".join(["word"] * 41)
+        bad = (f"[B1]\nA [explained: alpha = {long_one}] B [explained: beta = a scale from 1 to 5] "
+               "C [explained: gamma = a short meaning] D [explained: = nothing]. [src: P1]\n")
+        found = [f["text"] for f in server.source_findings(w, bad)]
+        self.assertEqual(found, ['B1: the explanation of "alpha" has 41 words (at most 40)',
+                                 'B1: the explanation of "beta" has a number: an added explanation gives no figures',
+                                 'B1: the explanation of "?" is empty: write [explained: TERM = short explanation]'])
+        (w / "summary").mkdir()
+        f = w / "summary" / "summary.txt"
+        f.write_text(text + bad, encoding="utf-8")
+        copy = server.summary_check_copy(f).read_text(encoding="utf-8")
+        self.assertNotIn("explained", copy)   # never checked as the source's facts
+        self.assertIn("The author uses attachment theory to read the case.", copy)
+
+    def test_only_what_matters_for_the_ear_is_lowered(self):
+        check = server.parse_check(["ERROR voice: 0.2 contractions per 100 words (need 1.0 or more)",
+                                    "ERROR B1: ends on a bare question (listeners cannot see the page)",
+                                    "ERROR B2: NEW NUMBER(S) not in that batch's source: ['40']"])
+        server.reading_levels(check)
+        self.assertEqual((check["errors"], check["warnings"]), (1, 2))
+        self.assertEqual([i.get("speech", False) for i in check["items"]], [True, True, False])
+        request = server.improvement_request(check, "he", "summary")
+        self.assertIn("NEW NUMBER", request)
+        self.assertNotIn("contractions", request)   # not asked of a summary that is read
+
+    def test_lesson_topic_and_course_paragraph(self):
+        self.assertEqual(server.lesson_topic("Sociology", "Week 3"), "Course: Sociology. Lesson: Week 3.")
+        self.assertEqual(server.lesson_topic("", "Week 3"), "Lesson: Week 3.")
+        self.assertEqual(server.lesson_topic("", ""), "")
+        self.assertEqual(server.course_request("", ""), "")
+        self.assertIn("say nothing about the course", server.course_request("Sociology", ""))
 
 if __name__ == "__main__":
     unittest.main()

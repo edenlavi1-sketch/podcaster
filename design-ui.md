@@ -517,6 +517,80 @@ Google Form as the bug reports (10.3), a few lines of Apps Script that turn its 
 - Limits: the Form's address is in the app, so anyone could add rows (the same as the bug-report form); Google Forms takes
   far more responses than this needs. Only podcasts finished in the app are counted, not ones made with the CLI.
 
+## 11. Modes (beta, built 2026-12-23)
+Shown only on the beta update channel (`S.beta` in the page, `beta_features()` on the server; `PODCASTER_BETA=1` in a dev
+copy). With beta off the app works as before: one file, the single-file flow.
+
+**A new podcast** starts with 1 to 4 files (.pdf, .docx, .pptx, .txt). The first file makes the podcast folder (its
+`_app.json` `kind` is `"new"`, nothing is read yet); the others join it (`X-Work` on the upload), up to 4, and can be
+removed again. Then three tiles:
+
+| Files | Single file podcast | Lesson prep | Summary |
+|---|---|---|---|
+| 1 | can be picked | grey; pointing at it: it needs 2-4 files | can be picked |
+| 2-4 | grey; pointing at it: use Lesson prep | **green, "Suggested"** | grey; pointing at it: one file only |
+
+The mode stays in `_app.json` as `kind` (`single`, `lesson`, `summary`); a podcast with no `kind` was made before the
+modes and is a single-file podcast. The main page's cards show the mode (in beta) and their pills follow it.
+
+**Single file podcast**: today's flow, unchanged, quick and detailed views included (quick mode starts once the mode is
+picked).
+
+**Lesson prep** (the class mode, `tools/multi.py`; the author's correction of 2026-12-23: several sources plus a few points
+about the course and the lesson). Steps on the page: 1 the files, 2 an idea per paragraph, 3 the script, 4 improve, 5 audio.
+- The files: D1-D4 in the order added, the short name the hosts use for each, a PDF's language, the **course** (prefilled
+  from the podcast's course, and saved back to it) and the **lesson name**, both optional. "Read the files" runs
+  `run_pipeline.py import-multi FILES --work W --name ... --topic "Course: X. Lesson: Y."`, then `prompt-multi --stage ideas`.
+  `import-multi` refuses files inside the class folder, so they are copied to `OUTPUT/.staging/<podcast>` first (removed
+  after); a Hebrew PDF or a scan is read by `pdf_text_layer.py` first, as in the single-file flow, and its text is imported.
+  Reading again is closed once a script exists (it cites the paragraphs).
+- The ideas: each ideas prompt (`dialogue/ideas_prompt.md`, or one per document when they are long) with Copy and Save as a
+  file, and a box for its answer (`ideas/ideas.txt` or `ideas/D1.txt`...). Once every answer is in, `multi.py check --stage
+  ideas` runs; its findings show as must-fix / should-fix with a fix request to copy. When nothing must be fixed, the
+  script's prompt is made at once (`prompt-multi --stage dialogue --topic ...`).
+- The script, improve, audio: as for a single file, with `multi.py check --stage dialogue --file ...` as the check, a fix
+  request in the class format, the sample as `--sections T0,T1`, and `run_pipeline.py dialogue` for the audio (it reads
+  `multi.json`). The copied prompt gets an app-side paragraph, like the voice and the title: the hosts say early which
+  course and lesson this is and tie a few points to them where the sources allow, never inventing facts about the course.
+- No "make what fits today" for a lesson (the request plan can't read `[Tn]` sections).
+
+**Summary** (the author's correction of 2026-12-23: a short WRITTEN summary to read; no audio, no Gemini). Steps: 1 text
+in (as a single file, "Read the text" included), 2 write the summary, 3 check it, then the summary itself.
+- The prompt is built in the app: an output-language line (the podcast language; a source in another language is
+  translated, as for the podcast), what changes for a summary that is read (plain written sentences; the step-6 VOICE rules
+  for speech don't apply; every main idea and the key phrases; about 80-130 words a batch, at most 12%), the source marks,
+  `skills/flow-step6-summary.md` (its CHECK and RENDER lines left out), the title, and the "# THE SOURCE" part of the
+  podcast's prompt (`dialogue/prompt.md`). The skill is unchanged.
+- **Where each paragraph came from**: the chat ends every paragraph of [B1]... with `[src: P12, P13]`. The app turns the ids
+  into places from `clean/paragraphs.json`, at the end of the paragraph, on the same line, in parentheses: "(page 8,
+  paragraph 5)", "(page 8, paragraphs 5-8)", "(page 8, paragraph 5 - page 9, paragraph 2)", "(page 8, paragraphs 5-6; page
+  11, paragraph 1)", and "(paragraphs 12-15)" when no page is known; a .pptx says "(slide 3)". In Hebrew and Arabic: "(עמוד 8,
+  פסקאות 5-8)", "(الصفحة 8، الفقرات 5-8)", with a left-to-right mark around a number range so it never flips. A scan's page
+  is the PDF's page, which can differ from the number printed on it, and a split two-page spread counts as two pages. Text
+  PDFs and Hebrew PDFs have no pages yet (`changes-needed-in-code.md` H): they say "paragraph N" of the whole text.
+- **Terms the source doesn't explain** (the author's rule, 2026-12-23): the summary may add one short explanation of a
+  term, concept or theory the source names without explaining, right after its first mention, as
+  `[explained: TERM = short explanation]`: the widely accepted meaning only (no opinion, numbers, names or studies), at
+  most a few in a summary. The app shows each as a note marked as Podcaster's, in the output language: "(TERM: short
+  explanation. Explained by Podcaster; not in the text.)", "(TERM: הסבר קצר. הוסבר על ידי Podcaster; לא מופיע בטקסט.)",
+  "(TERM: شرح قصير. شرحه Podcaster؛ غير موجود في النص.)"; muted and italic on screen, the same plain text in Copy, the saved
+  file and the copy-to folder. An explanation gets no source place. Over 40 words, or with a digit: a should-fix finding.
+- The answer is saved to `summary/summary_he.txt` (`summary_ar.txt`, `summary.txt`); `flow.py check-summary --file` checks
+  a copy without the marks (`*.checked.txt`: no `[src: ...]`, no `[explained: ...]`, so an explanation is never taken for a
+  new fact). The app adds its own should-fix findings (a paragraph without a mark, a cited
+  paragraph that doesn't exist) and a must-fix one for a section whose batch doesn't exist (check-summary stops on it:
+  `changes-needed-in-code.md` F). Findings that only matter for listening (contractions, a bare question at the end, a
+  sentence too long by ear) are should-fix at most, marked "for listening only", and left out of the fix request.
+- When nothing must be fixed (or "use it as it is" after the round limit), the reading text (places, no markup, the title on
+  top) is written as `<title>.txt` (the podcast's `final`), copied to the copy-to folder like a finished podcast, shown in
+  the app with Copy and Save as a file. Not counted as a podcast in the public counter.
+- `check-summary` and a translated summary: names in another alphabet and key phrases are skipped, contractions are counted
+  only in English; Hebrew and Arabic number words are not read (`changes-needed-in-code.md` G).
+
+**Dropped**: the first brief had the Summary as one-voice audio (`skills/extensive-summary.md`, rendered with only host A
+speaking). The author changed it to a written summary the same day, before any Gemini request: whether Gemini accepts a
+two-speaker request where only one speaker talks was never tried (`decisions.md`).
+
 ## Sources (read 2026-12-20; the research log is in `research.md`)
 - Claude Desktop extensions: [anthropic.com/engineering/desktop-extensions](https://www.anthropic.com/engineering/desktop-extensions),
   [claude.com/docs/connectors/building/mcpb](https://claude.com/docs/connectors/building/mcpb), [github.com/modelcontextprotocol/mcpb](https://github.com/modelcontextprotocol/mcpb),

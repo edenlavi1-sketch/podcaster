@@ -3,13 +3,20 @@
 This is a **beta**: new features arrive here first and may have rough edges. Back to the regular version any time:
 Settings -> **Version and updates** -> **Updates from: Release**.
 
+- **Modes for a new podcast:** add 1-4 files, then pick:
+  - **Single file podcast:** as before.
+  - **Lesson prep:** one podcast from 2-4 sources of a lesson. Give the course and the lesson's name, and the hosts say
+    them and tie points to them where the sources allow.
+  - **Summary:** a short text to read, keeping the article's ideas, in the podcast's language. Each paragraph ends with
+    where it came from, for example "(page 8, paragraphs 5-8)", and a term the article leaves unexplained gets a short
+    explanation marked as added by Podcaster.
+- **Translate terms?** For a podcast in another language than its article, choose once per language pair, before the
+  first audio. Off (the default): the hosts say the article's own term (for example בידוד חברתי), with the translation
+  in brackets the first time. On: terms are translated. Change it any time in Settings.
 - **Semesters:** a sidebar on the podcasts page, with the current semester named by date (for example "Fall semester
   2026") and renamable. Courses belong to their semester, and new podcasts go into the semester you're looking at.
   Podcasts made earlier are placed by the date they were made.
 - Everything in 1.1, on the beta update channel.
-- Coming next in the beta: **modes** for a new podcast: a single-file podcast, **lesson prep** (a podcast from 2-4 sources
-  of one lesson, with the course and the lesson's name), and a **summary** to read, with the source page and paragraph
-  after each paragraph.
 
 ## What was new in 1.1
 
