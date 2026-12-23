@@ -283,8 +283,9 @@ class MacApp(unittest.TestCase):
 @unittest.skipUnless(MAC, "the launcher is for a Mac")
 class Launcher(unittest.TestCase):
     def test_command_file_is_executable_bash(self):
-        for name in ("Podcaster.command", "Make Podcaster App.command"):
-            cmd = APP / "launchers" / name
+        for cmd in (APP / "launchers" / "Podcaster.command", APP / "launchers" / "Make Podcaster App.command",
+                    APP.parent / "install-mac.sh"):
+            name = cmd.name
             self.assertTrue(os.access(cmd, os.X_OK), f"{name} must be executable (git keeps the bit)")
             r = subprocess.run(["/bin/bash", "-n", str(cmd)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)

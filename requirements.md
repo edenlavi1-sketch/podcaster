@@ -12,11 +12,11 @@ Every download on this machine (sizes, paths, what to remove and why) is in `dow
 | Kokoro model files | `kokoro-v1.0.onnx`, `voices-v1.0.bin` | in `~/StudyAudio` (kokoro-onnx release `model-files-v1.0`) | all speech |
 | Tesseract | 5.5.0 with `eng` and `heb` | official Windows installer | `ocr_pdf.py`, `pdf_text_layer.py` (OCR only) |
 
-### On a Mac (README, "Run it on a Mac"; the app from the code, `app/launchers/Podcaster.command`)
+### On a Mac (README, "Download for Mac": `install-mac.sh` sets these up in the user's folder, no administrator)
 | What | Version used | Install | Used by |
 |---|---|---|---|
-| uv | 0.13.9 | `brew install uv` | the launcher (it also brings a Python 3.10+ if none is installed) and every tool, as above |
-| Tesseract | 5.5 with `eng` (Homebrew) and `heb` (tessdata_fast, the Windows app's file) | `brew install tesseract`, `heb.traineddata` into `$(brew --prefix)/share/tessdata` | OCR, as above |
+| uv | 0.13.9 | astral.sh's installer for that version, into `~/.local/bin` (or the user's own uv) | the launcher and every tool, as above; `UV_PYTHON=3.13` (the Windows app's Python), which uv fetches if the Mac has none |
+| Tesseract | 5.5 with `eng`, `heb` and `osd` | the user's own (e.g. Homebrew; `heb.traineddata` from tessdata_fast is added if missing), else conda-forge's `tesseract` through micromamba (latest release, SHA-256 checked) into `~/Library/Application Support/Podcaster/tesseract`, the other languages removed (about 124 MB) | OCR, as above |
 | `/usr/bin/security`, `osascript`, `open`, `say`, `sysctl`, `system_profiler` | part of macOS | - | `app/store.py` (keys in the Keychain), `app/server.py` (notifications, Trash, Finder, this Mac's processor and graphics), `app/main.py --doctor` (the test sentence) |
 | `osacompile`, `codesign`, `iconutil` | part of macOS | - | `app/make_mac_app.py`: Podcaster.app (an AppleScript applet with `app/launchers/podcaster.icns`, signed ad hoc). The icon itself is remade only with `--icns` (pymupdf, through `uv run --with pymupdf`) |
 

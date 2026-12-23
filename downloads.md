@@ -124,6 +124,14 @@ audio.cpp loads the Hebrew LoRA's weight deltas but not its 26 extra IPA tokens,
 | Windows embeddable Python 3.13.14, the pinned wheels of `app/requirements-app.txt`, Tesseract (Chocolatey), `heb.traineddata` (tessdata_fast) | about 150 MB per run | `.github/workflows/app-build.yml`, on each push of `app/`, `tools/`, `skills/`, `tests/` to `ui-blueprint` | phase 0 (2026-12-21): build the app folder on a clean machine and run its self-check. The result is a 5-day artifact (a zip) the author can download to try |
 | Python 3.13 (setup-python), the pinned wheels of `app/requirements-app.txt` (without velopack), uv 0.13.9 | about 100 MB per run | `.github/workflows/tests-macos.yml`, on each push or pull request that changes `app/`, `tools/`, `skills/` or `tests/` | the tests on macOS (the Mac version, stage 1: `decisions.md`). Nothing is published |
 
+## On a Mac user's machine, by `install-mac.sh` (the user runs it; nothing on the author's PC)
+| What | Size | Where | Why |
+|---|---|---|---|
+| uv 0.13.9 (astral.sh installer) | about 100 MB | `~/.local/bin` | runs the tools; skipped when uv is there |
+| Podcaster (GitHub's .tar.gz of the branch) | about 3 MB | `~/Library/Application Support/Podcaster/podcaster` | the app; replaced on each run (the update) |
+| micromamba (latest release, SHA-256 checked; deleted after use) and conda-forge `tesseract` 5.x with its libraries | about 124 MB kept | `~/Library/Application Support/Podcaster/tesseract` | OCR for scanned PDFs; skipped when the Mac has a Tesseract |
+| Python 3.13 and the tools' packages (by uv, on the self-check) | about 750 MB | `~/.cache/uv` | as `uv run` gets them in a terminal |
+
 Trial app folder of 2026-12-21 (built here from this machine's own Python, its installed packages and the Tesseract above;
 nothing else downloaded): `dist/Podcaster` in the repo (git-ignored), about 366 MB, with `dist/sandbox` (the Windows Sandbox
 files). Test only: delete `dist/` when done; `app/build_app.py` makes it again. The `fake-embed.zip` (9 MB) it was built from

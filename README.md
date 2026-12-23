@@ -51,29 +51,33 @@ What the app sends, and to whom: `CODE_SIGNING_POLICY.md` (Privacy).
 Code signing: Podcaster has applied to the [SignPath Foundation](https://signpath.org/) for free code signing of open-source
 projects; once accepted, releases are signed by them (`CODE_SIGNING_POLICY.md`).
 
-## Run it on a Mac (from the code)
-There is no Mac download yet; the app runs from a copy of this repository instead (macOS 13 or later, Apple silicon or Intel).
-1. Install [Homebrew](https://brew.sh), then in Terminal:
+## Download for Mac (no programming needed)
+macOS 13 or later, Apple silicon or Intel. Nothing needs an administrator password.
+1. Open **Terminal** (press Cmd+Space, type *Terminal*, press Enter).
+2. Paste this line and press Enter:
    ```bash
-   brew install uv tesseract git
-   # the Hebrew model for scanned PDFs (the same file the Windows app ships; English comes with Tesseract)
-   curl -L -o "$(brew --prefix)/share/tessdata/heb.traineddata" https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/heb.traineddata
-   git clone https://github.com/edenlavi1-sketch/podcaster.git ~/podcaster
+   curl -fsSL https://raw.githubusercontent.com/edenlavi1-sketch/podcaster/main/install-mac.sh | bash
    ```
-2. **Make the app:** double-click `app/launchers/Make Podcaster App.command` in Finder. It puts **Podcaster** in your
-   Applications folder (`~/Applications`) and starts it. From then on open it like any app (Launchpad, Spotlight, or keep it in
-   the Dock: right-click its icon, Options, Keep in Dock). It opens in your browser with the same setup as on Windows; quit it
-   from its menu, the Dock, or the page. If macOS says the file can't be opened, right-click it, **Open**, then **Open** again.
-   The first start takes a minute (uv fetches Python and the tools' packages once).
-   Without the app: double-click `app/launchers/Podcaster.command`, and keep its Terminal window open while you work.
-3. To update: `git -C ~/podcaster pull` (the app stays as it is). After moving the folder, make the app again.
+3. Wait a few minutes the first time. Podcaster opens in your browser with a short setup, including a free Gemini key for the
+   voices. From then on open **Podcaster** like any app: Launchpad, Spotlight, or keep it in the Dock (right-click its icon,
+   Options, Keep in Dock). Quit it from its menu, the Dock, or the page.
+
+**To update**, paste the same line again; your settings, keys and podcasts are kept. **To remove it**, delete Podcaster from
+`~/Applications` and the folder `~/Library/Application Support/Podcaster` (your podcasts stay in `Documents/Podcaster`).
+
+What the line does (`install-mac.sh`, all inside your user folder): it installs [uv](https://docs.astral.sh/uv/) (which brings
+Python), downloads Podcaster into `~/Library/Application Support/Podcaster`, uses your Tesseract if you have one or installs a
+private copy for scanned PDFs (English and Hebrew), makes **Podcaster.app** in `~/Applications`, runs the self-check and opens
+the app. Files fetched by Terminal aren't marked as downloaded, so macOS opens the app without asking; a browser download would
+need an Apple developer signature for that. From a git clone or GitHub's **Download ZIP**, double-click
+`app/launchers/Make Podcaster App.command` instead (the same steps, with that copy; a downloaded ZIP's file may first need
+**System Settings -> Privacy & Security -> Open Anyway**), or run `app/launchers/Podcaster.command` in Terminal.
 
 On a Mac the Gemini keys are kept in the login **Keychain**, settings in `~/Library/Application Support/Podcaster`, deleted
-podcasts go to the **Trash**, and notifications go to Notification Center. Not on a Mac yet: the installer with automatic
-updates, and the optional extra tools (audio.cpp is downloaded as a Windows build; without it the audio is levelled per request
-instead of per turn), and a standalone download (it would need an Apple developer account to open without a warning).
-The self-check (Settings, or `app/launchers/Podcaster.command --doctor`) tests the rest; the app's log is
-`~/Library/Logs/Podcaster/app.log`.
+podcasts go to the **Trash**, and notifications go to Notification Center. Not on a Mac yet: updates from inside the app (paste
+the line again instead), and the optional extra tools (audio.cpp is downloaded as a Windows build; without it the audio is
+levelled per request instead of per turn). The self-check (Settings, or `app/launchers/Podcaster.command --doctor`) tests the
+rest; the app's log is `~/Library/Logs/Podcaster/app.log`.
 
 ## Quick start from the code (for programmers): a source becomes a two-host podcast
 1. Install [uv](https://docs.astral.sh/uv/) and Python 3.10+.

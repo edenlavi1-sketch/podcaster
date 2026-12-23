@@ -1,14 +1,14 @@
-# The tests on macOS (decisions.md: a Mac version, stage 1 "runs from the code"; README "Run it on a Mac"). Builds and publishes
-# nothing: the Windows app is built by app-build.yml. Runs on GitHub's Mac (Apple silicon) with the same pinned packages.
+# The tests on macOS (decisions.md: a Mac version, stage 1; README "Download for Mac"), then the Mac installer as on a Mac
+# without Homebrew. Publishes nothing: the Windows app is built by app-build.yml. Runs on GitHub's Mac (Apple silicon).
 name: tests-macos
 
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["app/**", "tools/**", "skills/**", "tests/**", ".github/workflows/tests-macos.yml"]
+    paths: ["app/**", "tools/**", "skills/**", "tests/**", "install-mac.sh", ".github/workflows/tests-macos.yml"]
   push:
     branches: [main, beta]
-    paths: ["app/**", "tools/**", "skills/**", "tests/**", ".github/workflows/tests-macos.yml"]
+    paths: ["app/**", "tools/**", "skills/**", "tests/**", "install-mac.sh", ".github/workflows/tests-macos.yml"]
 
 permissions:
   contents: read
@@ -33,5 +33,12 @@ jobs:
       - name: Tests (the Keychain ones use a test name, never real keys)
         run: python -m unittest discover tests
 
-      - name: The launcher starts the self-check
-        run: app/launchers/Podcaster.command --doctor || true   # informational: no Tesseract on this machine
+      - name: The installer (install-mac.sh --here), as on a Mac without Homebrew; then the self-check must pass
+        env:
+          PODCASTER_IGNORE_HOMEBREW: "1"   # Tesseract from conda-forge, as a user without Homebrew gets it
+          PODCASTER_NO_OPEN: "1"
+        run: |
+          bash install-mac.sh --here
+          test -d "$HOME/Applications/Podcaster.app"
+          codesign --verify --deep "$HOME/Applications/Podcaster.app"
+          app/launchers/Podcaster.command --doctor
