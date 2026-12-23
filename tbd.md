@@ -18,7 +18,7 @@ Updates we want to add, sorted by effort (trivial, small, medium, large) and, wi
 | M2 | **Class mode in the app** (2-4 files, one podcast): screens over `import-multi`, `prompt-multi`, `multi.py check`; no tool change | medium | **high** | The author's priority list (2026-12-22) |
 | M3 | **Periodic checklist runs by itself** (`checklists.md` section 2): a script that checks the links, the Gemini model and free tier, the Extras downloads, on a schedule | medium | medium | |
 | M4 | **CPU and GPU data online**, to match a PC to a local voice AI (if Gemini's free tier ends). The app now keeps this PC's data in `machine.json` | medium-large | medium, **high if the Gemini free tier ends** | Research first; downloads queued in `downloads.md` |
-| M5 | **Learn tag use from `playlist_enhancer`** (the author's other repo) and propose how Podcaster's tags could work | medium | low-medium | What to look for: tags in the audio file (ID3), or tags for sorting and search |
+| M5 | **Better tags** (the author, 2026-12-23): how tags are processed (today: a comma list typed per podcast, kept in `_app.json`, used only by the search) and how they are added (suggested from the article, picked from tags already used, kept in the audio file as ID3). First learn from `playlist_enhancer` (the author's other repo) and propose a design | medium | low | The author's go on the design |
 | M6 | Local claim check (MiniCheck or AlignScore: a wrong claim in plain words) | medium | low | A download (0.5-3 GB): the author's go |
 | M7 | Paragraphs without first-line indents (block paragraphs) need a spacing-based rule in `clean_text.py` | medium | low | A book that needs it |
 | M8 | Study aids from the same script: quiz, flashcards (Anki), one-page summary PDF | medium | low | |

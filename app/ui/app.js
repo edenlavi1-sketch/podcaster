@@ -604,6 +604,7 @@ const S = { settings: {}, keys: [], works: [], extras: [], plan: [], route: HASH
 async function refresh() {
   const st = await api("/api/state");
   Object.assign(S, { settings: st.settings, keys: st.keys, keyUsage: st.key_usage || [], works: st.works, extras: st.extras, plan: st.plan, layout: st.layout,
+    channel: st.channel || "release", beta: !!st.beta,   // beta: features still in beta (the modes) are shown
     folders: st.folders, drive: st.drive, phone: st.phone });
   if (!S.voices) { try { S.voices = await api("/api/voices"); } catch { S.voices = { voices: [], featured: 8 }; } }
   setLang(st.settings.ui_lang); setTheme(st.settings.theme);

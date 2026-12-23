@@ -986,6 +986,25 @@ def app_version() -> str:
         return ""
 
 
+def build_channel() -> str:
+    """The channel this build came from ("release" or "beta", written by app/build_app.py); "" in a repo checkout."""
+    try:
+        return json.loads((appenv.ROOT / "build-info.json").read_text(encoding="utf-8")).get("channel") or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def update_channel() -> str:
+    """Where updates come from: the user's choice in Settings, else the channel this build came from (a beta installer
+    stays on beta), else release."""
+    return store.load().get("update_channel") or build_channel() or "release"
+
+
+def beta_features() -> bool:
+    """Features still in beta (the modes, 2026-12-23) show on the beta channel; PODCASTER_BETA=1 shows them in a dev copy."""
+    return update_channel() == "beta" or os.environ.get("PODCASTER_BETA") == "1"
+
+
 def version_key(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", v or ""))
 
@@ -1885,6 +1904,7 @@ def make_handler(app: App):
                                            "phone": app.phone_url,
                                            "works": app.works(), "app_dir": str(appenv.ROOT),
                                            "job": app.current.state(10**9) if app.current else None,
+                                           "channel": update_channel(), "beta": beta_features(),
                                            "download": (app.download.state(10**9) | {"progress": download_progress(app.download)}
                                                         if app.download else None),
                                            "bin": len(bin_items(app.output())),
