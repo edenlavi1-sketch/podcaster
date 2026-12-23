@@ -114,9 +114,14 @@ jobs:
           $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
           New-Item -ItemType Directory -Force vpk | Out-Null
           # the previous installer release, so vpk can make a small delta update (there is none before the first one)
+          # beta: its own channel, pre-releases included. Lists of two or none only: a one-item list would be splatted letter
+          # by letter (see the publish step)
           $chan = if ($env:CHANNEL -eq "beta") { @("--channel", "beta") } else { @() }
-          $pre = if ($env:CHANNEL -eq "beta") { @("--pre") } else { @() }
-          vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN -o vpk @chan @pre
+          if ($env:CHANNEL -eq "beta") {
+            vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN -o vpk --channel beta --pre
+          } else {
+            vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN -o vpk
+          }
           "vpk download exit code: $LASTEXITCODE (not 0 is normal before the first installer release)"
           # PodcasterApp: the installer's own folder (%LOCALAPPDATA%\PodcasterApp), apart from the data in %LOCALAPPDATA%\Podcaster
           vpk pack -u PodcasterApp -v $env:VERSION -p dist\Podcaster -e Podcaster.exe -i app\launchers\podcaster.ico `
@@ -149,10 +154,17 @@ jobs:
           $files = @("dist\$env:SETUP_NAME", "dist\$env:ZIP_NAME")
           $files += (Get-ChildItem vpk -Filter "*$env:VERSION*.nupkg").FullName
           $files += (Get-ChildItem vpk -Filter "*.json").FullName
+          $files = @($files | Where-Object { $_ })   # a filter that matched nothing adds an empty entry
           $files
-          # a beta is a pre-release, never "latest": the README's release links stay on the release
-          $kind = if ($env:CHANNEL -eq "beta") { @("--prerelease", "--latest=false") } else { @("--latest") }
-          gh release create $tag @files --target $env:GITHUB_SHA --title "Podcaster $tag" `
-            --notes-file app/release-notes.md --generate-notes @kind
+          # a beta is a pre-release, never "latest": the README's release links stay on the release. Written out, not splatted:
+          # PowerShell turns a one-item list into a string, and splatting a string passes it letter by letter (the 1.1.12
+          # build failed so: gh got "-", "-", "l", ...).
+          if ($env:CHANNEL -eq "beta") {
+            gh release create $tag @files --target $env:GITHUB_SHA --title "Podcaster $tag" `
+              --notes-file app/release-notes.md --generate-notes --prerelease --latest=false
+          } else {
+            gh release create $tag @files --target $env:GITHUB_SHA --title "Podcaster $tag" `
+              --notes-file app/release-notes.md --generate-notes --latest
+          }
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "Published ${tag}: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag" >> $env:GITHUB_STEP_SUMMARY
