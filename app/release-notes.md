@@ -4,6 +4,13 @@ This is a **beta**: new features arrive here first and may have rough edges. Bac
 Settings -> **Version and updates** -> **Updates from: Release**.
 
 - Everything in 1.2, on the beta update channel.
+- **The podcasts page** now says what Podcaster makes: a podcast, a lesson prep or a summary to read (it named only the
+  two-host podcast).
+- **Summary check:** a summary is checked as text to read: contractions, a question at the end and long sentences are no
+  longer counted. Arabic question marks and commas are read, a translated summary is marked as such, and a section for
+  a part the article doesn't have is a clear finding instead of an error.
+- **Network drops while the audio is made:** a lost connection or a slow answer is tried again (up to 5 times) instead
+  of stopping the audio step.
 
 ## What was new in 1.2
 

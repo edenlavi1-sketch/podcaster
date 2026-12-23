@@ -15,7 +15,7 @@ const COFFEE_URL = "";
 const WORDS = {
   en: {
     nav_home: "Podcasts", nav_settings: "Settings", save: "Save", cancel: "Cancel", job_log: "Details", back: "Back", next: "Next", skip: "Skip",
-    home_title: "Your podcasts", home_sub: "Turn a lesson file into a checked two-host podcast.",
+    home_title: "Your podcasts", home_sub: "Turn 1-4 lesson files into a checked podcast, a lesson prep or a summary to read.",
     no_works: "No podcasts yet. Start with a file above.",
     pill_text: "Text", pill_script: "Script", pill_ready: "Checked", pill_audio: "Audio",
     s1: "Text in", s2: "Write the script", s3: "Improve the script", s4: "Audio",
@@ -254,7 +254,7 @@ const WORDS = {
   },
   he: {
     nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
-    home_title: "הפודקאסטים שלך", home_sub: "קובץ של שיעור הופך לפודקאסט בדוק עם שני מנחים.",
+    home_title: "הפודקאסטים שלך", home_sub: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור או לסיכום לקריאה.",
     no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
     pill_text: "טקסט", pill_script: "תסריט", pill_ready: "נבדק", pill_audio: "שמע",
     s1: "הכנסת הטקסט", s2: "כתיבת התסריט", s3: "שיפור התסריט", s4: "שמע",
@@ -496,7 +496,7 @@ const WORDS = {
   },
   ar: {
     nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
-    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل ملف درس إلى بودكاست مُدقَّق بمقدّمَين اثنين.",
+    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة.",
     no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
     pill_text: "النص", pill_script: "النص الحواري", pill_ready: "مُدقَّق", pill_audio: "الصوت",
     s1: "إدخال النص", s2: "كتابة النص الحواري", s3: "تحسين النص الحواري", s4: "الصوت",

@@ -43,10 +43,12 @@ import argparse
 import base64
 import difflib
 import hashlib
+import http.client
 import importlib.util
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -260,6 +262,19 @@ def call(url: str, key: str, body: dict | None = None, tries: int = 5) -> dict:
                 time.sleep(wait)
                 continue
             sys.exit(f"Gemini API error {e.code}: {msg}")
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
+            # a dropped connection or a timeout (Wi-Fi gone for a moment, a slow answer): retried like a 5xx (tbd.md S6).
+            # A certificate error is not a passing problem (an HTTPS-inspecting antivirus, a wrong clock): it stops at once.
+            why = getattr(e, "reason", None) or e
+            if isinstance(why, ssl.SSLCertVerificationError):
+                sys.exit(f"Gemini API: secure connection refused ({why})")
+            if i + 1 < tries:
+                wait = 15 * (i + 1)
+                print(f"  network problem ({type(why).__name__}: {why}), retrying in {wait} s", flush=True)
+                time.sleep(wait)
+                continue
+            sys.exit(f"Gemini API: no connection after {tries} tries ({type(why).__name__}: {why}). Every finished request is "
+                     "cached: run the same command again (in the app: Try again) and it continues where it stopped.")
     sys.exit("Gemini API: out of retries")
 
 

@@ -703,10 +703,16 @@ SUMMARY_TAG = re.compile(r"\[B(\d+)\]")
 
 def cmd_check_summary(a, work: Path) -> int:
     """Step 6 check: summary/summary.txt = the main ideas of every batch, tagged [B1]..[Bn] ([B0] = opening line).
-    No new numbers or names beyond that batch's source, short, spoken style, no paragraph ending on a bare question."""
+    No new numbers or names beyond that batch's source, short, spoken style, no paragraph ending on a bare question.
+    --reading: a summary that is read, not heard (the app's Summary mode): the checks that only matter for the ear
+    (contractions, a bare question at the end, a sentence too long to follow by ear) are skipped.
+    A section for a batch the source doesn't have is an ERROR (not a traceback); Arabic punctuation is read as Latin; a
+    summary in another language than its source gets an info line (key phrases and quotes can't be compared)."""
+    reading = getattr(a, "reading", False)
     path = Path(a.file) if getattr(a, "file", None) else work / "summary" / "summary.txt"
-    txt = path.read_text(encoding="utf-8-sig")
+    txt = latin_punct(path.read_text(encoding="utf-8-sig"))   # Arabic "؟" and "،": the question and sentence checks read "?" ","
     marks = list(SUMMARY_TAG.finditer(txt))
+    batches = {b["batch"]: b["ids"] for b in load_batches(work)}
     pars = {p["id"]: p for p in load_paragraphs(work)}
     af = work / "allowed_names.txt"
     allowed = {l.strip().lower() for l in af.read_text(encoding="utf-8").splitlines() if l.strip()} if af.exists() else set()
@@ -714,6 +720,8 @@ def cmd_check_summary(a, work: Path) -> int:
     bad: list[str] = []
     warn: list[str] = []
     seen: list[int] = []
+    bodies: list[str] = []
+    sources: list[str] = []
     total = 0
     for k, m in enumerate(marks):
         n = int(m.group(1))
@@ -726,9 +734,14 @@ def cmd_check_summary(a, work: Path) -> int:
             if nn:
                 bad.append(f"B0: numbers in the opening: {nn}")
             continue
+        if n not in batches:
+            bad.append(f"B{n}: the source has no batch {n} (it has {', '.join(f'B{b}' for b in sorted(batches)) or 'none'}): "
+                       "write one section per batch")
+            continue
         seen.append(n)
-        ids = batch_ids(work, n)
-        src = " ".join(pars[i]["text"] for i in ids if i in pars)
+        src = " ".join(pars[i]["text"] for i in batches[n] if i in pars)
+        bodies.append(body)
+        sources.append(src)
         src_words = words_of(src)
         nn, nm = new_facts(src, body)
         nm = [x for x in nm if x.lower() not in allowed]
@@ -739,9 +752,9 @@ def cmd_check_summary(a, work: Path) -> int:
         limit = round(a.max_share * src_words)
         if words > limit:
             bad.append(f"B{n}: {words} words, over {a.max_share:.0%} of the batch ({limit}); keep only the main ideas")
-        if body.rstrip().endswith("?"):
+        if not reading and body.rstrip().endswith("?"):
             bad.append(f"B{n}: ends on a bare question (listeners cannot see the page)")
-        for s in L.sentences(body):
+        for s in [] if reading else L.sentences(body):
             if len(s.split()) > 35:
                 bad.append(f"B{n}: sentence of {len(s.split())} words is too long to follow by ear: \"{s[:50]}...\"")
         recs = work / "flow" / f"ideas_{n:02d}.txt"
@@ -758,17 +771,26 @@ def cmd_check_summary(a, work: Path) -> int:
     c = len(L.CONTRACTION.findall(re.sub(r"\{[^}]*\}|\[B\d+\]", " ", txt)))
     rate = 100 * c / max(1, total)
     english = is_english(txt)   # contractions are an English measure: Hebrew and Arabic have none to count
-    if rate < 1.0 and english:
+    if rate < 1.0 and english and not reading:
         bad.append(f"voice: {rate:.1f} contractions per 100 words (need 1.0 or more)")
-    print(f"summary: {total} words over {len(seen)} batch(es) (about {total / 215:.1f} min spoken); "
-          + (f"contractions {rate:.1f}/100" if english else
-             f"{'Hebrew' if is_hebrew(txt) else 'Arabic'}, no contraction count"))
+    if reading:
+        print(f"summary: {total} words over {len(seen)} batch(es), to read (about {total / 230:.1f} min)")
+    else:
+        print(f"summary: {total} words over {len(seen)} batch(es) (about {total / 215:.1f} min spoken); "
+              + (f"contractions {rate:.1f}/100" if english else
+                 f"{'Hebrew' if is_hebrew(txt) else 'Arabic'}, no contraction count"))
+    script, source = " ".join(bodies), " ".join(sources)
+    if script.strip() and source.strip() and translated(script, source):
+        print(f"info  translated: the summary is in {LANGUAGE_NAME.get(detect_language(script), detect_language(script))}, "
+              f"the source in {LANGUAGE_NAME.get(detect_language(source), detect_language(source))} (key phrases not "
+              "compared word for word; numbers written as words are not checked)")
     for x in bad:
         print("ERROR", x)
     for x in warn:
         print("WARN ", x)
     if not bad and not warn:
-        print("OK: main ideas only, nothing new invented, short, spoken style.")
+        print("OK: main ideas only, nothing new invented, short." if reading else
+              "OK: main ideas only, nothing new invented, short, spoken style.")
     return 1 if bad else 0
 
 
@@ -1802,6 +1824,8 @@ def main() -> None:
     cs.add_argument("work")
     cs.add_argument("--file")
     cs.add_argument("--max-share", type=float, default=0.12, help="a summary section may be this share of its batch")
+    cs.add_argument("--reading", action="store_true", help="a summary to read, not to hear: skip the checks that only "
+                    "matter for the ear (contractions, a bare question at the end, long sentences)")
     ct = sub.add_parser("check-terms", help="chapter-wide: each term explained where it is first heard, once; rare words never explained")
     ct.add_argument("work")
     ct.add_argument("--freq", help="word frequency list (default tools/common_words.txt; the full SymSpell "

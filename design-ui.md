@@ -1,7 +1,7 @@
 # Design: a desktop app (blueprint, 2026-12-20; nothing built yet)
 
 Branch `ui-blueprint`. Goal: someone who never opened a terminal downloads **one thing**, double-clicks it, and turns a lesson
-file into a checked two-host podcast. Everything the pipeline needs travels with it: Python, the tools, the prompts, Tesseract
+files into a checked podcast, a lesson prep or a summary to read. Everything the pipeline needs travels with it: Python, the tools, the prompts, Tesseract
 (`eng` + `heb`), ffmpeg. The only things the user brings are an AI chat (or a key) for the writing and a Gemini key for the audio.
 
 Same promise as the CLI: the code checks the script against the source; the UI only makes the steps clickable. The CLI stays.

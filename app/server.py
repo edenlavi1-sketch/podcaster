@@ -1058,7 +1058,7 @@ def improvement_request(check: dict, lang: str, kind: str = "single") -> str:
     """What the user pastes back into the same chat: the checker's findings and how to answer. KIND: single (today's
     dialogue), lesson (the combined dialogue of several files), summary (the written summary), ideas (a lesson's ideas)."""
     must = [i["text"] for i in check.get("items", []) if i["level"] == "ERROR"]
-    could = [i["text"] for i in check.get("items", []) if i["level"] == "WARN" and not i.get("speech")]   # not for a reader
+    could = [i["text"] for i in check.get("items", []) if i["level"] == "WARN" and not i.get("speech")]   # "speech": a check saved before --reading
     name = LANG_NAME.get(lang, "Hebrew")
     first = {
         "single": f"A script checker read the script you wrote and found {len(must) + len(could)} things to improve. Fix them, "
@@ -1168,8 +1168,6 @@ EXPLAINED_NOTE = {"en": "({}: {}. Explained by Podcaster; not in the text.)",
 EXPLAINED_MAX_WORDS = 40
 FENCE = re.compile(r"^[ \t]*```.*$", re.M)
 MARKUP = re.compile(r"\{(?:A[+=][^}]*|T:[^}]+|S:[^}]+|C:[^}]+)\}\s*")   # prepare_tts.py's marks: never shown to a reader
-# check-summary's findings that only matter for listening (a summary is read): a suggestion at most (the author, 2026-12-23)
-SPEECH_ONLY = re.compile(r"^(?:voice: .*contractions|B\d+: ends on a bare question|B\d+: sentence of \d+ words is too long to follow by ear)")
 LRM = "‎"   # around a number range in Hebrew and Arabic text, so "5-8" never shows as "8-5" (Arabic digits' bidi rules)
 PLACE_WORDS = {   # the places in the summary's language (the podcast language): "(page 8, paragraphs 5-8)"
     "en": {"page": "page {}", "par": "paragraph {}", "pars": "paragraphs {}-{}", "slide": "slide {}", "slides": "slides {}-{}",
@@ -1361,18 +1359,15 @@ def summary_notes(text: str, lang: str) -> list[str]:
 
 def source_findings(w: Path, text: str) -> list[dict]:
     """The app's own check of the source marks: every paragraph of [B1]...[Bn] ends with one, and every cited paragraph is
-    in the text. A should-fix finding each (the same list as check-summary's)."""
+    in the text. A should-fix finding each (the same list as check-summary's). A section for a batch the source doesn't
+    have is check-summary's own ERROR (changes-needed-in-code.md F, done)."""
     known = {p.get("id") for p in _json(w / "clean" / "paragraphs.json", []) if isinstance(p, dict)}
-    batches = summary_batches(w)
     out, sec, k = [], None, 0
     for raw in text.splitlines():
         m = SUMMARY_TAG.match(raw)
         if m:
             sec, k = int(m.group(1)), 0
             raw = m.group(2)
-            if sec and sec not in batches:   # check-summary would stop with a traceback on it: left out of its copy
-                out.append({"level": "ERROR", "text": f"B{sec}: the source has no batch {sec} (it has "
-                            f"{', '.join(f'B{b}' for b in sorted(batches)) or 'none'}): write one section per batch"})
         line = raw.strip()
         for term, expl in EXPLAINED.findall(line) if sec is not None else []:   # an added explanation: short, no figures
             where = f"B{sec}: the explanation of \"{term or '?'}\""
@@ -1399,37 +1394,13 @@ def source_findings(w: Path, text: str) -> list[dict]:
     return out
 
 
-def summary_batches(w: Path) -> set[int]:
-    """The batch numbers of the source (flow/batches.json)."""
-    return {b.get("batch") for b in _json(w / "flow" / "batches.json", []) if isinstance(b, dict)}
-
-
 def summary_check_copy(f: Path) -> Path:
     """The summary without its [src: Pn] marks (check-summary would take the paragraph numbers for new numbers) and its
-    [explained: ...] marks (not the source's, so not checked as new facts): NAME.checked.txt next to it. A section for a batch the source doesn't have is left out of the copy:
-    check-summary stops with a traceback on it (changes-needed-in-code.md F); source_findings reports it instead."""
-    batches = summary_batches(f.parent.parent)
-    keep, lines = True, []
-    for raw in _read(f).splitlines():
-        m = SUMMARY_TAG.match(raw)
-        if m:
-            keep = int(m.group(1)) == 0 or int(m.group(1)) in batches
-        if keep:
-            lines.append(EXPLAINED.sub("", SRC_MARK.sub("", raw)))   # an added explanation is not the source's: never checked as one
+    [explained: ...] marks (not the source's, so not checked as new facts): NAME.checked.txt next to it."""
+    lines = [EXPLAINED.sub("", SRC_MARK.sub("", raw)) for raw in _read(f).splitlines()]   # an added explanation: never the source's
     out = f.with_name(f.stem + ".checked.txt")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out
-
-
-def reading_levels(check: dict) -> None:
-    """A summary is read: check-summary's findings that only matter for the ear (contractions, a bare question at the end,
-    a sentence too long to follow by ear) are suggestions, never must-fix; they are marked "speech" and left out of the
-    request to the chat."""
-    for i in check.get("items", []):
-        if SPEECH_ONLY.match(i["text"]):
-            i["level"], i["speech"] = "WARN", True
-    check["errors"] = sum(i["level"] == "ERROR" for i in check.get("items", []))
-    check["warnings"] = sum(i["level"] == "WARN" for i in check.get("items", []))
 
 
 def summary_finish(app: "App", w: Path) -> None:
@@ -1883,17 +1854,18 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         """The script's check: flow.py check-dialogue, multi.py check (a lesson), flow.py check-summary (a summary)."""
         if kind == "lesson":
             return tools("multi.py", "check", w, "--stage", "dialogue", "--file", app.dialogue_file(w))
-        if kind == "summary":   # a copy without the [src: Pn] marks; the default --max-share 0.12 (flow-step6-summary.md)
-            return tools("flow.py", "check-summary", w, "--file", summary_check_copy(app.dialogue_file(w)))
+        if kind == "summary":   # a copy without the [src: Pn] marks; the default --max-share 0.12 (flow-step6-summary.md);
+            # --reading: a summary is read, so the checks that only matter for the ear are skipped (the author, 2026-12-23)
+            return tools("flow.py", "check-summary", w, "--file", summary_check_copy(app.dialogue_file(w)), "--reading")
         return tools("flow.py", "check-dialogue", w)
     def record_check(job: "Job") -> None:
         """The check's findings go in the podcast's notes. The check exits 1 when it finds must-fix items: that is its
         result, not a failure, so the job counts as done (reported twice, 2026-12-23: the page said "Something went wrong
         while checking the script" over a list of findings). A crash (a Python traceback) stays a failure."""
         check = parse_check(job.lines)
-        if kind == "summary":   # a summary is read: what only matters for the ear is a suggestion at most; the source marks
+        if kind == "summary":   # the source marks, checked by the app
             check["items"] += source_findings(w, _read(app.dialogue_file(w)))
-            reading_levels(check)
+            check["warnings"] = sum(i["level"] == "WARN" for i in check["items"])
         mark_repeats(check, meta(w).get("check"))   # findings still there after the chat's last fix (the loop, 2026-12-23)
         set_meta(w, check={**check, "script_mtime": app.dialogue_file(w).stat().st_mtime})
         crashed = any(line.startswith("Traceback (most recent call last)") for line in job.lines)

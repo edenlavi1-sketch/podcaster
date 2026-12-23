@@ -27,9 +27,7 @@ numbers (`run_pipeline.py`), and `skills/flow-step7-dialogue.md` / `multi-source
 | 5 | D: OCR review with the doubtful words marked on the page (the screen itself is built without it, 2026-12-23) | low | small for English scans, medium for Hebrew (a second OCR pass) | `ocr_pdf.py`; `pdf_text_layer.py` for Hebrew | the author's go |
 | 6 | B: check results as data (`--json`) | low: only if reading the printed check breaks | small | `flow.py`, `multi.py` | nothing broken yet |
 | 7 | E: keep the audio request in flight when the app closes (Gemini background mode) | low: one request a closing at most | small, plus one test request | `render_gemini.py` | the author's go (a test request) |
-| 8 | F: `check-summary` stops with a traceback on a section for a batch the source doesn't have | medium: the app works around it | small | `flow.py` | the author's go |
-| 9 | G: `check-summary` for a summary that is read, and a translated one (`--reading`, Arabic punctuation, a "translated" line) | medium: the Summary mode (beta) | small | `flow.py` | the author's go |
-| 10 | H: pages for text PDFs and Hebrew PDFs, so a summary paragraph says "(page 8, paragraph 5)" for them too | low-medium | small-medium | `pdf_import.py`, `pdf_text_layer.py`, `import_text.py` | the author's go |
+| 8 | H: pages for text PDFs and Hebrew PDFs, so a summary paragraph says "(page 8, paragraph 5)" for them too | low-medium | small-medium | `pdf_import.py`, `pdf_text_layer.py`, `import_text.py` | the author's go |
 
 ---
 
@@ -167,12 +165,16 @@ the cache, so only the rest is sent. The request that was running is lost, thoug
   agents; TTS is not mentioned, 2026-12).
 
 ## F. `check-summary` stops on a section for a batch the source doesn't have (found 2026-12-23, the Summary mode)
+**Done (beta 1.3):** an `ERROR B{n}: the source has no batch {n} (it has ...)`, the other sections still checked; the app's
+workaround (leaving the section out of its copy, its own ERROR) is removed.
 `tools/flow.py` `cmd_check_summary` (~730): `ids = batch_ids(work, n)` raises `StopIteration` (a traceback, exit 1) when the
 summary has `[B2]` and the source has one batch. Found in a real run of the app's Summary mode. Change: catch it, add
 `ERROR B{n}: the source has no batch {n}` and go on to the next section. Until then the app leaves such a section out of
 the copy it checks and reports it itself as must-fix (`app/server.py` `summary_check_copy`, `source_findings`). Small.
 
 ## G. `check-summary` for a summary that is read, and for a translated one (the Summary mode, 2026-12-23)
+**Done (beta 1.3):** `latin_punct` on the summary, an `info  translated: ...` line, and `--reading` (the app passes it and no
+longer lowers the speech-only findings). Left: reading Hebrew and Arabic number words (also for `check-dialogue`).
 The app's Summary mode is a short WRITTEN summary (the author's correction, 2026-12-23), in the podcast language, so often
 translated (a Hebrew summary of an English article). What `check-summary` does with that today:
 - Copes: names spelled in another alphabet are skipped (`new_facts`), key phrases are skipped when the language differs
@@ -215,7 +217,7 @@ Small to medium (three tools and their tests).
 | Daily limit: finish tomorrow by itself | `render_gemini.py` already stops with a clear "daily limit" error (`DailyLimit`, ~251, with Google's "retry in") and caches every finished request, so a run the next day only makes what's missing |
 | Phone remote (QR code, home Wi-Fi) | the server listens on the network too, with the token |
 | Class mode (2-4 files, one podcast) | `run_pipeline.py import-multi`, `prompt-multi`, `multi.py check` exist (built in the app as "Lesson prep", beta, 2026-12-23: a scan or Hebrew PDF is read by `pdf_text_layer.py` first, and the files go through a staging folder because `import-multi` refuses files inside the class folder) |
-| The modes' Summary (a written summary to read) | the prompt is built in the app from `skills/flow-step6-summary.md`; `flow.py check-summary --file` checks it (see F, G, H for what would make it better) |
+| The modes' Summary (a written summary to read) | the prompt is built in the app from `skills/flow-step6-summary.md`; `flow.py check-summary --file` checks it with `--reading` (see H for what would make it better) |
 | Courses, tags, search, listened marks | the app's own notes (`_app.json`) |
 | Choosing the two voices | `run_pipeline.py dialogue --voice-a/--voice-b` exist |
 | Problem reports through the Google Form | `app/` only (`google-form-setup.md`, the last section) |

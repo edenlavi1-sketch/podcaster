@@ -131,6 +131,46 @@ class Files(unittest.TestCase):
         (w / "summary" / "summary.txt").write_text(bad, encoding="utf-8")
         self.assertEqual(f.cmd_check_summary(Namespace(file=None, max_share=0.5), w), 1)
 
+    def summary_work(self, text):
+        w = self.make_work([(1, "Social workers are rare, said Doel in 2010. " * 12)])
+        (w / "flow" / "batches.json").write_text('[{"batch":1,"ids":[1],"words":120,"sections":["a"]}]', encoding="utf-8")
+        (w / "summary").mkdir()
+        (w / "summary" / "summary.txt").write_text(text, encoding="utf-8")
+        return w
+
+    def test_summary_section_for_a_missing_batch_is_an_error_not_a_traceback(self):
+        w = self.summary_work("[B1] It's rare, said Doel in 2010. We'd say that's the idea.\n[B2] It's rare again, we'd say.\n")
+        code, out = run_quiet(f.cmd_check_summary, Namespace(file=None, max_share=0.5), w)
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR B2: the source has no batch 2 (it has B1): write one section per batch", out)
+        self.assertIn("over 1 batch(es)", out)   # B1 still checked
+
+    def test_summary_to_read_skips_what_only_matters_for_the_ear(self):
+        long = " ".join(["word"] * 36)
+        w = self.summary_work(f"[B1] Social workers are rare, said Doel in 2010. {long}. Is that odd?\n")
+        code, out = run_quiet(f.cmd_check_summary, Namespace(file=None, max_share=0.9), w)
+        self.assertEqual(code, 1)
+        for x in ("contractions per 100 words", "ends on a bare question", "too long to follow by ear"):
+            self.assertIn(x, out)
+        code, out = run_quiet(f.cmd_check_summary, Namespace(file=None, max_share=0.9, reading=True), w)
+        self.assertEqual(code, 0, out)
+        self.assertIn("to read", out)
+        for x in ("contractions", "bare question", "by ear"):
+            self.assertNotIn(x, out)
+        w = self.summary_work("[B1] Social workers are rare, said Doel in 2010. There are 5000 of them.\n")
+        code, out = run_quiet(f.cmd_check_summary, Namespace(file=None, max_share=0.9, reading=True), w)
+        self.assertEqual(code, 1)   # new facts are still checked
+        self.assertIn("NEW NUMBER", out)
+
+    def test_summary_arabic_question_mark_and_translation_line(self):
+        w = self.summary_work("[B1] الأخصائيون الاجتماعيون قليلون، لماذا؟\n")
+        code, out = run_quiet(f.cmd_check_summary, Namespace(file=None, max_share=0.9), w)
+        self.assertEqual(code, 1)
+        self.assertIn("ends on a bare question", out)   # "؟" read as "?"
+        self.assertIn("info  translated: the summary is in Arabic, the source in English", out)
+        code, out = run_quiet(f.cmd_check_summary, Namespace(file=None, max_share=0.9, reading=True), w)
+        self.assertEqual(code, 0, out)
+
 
 def run_quiet(fn, *args):
     """Call a cmd_* function, return (exit code, printed text)."""

@@ -1665,15 +1665,14 @@ class ModeHelpers(unittest.TestCase):
         found = server.source_findings(w, text)
         self.assertEqual([f["text"] for f in found], ["B1: paragraph 2 has no [src: Pn] mark (where in the source it came from)",
                                                       "B1: paragraph 3 cites P7, not in the text",
-                                                      "B2: paragraph 1 has a [src: ] mark with no paragraph number",
-                                                      "B3: the source has no batch 3 (it has B1, B2): write one section per batch"])
-        self.assertEqual([f["level"] for f in found], ["WARN", "WARN", "WARN", "ERROR"])   # a section with no source: must-fix
+                                                      "B2: paragraph 1 has a [src: ] mark with no paragraph number"])
+        self.assertEqual([f["level"] for f in found], ["WARN", "WARN", "WARN"])   # a section with no batch: check-summary's ERROR
         (w / "summary").mkdir()
         f = w / "summary" / "summary.txt"
         f.write_text(text, encoding="utf-8")
         copy = server.summary_check_copy(f).read_text(encoding="utf-8")
         self.assertNotIn("[src", copy)
-        self.assertNotIn("[B3]", copy)   # check-summary stops with a traceback on a batch that doesn't exist
+        self.assertIn("[B3]", copy)   # check-summary reports a batch that doesn't exist itself (F)
         self.assertEqual(server.src_ids("P12, P13-P15"), [12, 13, 14, 15])
 
     def test_added_explanations_are_marked_as_podcasters(self):
@@ -1705,13 +1704,10 @@ class ModeHelpers(unittest.TestCase):
         self.assertNotIn("explained", copy)   # never checked as the source's facts
         self.assertIn("The author uses attachment theory to read the case.", copy)
 
-    def test_only_what_matters_for_the_ear_is_lowered(self):
-        check = server.parse_check(["ERROR voice: 0.2 contractions per 100 words (need 1.0 or more)",
-                                    "ERROR B1: ends on a bare question (listeners cannot see the page)",
+    def test_a_check_saved_before_reading_mode_keeps_ear_findings_out_of_the_request(self):
+        check = server.parse_check(["WARN voice: 0.2 contractions per 100 words (need 1.0 or more)",
                                     "ERROR B2: NEW NUMBER(S) not in that batch's source: ['40']"])
-        server.reading_levels(check)
-        self.assertEqual((check["errors"], check["warnings"]), (1, 2))
-        self.assertEqual([i.get("speech", False) for i in check["items"]], [True, True, False])
+        check["items"][0]["speech"] = True   # how the app marked them until check-summary --reading
         request = server.improvement_request(check, "he", "summary")
         self.assertIn("NEW NUMBER", request)
         self.assertNotIn("contractions", request)   # not asked of a summary that is read

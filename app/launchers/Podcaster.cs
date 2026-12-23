@@ -16,7 +16,7 @@ using System.Text;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Podcaster")]
-[assembly: AssemblyDescription("Turns a lesson file into a checked two-host podcast")]
+[assembly: AssemblyDescription("Turns lesson files into checked podcasts and summaries")]
 [assembly: AssemblyProduct("Podcaster")]
 [assembly: AssemblyCopyright("Podcaster contributors, open source")]
 [assembly: AssemblyVersion("0.1.0.0")]

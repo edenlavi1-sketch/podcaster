@@ -213,6 +213,40 @@ class DailyLimit(unittest.TestCase):
         self.assertIn("19h32m2s", str(cm2.exception))
         sl.assert_not_called()
 
+    def test_network_drops_and_timeouts_are_retried(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        answers = [urllib.error.URLError(OSError("getaddrinfo failed")), TimeoutError("timed out"),
+                   ConnectionResetError("reset"), mock.MagicMock()]
+        answers[-1].__enter__.return_value = io.BytesIO(b'{"ok": 1}')
+        with mock.patch.object(G.urllib.request, "urlopen", side_effect=answers) as op, \
+                mock.patch.object(G.time, "sleep") as sl, mock.patch("sys.stdout", new=io.StringIO()) as out:
+            self.assertEqual(G.call("https://example.invalid/x", "k", {}), {"ok": 1})
+        self.assertEqual(op.call_count, 4)
+        self.assertEqual([c.args[0] for c in sl.call_args_list], [15, 30, 45])
+        self.assertIn("network problem", out.getvalue())
+
+    def test_network_gives_up_with_a_clear_message_and_certificates_stop_at_once(self):
+        import io
+        import ssl
+        import urllib.error
+        from unittest import mock
+        with mock.patch.object(G.urllib.request, "urlopen", side_effect=TimeoutError("timed out")) as op, \
+                mock.patch.object(G.time, "sleep"), mock.patch("sys.stdout", new=io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                G.call("https://example.invalid/x", "k", {}, tries=3)
+        self.assertEqual(op.call_count, 3)
+        self.assertIn("no connection after 3 tries", str(cm.exception))
+        self.assertIn("continues where it stopped", str(cm.exception))
+        bad = urllib.error.URLError(ssl.SSLCertVerificationError("certificate verify failed"))
+        with mock.patch.object(G.urllib.request, "urlopen", side_effect=bad) as op, mock.patch.object(G.time, "sleep") as sl:
+            with self.assertRaises(SystemExit) as cm:
+                G.call("https://example.invalid/x", "k", {})
+        self.assertEqual(op.call_count, 1)
+        sl.assert_not_called()
+        self.assertIn("secure connection refused", str(cm.exception))
+
     def test_pool_moves_to_the_next_key_at_the_daily_cap(self):
         from unittest import mock
         used = []
