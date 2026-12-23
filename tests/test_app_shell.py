@@ -338,5 +338,28 @@ class BuildHelpers(unittest.TestCase):
                                    "tessdata/heb.traineddata", "tesseract.exe"])
 
 
+class DoctorPython(unittest.TestCase):
+    """The self-check's probes run where the tools' packages are (reported bug, 2026-12-23: a repo checkout started with a
+    Python that never runs a tool was reported as missing every package)."""
+
+    def test_app_folder_uses_its_own_python(self):
+        sys.path.insert(0, str(APP))
+        main = _load("main")
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "python").mkdir()
+            (root / "python" / "python.exe").write_text("")
+            self.assertEqual(main.probe_python(root), [str(root / "python" / "python.exe")])
+
+    def test_repo_checkout_uses_the_tools_packages_through_uv(self):
+        sys.path.insert(0, str(APP))
+        cmd = _load("main").probe_python(APP.parent)
+        self.assertEqual(cmd[:3], ["uv", "run", "--no-project"])
+        self.assertEqual(cmd[-1], "python")
+        withs = [cmd[i + 1] for i, x in enumerate(cmd) if x == "--with"]
+        self.assertEqual(withs, ["pymupdf", "opencv-python-headless", "numpy", "symspellpy", "python-docx", "lxml",
+                                 "imageio-ffmpeg"])     # app/requirements-app.txt, unpinned, without velopack
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -67,6 +67,19 @@ print("OK" if r.returncode == 0 and "Hello" in words else f"FAIL exit {r.returnc
 SAMPLE = f"## {SHALOM}\nA first short paragraph for the self-check, {SHALOM}.\n\nA second paragraph.\n"
 
 
+def probe_python(root: Path = appenv.ROOT) -> list[str]:
+    """The Python the probes run in. The app folder: its own Python, which holds the tools' packages. A repo checkout: the
+    tools start through `uv run`, which gives each the packages in its `# dependencies` header, so the probes get the
+    same packages the same way (app/requirements-app.txt's names, unpinned: uv's cache serves what the tools already got)
+    instead of being checked in whatever Python started the app (reported bug, 2026-12-23: every package "MISSING" in a
+    system Python that never runs a tool)."""
+    if appenv.layout(root)["python"]:
+        return [appenv.python_exe(root)]
+    names = [ln.split("==")[0].strip() for ln in (root / "app" / "requirements-app.txt").read_text(encoding="utf-8").splitlines()
+             if ln.strip() and not ln.startswith("#") and ln.split("==")[0].strip() not in ("velopack", "typing_extensions")]
+    return ["uv", "run", "--no-project", "--quiet", *[x for n in names for x in ("--with", n)], "python"]
+
+
 def run(cmd: list[str], env: dict, cwd: str | None = None) -> tuple[int, str]:
     try:
         r = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, timeout=300)
@@ -119,7 +132,7 @@ def doctor() -> tuple[bool, list[str]]:
     lay = appenv.layout()
     env = appenv.tool_env()
     lines = [f"Podcaster self-check, app folder {lay['root']}",
-             f"layout: {'app folder' if lay['python'] else 'repo checkout (current Python, real uv)'}"]
+             f"layout: {'app folder' if lay['python'] else 'repo checkout (the packages through uv run, as the tools get them)'}"]
     ok = True
 
     def check(key: str, good: bool, detail: str) -> None:
@@ -130,7 +143,7 @@ def doctor() -> tuple[bool, list[str]]:
             sys.stdout.buffer.write((lines[-1] + "\n").encode("utf-8"))
             sys.stdout.flush()
 
-    code, out = run([appenv.python_exe(), "-c", PACKAGES], env)
+    code, out = run([*probe_python(), "-c", PACKAGES], env)
     try:
         info = json.loads(out.splitlines()[-1])
     except (ValueError, IndexError):
@@ -157,7 +170,7 @@ def doctor() -> tuple[bool, list[str]]:
     with tempfile.TemporaryDirectory(prefix="podcaster-doctor-") as tmp:
         t = Path(tmp)
         if tess_ok and "pymupdf" not in missing:
-            code, out = run([appenv.python_exe(), "-c", OCR_PROBE, str(t / "ocr.png"), tess], env)
+            code, out = run([*probe_python(), "-c", OCR_PROBE, str(t / "ocr.png"), tess], env)
             check("ocr", code == 0 and out.endswith("OK"), out[-300:])
         else:
             check("ocr", False, "needs Tesseract and PyMuPDF")
@@ -188,7 +201,7 @@ def doctor() -> tuple[bool, list[str]]:
             for key, family, var, backend in (("crisperwhisper", "crisperwhisper", "CRISPERWHISPER_MODEL", "vulkan"),
                                               ("canary", "canary_asr", "CANARY_MODEL", "cpu")):
                 if key in keys:
-                    code, out = run([appenv.python_exe(), "-c", ASR_PROBE, str(wav), cli, family, env[var], backend], env)
+                    code, out = run([*probe_python(), "-c", ASR_PROBE, str(wav), cli, family, env[var], backend], env)
                     heard = out.lower()
                     check(key, "podcast" in heard and "lonel" in heard,
                           f"heard: {out.splitlines()[-1][:120] if out else 'nothing'}")

@@ -33,7 +33,7 @@ import store  # noqa: E402
 
 UI = HERE / "ui"
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0   # CREATE_NO_WINDOW: no console windows popping up
-SOURCE_KINDS = (".pdf", ".docx", ".txt")
+SOURCE_KINDS = (".pdf", ".docx", ".pptx", ".txt")
 MAX_LINES = 5000
 
 
@@ -125,7 +125,7 @@ class App:
 
     def dialogue_file(self, w: Path) -> Path:
         lang = store.load()["podcast_lang"]
-        return w / "dialogue" / ("dialogue_he.txt" if lang == "he" else "dialogue.txt")
+        return w / "dialogue" / DIALOGUE_FILE.get(lang, DIALOGUE_FILE["he"])
 
     # ---- quick mode runs here, not in the page: it goes on while the page is closed
     def quick_next(self, w: Path) -> tuple[str, dict] | None:
@@ -144,7 +144,7 @@ class App:
             return None
         if not d["check"]:
             return ("check", {})
-        if (d["check"]["errors"] and not m.get("anyway")) or d["final"] or not store.keys():
+        if ((d["check"]["errors"] or d["check"].get("short")) and not m.get("anyway")) or d["final"] or not store.keys():
             return None
         if m.get("quota_until", 0) > time.time():
             return None
@@ -171,6 +171,11 @@ class App:
                 return
 
     def job_ended(self, job: "Job") -> None:
+        if job.title == "Making the audio":       # the day's requests per key (Settings)
+            keys = store.keys()
+            for key, (used, full) in zip(keys, requests_by_key(job.lines, len(keys))):
+                if used or full:
+                    usage_add(key, used, full)
         w_name = (job.where or {}).get("work")
         if not w_name:
             return
@@ -277,6 +282,7 @@ class App:
                 "check": m.get("check") if m.get("check", {}).get("script_mtime") == (dlg.stat().st_mtime if dlg.is_file() else None) else None,
                 "batches": len(list((w / "flow").glob("batch_*.source.md"))) if (w / "flow").is_dir() else 0,
                 "has_text": n_para > 0, "has_prompt": (w / "dialogue" / "prompt.md").is_file(),
+                "prompt_chars": len(full_prompt(w)) if (w / "dialogue" / "prompt.md").is_file() else 0,
                 "has_dialogue": dlg.is_file() and dlg.stat().st_size > 0, "audio": [a.name for a in audio],
                 "upload": upload[0].name if upload else None}
 
@@ -325,6 +331,61 @@ def quota_reset(text: str) -> float:
     now = time.time()
     day = now - now % 86400 + 8 * 3600
     return (day if day > now else day + 86400) + 300
+
+
+# ---------------------------------------------------------------- requests per key today (Settings, 2026-12-23)
+# Google doesn't say how many requests a key has left, so the app counts its own: every audio request render_gemini.py
+# prints ("[B1] 9 turns, 3,412 chars -> model"), and every voice sample. The day is Google's: it starts at midnight in
+# California (taken as 08:00 UTC, as quota_reset does). A daily-limit error marks the key as used up.
+FREE_DAILY = 10                      # free-tier audio requests a day per key's project (gemini-3.8-flash-tts, 2026-12)
+REQUEST_LINE = re.compile(r"^\[[^\]]*\] \d+ turns, \d+ chars -> ")
+SWITCH_LINE = re.compile(r"^\s*key (\d+) of \d+: daily limit reached, switching to key (\d+)")
+
+
+def quota_day(now: float | None = None) -> int:
+    return int(((time.time() if now is None else now) - 8 * 3600) // 86400)
+
+
+def key_id(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()[:12]    # the count file never holds a key
+
+
+def usage_load() -> dict:
+    try:
+        data = json.loads((store.settings_dir() / "usage.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    return data if data.get("day") == quota_day() else {"day": quota_day(), "keys": {}}
+
+
+def usage_add(key: str, used: int = 0, full: bool = False) -> None:
+    data = usage_load()
+    k = data["keys"].setdefault(key_id(key), {"used": 0, "full": False})
+    k["used"] = max(0, k["used"] + used)
+    k["full"] = k["full"] or full
+    (store.settings_dir() / "usage.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def requests_by_key(lines: list[str], n_keys: int) -> list[tuple[int, bool]]:
+    """(requests sent, daily limit reached) per key, from an audio job's output. A request refused for the daily limit is
+    sent again on the next key, so it counts there."""
+    used, full, i = [0] * max(1, n_keys), [False] * max(1, n_keys), 0
+    for line in lines:
+        if REQUEST_LINE.match(line):
+            used[i] += 1
+        elif m := SWITCH_LINE.match(line):
+            k, i = int(m.group(1)) - 1, min(int(m.group(2)) - 1, len(used) - 1)
+            full[k], used[k], used[i] = True, max(0, used[k] - 1), used[i] + 1
+        elif "daily request limit is used up" in line:
+            full[i], used[i] = True, max(0, used[i] - 1)
+    return list(zip(used, full))
+
+
+def key_usage(keys: list[str]) -> list[dict]:
+    """Per key, in order: requests used today, the free daily limit, used up or not."""
+    data = usage_load()["keys"]
+    return [{"used": data.get(key_id(k), {}).get("used", 0), "limit": FREE_DAILY,
+             "full": data.get(key_id(k), {}).get("full", False)} for k in keys]
 
 
 def notify(title: str, text: str) -> None:
@@ -405,7 +466,13 @@ def make_voice_sample(voice: str, lang: str, key: str) -> Path:
     spec.loader.exec_module(R)
     body = R.request_body(R.MODEL, [("A", SAMPLE_TEXT.get(lang, SAMPLE_TEXT["en"]), "calm, warm and relaxed")],
                           {"A": voice, "B": voice})
-    pcm = R.pcm_from_response(R.call(f"{R.API}/interactions", key, body))
+    try:
+        resp = R.call(f"{R.API}/interactions", key, body)
+    except R.DailyLimit:
+        usage_add(key, 0, True)
+        raise
+    usage_add(key, 1)
+    pcm = R.pcm_from_response(resp)
     out = store.settings_dir() / "voices" / f"{voice}-{lang}.wav"
     out.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(out), "wb") as f:
@@ -532,7 +599,7 @@ def set_meta(w: Path, **changes) -> dict:
 
 
 def source_preview(w: Path, limit: int = 6000) -> str:
-    """The imported text: source*.txt (a PDF's text) or, for .docx/.txt, the paragraphs the import made."""
+    """The imported text: source*.txt (a PDF's text) or, for .docx/.pptx/.txt, the paragraphs the import made."""
     src = next((w / n for n in ("source_he.txt", "source.txt") if (w / n).is_file()), None)
     if src:
         return src.read_text(encoding="utf-8", errors="replace")[:limit]
@@ -552,20 +619,37 @@ def source_preview(w: Path, limit: int = 6000) -> str:
     return "\n\n".join(out)[:limit]
 
 
-LANG_NAME = {"he": "Hebrew", "en": "English"}
-TITLE_LINE = re.compile(r"^\s*(?:\*\*|#+\s*)?\s*(?:TITLE|Title|title|כותרת|שם)\s*[:：]\s*(.+?)\s*(?:\*\*)?\s*$")
+# the tools' names (tools/flow.py DIALOGUE_FILE, LANGUAGE_NAME); Arabic added 2026-12-23, untested
+DIALOGUE_FILE = {"he": "dialogue_he.txt", "ar": "dialogue_ar.txt", "en": "dialogue.txt"}
+LANG_NAME = {"he": "Hebrew", "ar": "Arabic", "en": "English"}
+TITLE_LINE = re.compile(r"^\s*(?:\*\*|#+\s*)?\s*(?:TITLE|Title|title|כותרת|שם|العنوان|عنوان)\s*[:：]\s*(.+?)\s*(?:\*\*)?\s*$")
+
+
+def full_prompt(w: Path) -> str:
+    """What the chat gets: the tools' prompt (dialogue/prompt.md), the author's voice when on, the title request. The Copy
+    button and the "Save as a file" button give the same text."""
+    f = w / "dialogue" / "prompt.md"
+    text = f.read_text(encoding="utf-8") if f.is_file() else ""
+    if not text:
+        return ""
+    s = store.load()
+    return text + (voice_request() if s["author_voice"] else "") + title_request(s["podcast_lang"])
 
 
 def title_request(lang: str) -> str:
     """Added to the copied prompt: the chat names the podcast on its first line (the tools' prompt itself is unchanged)."""
     return (f"\n\n---\nOne more thing: on the very first line of your answer, before the script, write a short name for this "
             f"podcast in {LANG_NAME.get(lang, 'Hebrew')}: at most 6 words, without the characters / \\ : * ? \" < > |, "
-            f"in exactly this form:\nTITLE: <the name>\nThen the script, as asked above.\n")
+            f"in exactly this form:\nTITLE: <the name>\nThen the script, as asked above, all of it in "
+            f"{LANG_NAME.get(lang, 'Hebrew')} (whatever language the source is in).\n")
 
 
 VOICE_FILE = appenv.ROOT / "skills" / "author-voice.md"
 VOICE_PARTS = ("1", "2", "3", "6", "7", "8", "9")   # thinking, surface, core rules, delivery, blacklist, examples, self-check
 # (left out: 4 critical reading for study notes, 5 papers and emails: not for a podcast script)
+
+
+PROMPT_SKIP = re.compile(r"^<!-- prompt:skip\b.*?^<!-- /prompt:skip -->[ \t]*\n?", re.M | re.S)   # as tools/flow.py
 
 
 def voice_request() -> str:
@@ -575,6 +659,7 @@ def voice_request() -> str:
         text = VOICE_FILE.read_text(encoding="utf-8")
     except OSError:
         return ""
+    text = PROMPT_SKIP.sub("", text)     # notes on making and testing the audio: not for the writer (tools/flow.py prompt_view)
     parts = re.split(r"(?m)^(?=## )", text)
     keep = [p.strip() for p in parts if (m := re.match(r"## (\d+)\.", p)) and m.group(1) in VOICE_PARTS]
     if not keep:
@@ -614,14 +699,25 @@ def safe_filename(name: str, fallback: str = "podcast") -> str:
     return s
 
 
+# check-dialogue's length ERROR ("length: 301 words is about 1.6 min, outside 2.4-5.2 min")
+LENGTH_OUT = re.compile(r"^length: [\d,]+ words is about ([\d.]+) min, outside ([\d.]+)-([\d.]+) min")
+
+
 def parse_check(lines: list[str]) -> dict:
-    """flow.py check-dialogue's printout -> counts and the findings (each with its indented turn list)."""
+    """flow.py check-dialogue's printout -> counts and the findings (each with its indented turn list).
+    A script under the minimum length is not a must-fix error here (2026-12-23): the app warns once and lets the user make
+    the podcast anyway. It becomes a WARN with "short" set, and the result's "short" holds its minutes and the minimum."""
     items: list[dict] = []
+    short = None
     for raw in lines:
         if raw.startswith("$ ") or not raw.strip():
             continue
         m = re.match(r"^(ERROR|WARN)\b:?\s*(.*)$", raw)
-        if m:
+        s = LENGTH_OUT.match(m.group(2)) if m and m.group(1) == "ERROR" else None
+        if s and float(s.group(1)) < float(s.group(2)):
+            short = {"minutes": float(s.group(1)), "min": float(s.group(2))}
+            items.append({"level": "WARN", "text": m.group(2), "short": True})
+        elif m:
             items.append({"level": m.group(1), "text": m.group(2)})
         elif raw.startswith((" ", "\t")) and items:
             items[-1]["text"] += "\n" + raw.strip()
@@ -629,7 +725,7 @@ def parse_check(lines: list[str]) -> dict:
             items.append({"level": "info", "text": raw.strip()})
     found = [i for i in items if i["level"] in ("ERROR", "WARN")]
     return {"errors": sum(i["level"] == "ERROR" for i in found), "warnings": sum(i["level"] == "WARN" for i in found),
-            "items": found, "at": time.time()}
+            "items": found, "short": short, "at": time.time()}
 
 
 def improvement_request(check: dict, lang: str) -> str:
@@ -639,7 +735,10 @@ def improvement_request(check: dict, lang: str) -> str:
     out = [f"A script checker read the script you wrote and found {len(must) + len(could)} things to improve. Fix them, keep "
            f"everything else as it is, and send back the WHOLE corrected script in exactly the same format ([B0]... sections, "
            f"\"A:\" / \"B:\" turns, and the same {{...}} marks), in {LANG_NAME.get(lang, 'Hebrew')}. Keep the first line "
-           f"\"TITLE: ...\" as it is. \"turn N\" counts the turns from the top of the script (1 = the first turn)."]
+           f"\"TITLE: ...\" as it is. \"turn N\" counts the turns from the top of the script (1 = the first turn).",
+           "", "This request continues the conversation where you wrote the script: fix it from the article and the rules "
+           "you were given there. If this conversation has no earlier prompt with the article in it, say so in one line "
+           "and stop: the user has to send this request in the conversation that has the first prompt."]
     if must:
         out += ["", "Must fix:"] + [f"- {x}" for x in must]
     if could:
@@ -784,6 +883,9 @@ class Updates:
         threading.Thread(target=run, daemon=True).start()
         return dict(self.state)
 HEBREW_RUN = re.compile(r"[\u0590-\u05ff][\u0590-\u05ff\s\"'.,:;!?()-]{2,}")
+ARABIC_RUN = re.compile(r"[\u0600-\u06ff][\u0600-\u06ff\s\"'.,:;!?()-]{2,}")     # an Arabic lesson's or script's words
+SELF_CHECK = re.compile(r"^\[(?:ok|FAIL)\] \w+: ")   # a self-check line (app/main.py --doctor): never lesson text
+IDENTIFIER = re.compile(r"[A-Za-z_][\w.]{0,40}")      # a module name or a JSON key, not words
 QUOTED = re.compile(r"(?<!\w)(['\"“„])(?!<path>)[^'\"”\n]{3,}(['\"”])(?!\w)")   # not the apostrophe in "can't"
 
 
@@ -808,8 +910,13 @@ def scrub(line: str) -> str:
         rep = "<path>" + (f".{ext.group(1)}" if ext else "")
         line = line[:start] + rep + line[end:]
         pos = start + len(rep)
-    line = QUOTED.sub(r"\1[text]\2", line)
+    # in a self-check line the quoted names stay ("No module named 'cv2'", the startup probe's JSON keys), so a report says
+    # which module is missing (reported bug, 2026-12-23); anywhere else, and for quoted words, the quote is hidden
+    keep = bool(SELF_CHECK.match(line))
+    line = QUOTED.sub(lambda m: m.group(0) if keep and IDENTIFIER.fullmatch(m.group(0)[1:-1])
+                      else f"{m.group(1)}[text]{m.group(2)}", line)
     line = HEBREW_RUN.sub("[text]", line)
+    line = ARABIC_RUN.sub("[text]", line)
     return line[:300]
 
 
@@ -918,6 +1025,17 @@ def count_podcast(w: Path) -> None:
     post_form({cfg["field"]: "podcast"}, done=lambda: set_meta(w, counted=True))
 
 
+def send_request(text: str) -> bool:
+    """A request row (an idea, a wish, a missing feature): event "request" and the user's own words in the comment column
+    (shown to them before sending). Without a form it is kept on this PC (requests.jsonl beside the settings)."""
+    cfg = form_config()
+    if cfg.get("field") and cfg.get("comment_field") and post_form({cfg["field"]: "request", cfg["comment_field"]: text[:2000]}):
+        return True
+    with (store.settings_dir() / "requests.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"at": time.time(), "text": text[:2000]}, ensure_ascii=False) + "\n")
+    return False
+
+
 def send_rating(stars: float, comment: str) -> bool:
     """A rating row: event "rating", the stars (0.5-5), and the words the user typed (shown to them before sending)."""
     cfg = form_config()
@@ -956,8 +1074,13 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
     s = store.load()
     app.next_where = {"step": STEP_OF[action], "work": w.name}
     prompt = tools("run_pipeline.py", "prompt", "--work", w, "--language", s["podcast_lang"])
-    record_check = lambda job: set_meta(w, check={**parse_check(job.lines),   # noqa: E731
-                                                  "script_mtime": app.dialogue_file(w).stat().st_mtime})
+    def record_check(job: "Job") -> None:
+        """The check's findings go in the podcast's notes. The check exits 1 when it finds must-fix items: that is its
+        result, not a failure, so the job counts as done (reported twice, 2026-12-23: the page said "Something went wrong
+        while checking the script" over a list of findings). A crash (a Python traceback) stays a failure."""
+        set_meta(w, check={**parse_check(job.lines), "script_mtime": app.dialogue_file(w).stat().st_mtime})
+        if job.code == 1 and not any(line.startswith("Traceback (most recent call last)") for line in job.lines):
+            job.code = 0
     record_check.always = True   # the check exits 1 when it finds errors: record them anyway
     if action == "reuse_from":   # this upload is a file read before: take that podcast's processed article
         source = b.get("source", "")
@@ -1191,6 +1314,25 @@ def make_handler(app: App):
                     return self.send(403, {"error": "token"})
                 f = voice_sample_path(urllib.parse.unquote(p.rsplit("/", 1)[1]), store.load()["podcast_lang"])
                 return self.send_file(f, "audio/wav") if f else self.send(404, {"error": "no sample"})
+            m = re.fullmatch(r"/api/work/([^/]+)/prompt\.txt", p)
+            if m:   # a download link can't send headers either: the token comes in the address
+                if not app.token_ok(q.get("t", [""])[0]):
+                    return self.send(403, {"error": "token"})
+                w = app.work(urllib.parse.unquote(m.group(1)))
+                text = full_prompt(w)
+                if not text:
+                    return self.send(404, {"error": "no prompt yet"})
+                data = text.encode("utf-8-sig")      # with a BOM, so Notepad and every chat read the Hebrew right
+                fname = f"{safe_filename(meta(w).get('title') or w.name, 'podcast')} - prompt.txt"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Disposition", "attachment; filename=\"prompt.txt\"; filename*=UTF-8''"
+                                 + urllib.parse.quote(fname))
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if p.startswith("/api/audio/"):   # <audio> can't send headers: the token comes in the address
                 if not app.token_ok(q.get("t", [""])[0]):
                     return self.send(403, {"error": "token"})
@@ -1215,6 +1357,7 @@ def make_handler(app: App):
                     s = store.load()
                     import main as appmain
                     return self.send(200, {"settings": s, "keys": [store.masked(k) for k in store.keys()],
+                                           "key_usage": key_usage(store.keys()),
                                            "extras": extras.status(), "plan": appmain.plan(app.env()),
                                            "folders": store.output_choices(), "drive": drive_folder(),
                                            "phone": app.phone_url,
@@ -1245,11 +1388,7 @@ def make_handler(app: App):
                     return self.send(200, app.detail(app.work(urllib.parse.unquote(m.group(1)))))
                 m = re.fullmatch(r"/api/work/([^/]+)/prompt", p)
                 if m:
-                    f = app.work(urllib.parse.unquote(m.group(1))) / "dialogue" / "prompt.md"
-                    text = f.read_text(encoding="utf-8") if f.is_file() else ""
-                    s = store.load()
-                    voice = voice_request() if s["author_voice"] else ""
-                    return self.send(200, {"text": text + voice + title_request(s["podcast_lang"]) if text else ""})
+                    return self.send(200, {"text": full_prompt(app.work(urllib.parse.unquote(m.group(1))))})
                 m = re.fullmatch(r"/api/work/([^/]+)/improve", p)
                 if m:
                     w = app.work(urllib.parse.unquote(m.group(1)))
@@ -1302,6 +1441,11 @@ def make_handler(app: App):
                         except (SystemExit, Exception) as e:   # the tool's call exits on API errors
                             return self.send(502, {"error": f"sample failed: {str(e)[:200]}"})
                     return self.send(200, {"ok": True})
+                if p == "/api/request":   # the home page's request box: the user's words only
+                    text = (self.body().get("text") or "").strip()
+                    if not text:
+                        return self.send(400, {"error": "empty"})
+                    return self.send(200, {"sent": send_request(text)})
                 if p == "/api/phone":
                     if self.body().get("on"):
                         return self.send(200, {"url": app.phone_on()})
@@ -1385,7 +1529,7 @@ def make_handler(app: App):
         def upload(self):
             name = urllib.parse.unquote(self.headers.get("X-Filename", "lesson.txt"))
             if Path(name).suffix.lower() not in SOURCE_KINDS:
-                return self.send(400, {"error": "Use a .pdf, .docx or .txt file"})
+                return self.send(400, {"error": "Use a .pdf, .docx, .pptx or .txt file"})
             base = slug(name)
             w = app.output() / base
             k = 2
@@ -1461,8 +1605,18 @@ def make_handler(app: App):
                 set_meta(w, rating=stars, rating_comment=comment, rated_at=time.time())
                 return self.send(200, {"ok": True, "sent": send_rating(stars, comment)})
             if action == "delete":
-                if app.current and app.current.ended is None and app.current.cwd == w:
-                    raise RuntimeError("busy: a job of this podcast is running")
+                job = app.current
+                if job and job.ended is None and job.cwd == w:
+                    # an unfinished podcast whose step is running: with "stop", the step is stopped first (the page asks)
+                    if not (b.get("stop") and b.get("what") != "audio"):
+                        raise RuntimeError("busy: a job of this podcast is running")
+                    job.cancel()
+                    for _ in range(150):           # up to 15 s for the tool to end and let go of its files
+                        if job.ended is not None:
+                            break
+                        time.sleep(0.1)
+                    else:
+                        raise RuntimeError("busy: the running step did not stop; try again")
                 if b.get("what") == "audio":   # the audio only, to the bin: the podcast and its script stay
                     to_bin(app.output(), w, "audio")
                     return self.send(200, app.detail(w))

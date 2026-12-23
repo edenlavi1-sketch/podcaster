@@ -70,7 +70,7 @@ def save(changes: dict) -> dict:
     data.update({k: v for k, v in changes.items() if k in DEFAULTS})
     if data["ui_lang"] not in ("en", "he", "ar"):
         data["ui_lang"] = "en"
-    if data["podcast_lang"] not in ("he", "en"):
+    if data["podcast_lang"] not in ("he", "en", "ar"):     # ar: added 2026-12-23, untested
         data["podcast_lang"] = "he"
     data["count_podcasts"] = bool(data["count_podcasts"])
     data["quick_mode"] = bool(data["quick_mode"])

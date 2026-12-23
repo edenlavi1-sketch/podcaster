@@ -16,16 +16,16 @@ const WORDS = {
   en: {
     nav_home: "Podcasts", nav_settings: "Settings", save: "Save", cancel: "Cancel", job_log: "Details", back: "Back", next: "Next", skip: "Skip",
     home_title: "Your podcasts", home_sub: "Turn a lesson file into a checked two-host podcast.",
-    drop: "Drop a lesson file here (.pdf, .docx, .txt)", choose: "Choose a file", no_works: "No podcasts yet. Start with a file above.",
+    drop: "Drop a lesson file here (.pdf, .docx, .pptx, .txt)", choose: "Choose a file", no_works: "No podcasts yet. Start with a file above.",
     pill_text: "Text", pill_script: "Script", pill_ready: "Checked", pill_audio: "Audio",
     s1: "Text in", s2: "Write the script", s3: "Improve the script", s4: "Audio",
     st_todo: "Not started", st_done: "Done", st_attention: "Can be better", st_wait: "After the step before", st_running: "Working…",
-    pdf_pages: "Pages (e.g. 2-13; empty = all)", pdf_lang: "Language of the document", lang_he: "Hebrew", lang_en: "English",
+    pdf_pages: "Pages (e.g. 2-13; empty = all)", pdf_lang: "Language of the document", lang_he: "Hebrew", lang_en: "English", lang_ar: "Arabic (new)",
     pdf_repair: "Repair common OCR mistakes (recommended)", pdf_scan: "This PDF is a scan: its text will be read by OCR, which can take a few minutes.",
     pdf_hebrew_note: "Hebrew PDFs are read page by page by OCR (more reliable than their text layer).",
     import: "Import", paragraphs: (p, b) => `${p} paragraphs in ${b} part(s).`, show_text: "Show the text", hide_text: "Hide the text",
     open_folder: "Open folder",
-    copy_big: "Copy the prompt", copy_sub: "Then paste it into your AI chat and send it.",
+    copy_big: "Copy the prompt", copy_sub: "Then paste it into your AI chat and send it.", save_prompt: "Save as a file", save_sub: "Or save it and attach the file in the chat.", long_prompt: (n) => `This prompt is long (${n} characters): pasting can cut it short. Save it as a file and attach the file in the chat instead.`, no_paste: (n) => `This prompt is too long to paste (${n} characters; chats cut pasted text at 32,000). Save it as a file and attach the file in the chat.`, no_paste_btn: "Too long to paste: save it as a file",
     copied: "Copied. Paste it into the chat (Ctrl+V) and send.", chats: "Open a chat:",
     paste_answer: "Paste the AI's whole answer here", save_answer: "Save and check",
     script_saved: (n, title) => `Script saved: ${n} turns${title ? ` · “${title}”` : ""}.`, new_answer: "Paste a new answer instead",
@@ -33,7 +33,7 @@ const WORDS = {
     imp_ready: "Your script is ready: it passed every check.",
     imp_found: (n) => `We found ${n} way${n === 1 ? "" : "s"} to make your script better.`,
     imp_must: (m) => `${m} of them must be fixed before the audio.`, imp_optional: "All of them are optional: you can make the audio now.",
-    imp_copy: "Copy the improvement request", imp_how: "Paste it into the same chat, then paste the improved script below.",
+    imp_copy: "Copy the improvement request", imp_how: "Paste it into the same conversation as the first prompt, then paste the improved script below.", imp_same_chat: "Important: send this request in the same chat conversation where you sent the first prompt (pasted, or attached as a file), not in a new chat. Only that conversation has the article and the rules the script was written from.",
     imp_paste: "Paste the improved script here", imp_save: "Save and check again", imp_waiting: "The script is checked as soon as you save it.",
     check_again: "Check again",
     nokey: "Add a Gemini key first: it makes the voices.", add_key: "Add a key",
@@ -53,14 +53,15 @@ const WORDS = {
     rate_low: "What could be better? A few words help the author improve Podcaster.", rate_low_ph: "What was missing, wrong, or hard to follow?",
     rate_send: "Send", rate_skip: "Send without words", rate_sent_note: "Sent to the author: the stars and your words, nothing else.",
     rate_saved_note: "Saved on this PC (the author's form isn't set up yet).",
-    del_btn: "Delete…", del_title: "Delete", del_audio: "Delete the audio only",
+    req_title: "An idea or a request?", req_sub: "A feature you miss, a kind of file, a language, something that got in your way: write it here.", req_ph: "What would make Podcaster better for you?", req_send: "Send to the author", req_note: "Only these words are sent: no name, no files, no lesson text.", req_sent: "Sent. Thank you!",
+    del_btn: "Delete…", del_card: "Delete", del_confirm: (x) => `Delete "${x}"? It goes to the bin, where you can restore it.`, del_confirm_stop: (x) => `"${x}" is being made right now. Stop it and delete it? It goes to the bin, where you can restore it.`, del_title: "Delete", del_has: "This podcast so far (all of it goes to the bin):", del_stop: "Stop the running step and delete", del_check_n: (n) => `${n} to fix`, del_audio: "Delete the audio only",
     del_audio_sub: "The audio goes to the bin; the podcast and its script stay. Restore it from the bin, or make it again (that uses the day's requests again).",
     del_all: "Delete this podcast", del_all_sub: "The podcast goes to the bin, where it can be restored. The article's text is kept either way, so the same file next time isn't read again.",
     del_done: "Moved to the bin.", pill_sample: "Sample",
     q_name: "⚡ I trust you, Podcaster", q_steps: ["Reading", "Your AI chat", "Checking", "Audio", "Done"],
     q_reading: "Reading your file…", q_turn: "Your turn: copy the prompt, paste it into your AI chat and send it. Then paste its whole answer below.",
-    q_checking: "Checking the script…", q_fix: (m) => `The check found ${m} thing${m === 1 ? "" : "s"} that must be fixed. Copy this request into the same chat, then paste the new script below.`,
-    q_anyway: "Make the podcast anyway", q_key: "Last thing: the voices come from Google's Gemini, which needs your own free key.",
+    q_checking: "Checking the script…", q_fix: (m) => `The check found ${m} thing${m === 1 ? "" : "s"} that must be fixed. Copy this request into the same conversation as the first prompt, then paste the new script below.`,
+    q_anyway: "Make the podcast anyway", q_short: (m, lo) => `The script is shorter than the usual minimum: about ${m} min, where this text usually gets at least ${lo} min. A short podcast leaves ideas out. You can make it as it is, or ask the chat for a longer one.`, q_short_ok: "Make it as it is", q_short_more: "Copy a request for a longer script", short_note: (m, lo) => `Short script: about ${m} min (this text usually gets at least ${lo} min).`, q_key: "Last thing: the voices come from Google's Gemini, which needs your own free key.",
     q_audio: (min, req) => `Making the audio: about ${min} min of podcast, ${req} of today's ~10 free requests.`,
     show_steps: "Show every step", quick_on: "Turn on quick mode for this podcast",
     set_voice: "How the hosts think and talk", vs_author: "The author's voice (recommended)", vs_author_sub: "Direct, sorts the options, doubts every side including itself; calm and alive, never over-acted.", vs_plain: "Plain", vs_plain_sub: "Only the standard dialogue rules.", vs_note: "Kept for every podcast until you change it.",
@@ -100,11 +101,13 @@ const WORDS = {
     // settings
     set_title: "Settings", set_ui: "Language of the app's screens", set_podcast: "Language of the podcasts",
     set_podcast_note: "The podcasts stay in this language whatever the screens or the document are in.",
+    ar_untested: "Arabic podcasts are new and untested: no Arabic speaker has reviewed one yet. Please rate each Arabic podcast and say in a few words how the Arabic sounded (wording, pronunciation, voices). Your review decides what gets fixed.",
+    ar_rate_ask: "Arabic podcasts are new and untested: please rate this one and say how the Arabic sounded.",
     set_out: "Where your podcasts go", set_keys: "Gemini keys (for the voices)", keys_none: "No key yet.",
     key_free: "Free Google accounts can make the audio at no cost, within a daily limit: about 10 audio requests a day (Google's free tier; a 20-minute podcast takes about 5). A paid key lifts the limit.",
     key_guide: ["Open Google AI Studio and sign in with your Google account.", "Press “Create API key” (pick the project offered, or create one).",
       "Press “Copy” next to the new key, come back here and paste it below."],
-    key_video: "Watch how (1 min)", key_open: "Open Google AI Studio", key_paste: "Paste your key here", key_add: "Test and save",
+    key_video: "Watch how (1 min)", key_open: "Open Google AI Studio", key_paste: "Paste your key here", key_add: "Test and save", key_use: (u, l, p) => `${u} of ${l} requests used today (${p}%)`, key_use_full: "today's requests are used up (100%)", key_use_over: (u, l) => `${u} requests today (over the free ${l}: a paid key?)`, key_use_note: "Counted by Podcaster on this PC: requests made with the same key elsewhere aren't seen. The count starts again at midnight California time, when Google resets the limit.", key_add_more: "Test and save (additional key)", key_next: "Your key is saved. Press Next to go on; a second key is optional.",
     key_ok: "Your key works and is saved on this PC only (Windows Credential Manager).",
     key_bad: { invalid: "That key doesn't work: copy it again, whole.", region: "Gemini isn't available in your country for this key.",
       offline: "No internet connection.", other: "The key couldn't be tested" },
@@ -153,16 +156,16 @@ const WORDS = {
   he: {
     nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
     home_title: "הפודקאסטים שלך", home_sub: "קובץ של שיעור הופך לפודקאסט בדוק עם שני מנחים.",
-    drop: "גררו לכאן קובץ שיעור (‎.pdf, .docx, .txt‎)", choose: "בחירת קובץ", no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
+    drop: "גררו לכאן קובץ שיעור (‎.pdf, .docx, .pptx, .txt‎)", choose: "בחירת קובץ", no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
     pill_text: "טקסט", pill_script: "תסריט", pill_ready: "נבדק", pill_audio: "שמע",
     s1: "הכנסת הטקסט", s2: "כתיבת התסריט", s3: "שיפור התסריט", s4: "שמע",
     st_todo: "עוד לא התחיל", st_done: "הושלם", st_attention: "אפשר לשפר", st_wait: "אחרי השלב הקודם", st_running: "בעבודה…",
-    pdf_pages: "עמודים (למשל 2-13; ריק = הכול)", pdf_lang: "שפת המסמך", lang_he: "עברית", lang_en: "אנגלית",
+    pdf_pages: "עמודים (למשל 2-13; ריק = הכול)", pdf_lang: "שפת המסמך", lang_he: "עברית", lang_en: "אנגלית", lang_ar: "ערבית (חדש)",
     pdf_repair: "תיקון טעויות OCR נפוצות (מומלץ)", pdf_scan: "ה-PDF הזה סרוק: הטקסט ייקרא ב-OCR, וזה יכול לקחת כמה דקות.",
     pdf_hebrew_note: "קובצי PDF בעברית נקראים עמוד אחר עמוד ב-OCR (אמין יותר משכבת הטקסט שלהם).",
     import: "ייבוא", paragraphs: (p, b) => `${p} פסקאות ב-${b} חלקים.`, show_text: "הצגת הטקסט", hide_text: "הסתרת הטקסט",
     open_folder: "פתיחת התיקייה",
-    copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט ושולחים.",
+    copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט ושולחים.", save_prompt: "שמירה כקובץ", save_sub: "או שומרים אותו ומצרפים את הקובץ בצ'אט.", long_prompt: (n) => `הפרומפט ארוך (${n} תווים): הדבקה עלולה לקטוע אותו. עדיף לשמור אותו כקובץ ולצרף את הקובץ בצ'אט.`, no_paste: (n) => `הפרומפט ארוך מדי להדבקה (${n} תווים; צ'אטים קוטעים טקסט מודבק אחרי 32,000). שומרים אותו כקובץ ומצרפים את הקובץ בצ'אט.`, no_paste_btn: "ארוך מדי להדבקה: שמרו כקובץ",
     copied: "הועתק. מדביקים בצ'אט (Ctrl+V) ושולחים.", chats: "פתיחת צ'אט:",
     paste_answer: "כאן מדביקים את כל התשובה של ה-AI", save_answer: "שמירה ובדיקה",
     script_saved: (n, title) => `התסריט נשמר: ${n} תורות${title ? ` · „${title}”` : ""}.`, new_answer: "הדבקת תשובה חדשה במקומו",
@@ -170,7 +173,7 @@ const WORDS = {
     imp_ready: "התסריט מוכן: הוא עבר את כל הבדיקות.",
     imp_found: (n) => (n === 1 ? "מצאנו דרך אחת לשפר את התסריט." : `מצאנו ${n} דרכים לשפר את התסריט.`),
     imp_must: (m) => `${m} מהן חייבות תיקון לפני השמע.`, imp_optional: "כולן רשות: אפשר להפיק את השמע כבר עכשיו.",
-    imp_copy: "העתקת בקשת השיפור", imp_how: "מדביקים אותה באותו צ'אט, ואת התסריט המשופר מדביקים למטה.",
+    imp_copy: "העתקת בקשת השיפור", imp_how: "מדביקים אותה באותה שיחה שאליה נשלח הפרומפט הראשון, ואת התסריט המשופר מדביקים למטה.", imp_same_chat: "חשוב: שולחים את הבקשה הזו באותה שיחה בצ'אט שאליה נשלח הפרומפט הראשון (הודבק או צורף כקובץ), לא בצ'אט חדש. רק בשיחה ההיא יש את המאמר ואת הכללים שלפיהם נכתב התסריט.",
     imp_paste: "כאן מדביקים את התסריט המשופר", imp_save: "שמירה ובדיקה חוזרת", imp_waiting: "התסריט נבדק מיד כשהוא נשמר.",
     check_again: "בדיקה חוזרת",
     nokey: "קודם מוסיפים מפתח Gemini: הוא מייצר את הקולות.", add_key: "הוספת מפתח",
@@ -190,14 +193,15 @@ const WORDS = {
     rate_low: "מה היה אפשר לשפר? כמה מילים עוזרות למפתח לשפר את Podcaster.", rate_low_ph: "מה היה חסר, שגוי או קשה לעקוב אחריו?",
     rate_send: "שליחה", rate_skip: "שליחה בלי מילים", rate_sent_note: "נשלח למפתח: הכוכבים והמילים שלך, ותו לא.",
     rate_saved_note: "נשמר במחשב הזה (הטופס של המפתח עוד לא הוגדר).",
-    del_btn: "מחיקה…", del_title: "מחיקה", del_audio: "מחיקת השמע בלבד",
+    req_title: "יש לכם רעיון או בקשה?", req_sub: "תכונה שחסרה, סוג קובץ, שפה, משהו שהפריע: כתבו כאן.", req_ph: "מה יהפוך את Podcaster לטוב יותר בשבילכם?", req_send: "שליחה למפתח", req_note: "נשלחות רק המילים האלה: בלי שם, בלי קבצים, בלי טקסט מהשיעור.", req_sent: "נשלח. תודה!",
+    del_btn: "מחיקה…", del_card: "מחיקה", del_confirm: (x) => `למחוק את "${x}"? הוא עובר לפח, ואפשר לשחזר אותו משם.`, del_confirm_stop: (x) => `"${x}" נמצא עכשיו בהפקה. לעצור ולמחוק? הוא עובר לפח, ואפשר לשחזר אותו משם.`, del_title: "מחיקה", del_has: "מה יש בפודקאסט עד עכשיו (הכול עובר לפח):", del_stop: "עצירת השלב שרץ ומחיקה", del_check_n: (n) => `${n} לתיקון`, del_audio: "מחיקת השמע בלבד",
     del_audio_sub: "השמע עובר לפח; הפודקאסט והתסריט נשארים. אפשר לשחזר אותו מהפח, או להפיק שוב (זה שוב משתמש בבקשות של היום).",
     del_all: "מחיקת הפודקאסט", del_all_sub: "הפודקאסט עובר לפח, ואפשר לשחזר אותו משם. הטקסט של המאמר נשמר בכל מקרה, כך שבפעם הבאה אותו קובץ לא ייקרא מחדש.",
     del_done: "הועבר לפח.", pill_sample: "דוגמה",
     q_name: "⚡ אני סומך/ת עליך, Podcaster", q_steps: ["קריאה", "הצ'אט שלך", "בדיקה", "שמע", "מוכן"],
     q_reading: "קוראים את הקובץ…", q_turn: "תורך: מעתיקים את הפרומפט, מדביקים בצ'אט ושולחים. אחר כך מדביקים למטה את כל התשובה.",
-    q_checking: "בודקים את התסריט…", q_fix: (m) => (m === 1 ? "הבדיקה מצאה דבר אחד שחייב תיקון." : `הבדיקה מצאה ${m} דברים שחייבים תיקון.`) + " מעתיקים את הבקשה הזו לאותו צ'אט, ומדביקים למטה את התסריט החדש.",
-    q_anyway: "להפיק בכל זאת", q_key: "דבר אחרון: הקולות מגיעים מ-Gemini של Google, שצריך מפתח חינמי משלך.",
+    q_checking: "בודקים את התסריט…", q_fix: (m) => (m === 1 ? "הבדיקה מצאה דבר אחד שחייב תיקון." : `הבדיקה מצאה ${m} דברים שחייבים תיקון.`) + " מעתיקים את הבקשה הזו לאותה שיחה שאליה נשלח הפרומפט הראשון, ומדביקים למטה את התסריט החדש.",
+    q_anyway: "להפיק בכל זאת", q_short: (m, lo) => `התסריט קצר מהמינימום הרגיל: כ-${m} דקות, כשלטקסט הזה מתאימות בדרך כלל לפחות ${lo} דקות. פודקאסט קצר משאיר רעיונות בחוץ. אפשר להפיק אותו כמו שהוא, או לבקש מהצ'אט תסריט ארוך יותר.`, q_short_ok: "להפיק כמו שהוא", q_short_more: "העתקת בקשה לתסריט ארוך יותר", short_note: (m, lo) => `תסריט קצר: כ-${m} דקות (לטקסט הזה מתאימות בדרך כלל לפחות ${lo} דקות).`, q_key: "דבר אחרון: הקולות מגיעים מ-Gemini של Google, שצריך מפתח חינמי משלך.",
     q_audio: (min, req) => `מפיקים את השמע: בערך ${min} דקות פודקאסט, ${req} מתוך כ-10 הבקשות החינמיות של היום.`,
     show_steps: "הצגת כל השלבים", quick_on: "מצב מהיר לפודקאסט הזה",
     set_voice: "איך המנחים חושבים ומדברים", vs_author: "הקול של המפתח (מומלץ)", vs_author_sub: "ישיר, ממיין את האפשרויות, מטיל ספק בכל צד וגם בעצמו; רגוע וחי, בלי משחק מוגזם.", vs_plain: "פשוט", vs_plain_sub: "רק כללי הדיאלוג הרגילים.", vs_note: "נשמר לכל הפודקאסטים עד שמשנים.",
@@ -236,11 +240,13 @@ const WORDS = {
     errors_first: "קודם מתקנים בשלב 3 את מה שחייב תיקון, אחרת השמע עלול להקריא טעויות.",
     set_title: "הגדרות", set_ui: "שפת המסכים של האפליקציה", set_podcast: "שפת הפודקאסטים",
     set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת המסכים או המסמך.",
+    ar_untested: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: אף דובר ערבית לא סקר עדיין אף אחד מהם. נשמח שתדרגו כל פודקאסט בערבית ותכתבו בכמה מילים איך נשמעה הערבית (ניסוח, הגייה, קולות). הביקורת שלכם קובעת מה יתוקן.",
+    ar_rate_ask: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: נשמח לדירוג ולכמה מילים על איך נשמעה הערבית.",
     set_out: "לאן הפודקאסטים נשמרים", set_keys: "מפתחות Gemini (בשביל הקולות)", keys_none: "עוד אין מפתח.",
     key_free: "חשבון Google חינמי מפיק את השמע בלי תשלום, עד מגבלה יומית: בערך 10 בקשות שמע ביום (המסלול החינמי של Google; פודקאסט של 20 דקות לוקח בערך 5). מפתח בתשלום מסיר את המגבלה.",
     key_guide: ["פותחים את Google AI Studio ונכנסים עם חשבון Google.", "לוחצים \"Create API key\" (בוחרים את הפרויקט המוצע, או יוצרים אחד).",
       "לוחצים \"Copy\" ליד המפתח החדש, חוזרים לכאן ומדביקים למטה."],
-    key_video: "סרטון קצר: איך עושים את זה", key_open: "פתיחת Google AI Studio", key_paste: "כאן מדביקים את המפתח", key_add: "בדיקה ושמירה",
+    key_video: "סרטון קצר: איך עושים את זה", key_open: "פתיחת Google AI Studio", key_paste: "כאן מדביקים את המפתח", key_add: "בדיקה ושמירה", key_use: (u, l, p) => `נוצלו היום ${u} מתוך ${l} בקשות (${p}%)`, key_use_full: "הבקשות של היום נוצלו (100%)", key_use_over: (u, l) => `${u} בקשות היום (יותר מ-${l} החינמיות: מפתח בתשלום?)`, key_use_note: "נספר על ידי Podcaster במחשב הזה: בקשות שנשלחו עם אותו מפתח ממקום אחר לא נספרות. הספירה מתחילה מחדש בחצות לפי שעון קליפורניה, כש-Google מאפס את המכסה.", key_add_more: "בדיקה ושמירה (מפתח נוסף)", key_next: "המפתח נשמר. לחצו על \"הבא\" כדי להמשיך; מפתח שני הוא רשות.",
     key_ok: "המפתח עובד ונשמר רק במחשב הזה (מנהל האישורים של Windows).",
     key_bad: { invalid: "המפתח הזה לא עובד: מעתיקים אותו שוב, בשלמותו.", region: "Gemini לא זמין במדינה שלך עם המפתח הזה.",
       offline: "אין חיבור לאינטרנט.", other: "לא הצלחנו לבדוק את המפתח" },
@@ -292,16 +298,16 @@ const WORDS = {
   ar: {
     nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
     home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل ملف درس إلى بودكاست مُدقَّق بمقدّمَين اثنين.",
-    drop: "اسحب ملف الدرس إلى هنا (‎.pdf, .docx, .txt‎)", choose: "اختيار ملف", no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
+    drop: "اسحب ملف الدرس إلى هنا (‎.pdf, .docx, .pptx, .txt‎)", choose: "اختيار ملف", no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
     pill_text: "النص", pill_script: "النص الحواري", pill_ready: "مُدقَّق", pill_audio: "الصوت",
     s1: "إدخال النص", s2: "كتابة النص الحواري", s3: "تحسين النص الحواري", s4: "الصوت",
     st_todo: "لم يبدأ", st_done: "اكتمل", st_attention: "يمكن تحسينه", st_wait: "بعد الخطوة السابقة", st_running: "قيد العمل…",
-    pdf_pages: "الصفحات (مثلًا 2-13؛ فارغ = الكل)", pdf_lang: "لغة المستند", lang_he: "العبرية", lang_en: "الإنجليزية",
+    pdf_pages: "الصفحات (مثلًا 2-13؛ فارغ = الكل)", pdf_lang: "لغة المستند", lang_he: "العبرية", lang_en: "الإنجليزية", lang_ar: "العربية (جديدة)",
     pdf_repair: "إصلاح أخطاء التعرّف الضوئي الشائعة (مُستحسن)", pdf_scan: "ملف PDF هذا ممسوح ضوئيًا: سيُقرأ نصّه بالتعرّف الضوئي، وقد يستغرق ذلك بضع دقائق.",
     pdf_hebrew_note: "تُقرأ ملفات PDF العبرية صفحةً صفحة بالتعرّف الضوئي (أدقّ من طبقة النص فيها).",
     import: "استيراد", paragraphs: (p, b) => `${p} فقرة في ${b} أجزاء.`, show_text: "عرض النص", hide_text: "إخفاء النص",
     open_folder: "فتح المجلد",
-    copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة الذكاء الاصطناعي وأرسله.",
+    copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة الذكاء الاصطناعي وأرسله.", save_prompt: "حفظ كملف", save_sub: "أو احفظه وأرفق الملف في المحادثة.", long_prompt: (n) => `الموجِّه طويل (${n} حرفًا): قد يقطعه اللصق. الأفضل حفظه كملف وإرفاق الملف في المحادثة.`, no_paste: (n) => `الموجِّه أطول من أن يُلصق (${n} حرفًا؛ المحادثات تقطع النص الملصق عند 32,000). احفظه كملف وأرفق الملف في المحادثة.`, no_paste_btn: "أطول من أن يُلصق: احفظه كملف",
     copied: "تم النسخ. الصقه في المحادثة (Ctrl+V) وأرسله.", chats: "فتح محادثة:",
     paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة", save_answer: "حفظ وتدقيق",
     script_saved: (n, title) => `تم حفظ النص الحواري: ${n} مداخلة${title ? ` · «${title}»` : ""}.`, new_answer: "لصق إجابة جديدة بدلًا منه",
@@ -309,7 +315,7 @@ const WORDS = {
     imp_ready: "النص الحواري جاهز: اجتاز كل الفحوص.",
     imp_found: (n) => (n === 1 ? "وجدنا طريقة واحدة لتحسين النص الحواري." : `وجدنا ${n} طرق لتحسين النص الحواري.`),
     imp_must: (m) => `${m} منها يجب إصلاحها قبل الصوت.`, imp_optional: "كلها اختيارية: يمكنك إنتاج الصوت الآن.",
-    imp_copy: "نسخ طلب التحسين", imp_how: "الصقه في المحادثة نفسها، ثم الصق النص المحسَّن في الأسفل.",
+    imp_copy: "نسخ طلب التحسين", imp_how: "الصقه في المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق النص المحسَّن في الأسفل.", imp_same_chat: "مهم: أرسل هذا الطلب في محادثة الدردشة نفسها التي أرسلت فيها الموجِّه الأول (ملصقًا أو مرفقًا كملف)، لا في محادثة جديدة. تلك المحادثة وحدها فيها المقال والقواعد التي كُتب النص وفقها.",
     imp_paste: "الصق النص المحسَّن هنا", imp_save: "حفظ وتدقيق من جديد", imp_waiting: "يُدقَّق النص فور حفظه.",
     check_again: "تدقيق من جديد",
     nokey: "أضف مفتاح Gemini أولًا: فهو الذي يصنع الأصوات.", add_key: "إضافة مفتاح",
@@ -329,14 +335,15 @@ const WORDS = {
     rate_low: "ما الذي يمكن تحسينه؟ بضع كلمات تساعد المطوّر على تحسين Podcaster.", rate_low_ph: "ما الذي كان ناقصًا أو خاطئًا أو صعب المتابعة؟",
     rate_send: "إرسال", rate_skip: "إرسال دون كلمات", rate_sent_note: "أُرسِل إلى المطوّر: النجوم وكلماتك، ولا شيء غير ذلك.",
     rate_saved_note: "حُفظ على هذا الحاسوب (نموذج المطوّر لم يُعدّ بعد).",
-    del_btn: "حذف…", del_title: "حذف", del_audio: "حذف الصوت فقط",
+    req_title: "لديك فكرة أو طلب؟", req_sub: "ميزة تفتقدها، نوع ملف، لغة، شيء أعاقك: اكتبه هنا.", req_ph: "ما الذي يجعل Podcaster أفضل لك؟", req_send: "إرسال إلى المطوّر", req_note: "تُرسل هذه الكلمات فقط: بلا اسم ولا ملفات ولا نص من الدرس.", req_sent: "أُرسل. شكرًا!",
+    del_btn: "حذف…", del_card: "حذف", del_confirm: (x) => `حذف "${x}"؟ ينتقل إلى السلة، ويمكن استعادته منها.`, del_confirm_stop: (x) => `"${x}" قيد الإنتاج الآن. إيقافه وحذفه؟ ينتقل إلى السلة، ويمكن استعادته منها.`, del_title: "حذف", del_has: "ما في هذا البودكاست حتى الآن (ينتقل كله إلى السلة):", del_stop: "إيقاف الخطوة الجارية والحذف", del_check_n: (n) => `${n} للإصلاح`, del_audio: "حذف الصوت فقط",
     del_audio_sub: "ينتقل الصوت إلى السلة؛ ويبقى البودكاست ونصه. استعده من السلة، أو أنتجه من جديد (وهذا يستهلك طلبات اليوم مرة أخرى).",
     del_all: "حذف هذا البودكاست", del_all_sub: "ينتقل البودكاست إلى السلة، ويمكن استعادته منها. ويُحفظ نص المقال في كل الأحوال، فلا يُقرأ الملف نفسه من جديد في المرة القادمة.",
     del_done: "نُقل إلى السلة.", pill_sample: "عيّنة",
     q_name: "⚡ أثق بك يا Podcaster", q_steps: ["القراءة", "محادثتك", "التدقيق", "الصوت", "جاهز"],
     q_reading: "نقرأ ملفك…", q_turn: "دورك: انسخ الموجِّه، والصقه في محادثة الذكاء الاصطناعي وأرسله. ثم الصق إجابته كاملة في الأسفل.",
-    q_checking: "ندقّق النص…", q_fix: (m) => (m === 1 ? "وجد التدقيق أمرًا واحدًا يجب إصلاحه." : `وجد التدقيق ${m} أمور يجب إصلاحها.`) + " انسخ هذا الطلب إلى المحادثة نفسها، ثم الصق النص الجديد في الأسفل.",
-    q_anyway: "إنتاج البودكاست على أي حال", q_key: "أمر أخير: الأصوات تأتي من Gemini من Google، ويحتاج إلى مفتاحك المجاني.",
+    q_checking: "ندقّق النص…", q_fix: (m) => (m === 1 ? "وجد التدقيق أمرًا واحدًا يجب إصلاحه." : `وجد التدقيق ${m} أمور يجب إصلاحها.`) + " انسخ هذا الطلب إلى المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق النص الجديد في الأسفل.",
+    q_anyway: "إنتاج البودكاست على أي حال", q_short: (m, lo) => `النص أقصر من الحد الأدنى المعتاد: نحو ${m} دقيقة، بينما يناسب هذا النص عادةً ${lo} دقيقة على الأقل. الحلقة القصيرة تُسقط بعض الأفكار. يمكنك إنتاجها كما هي، أو طلب نص أطول من المحادثة.`, q_short_ok: "إنتاجها كما هي", q_short_more: "نسخ طلب لنص أطول", short_note: (m, lo) => `نص قصير: نحو ${m} دقيقة (يناسب هذا النص عادةً ${lo} دقيقة على الأقل).`, q_key: "أمر أخير: الأصوات تأتي من Gemini من Google، ويحتاج إلى مفتاحك المجاني.",
     q_audio: (min, req) => `ننتج الصوت: نحو ${min} دقيقة من البودكاست، ${req} من نحو 10 طلبات مجانية اليوم.`,
     show_steps: "عرض كل الخطوات", quick_on: "الوضع السريع لهذا البودكاست",
     set_voice: "كيف يفكّر المقدّمان ويتحدّثان", vs_author: "صوت المطوّر (موصى به)", vs_author_sub: "مباشر، يرتّب الخيارات، يشكّ في كل طرف وفي نفسه أيضًا؛ هادئ وحيّ، دون مبالغة في الأداء.", vs_plain: "بسيط", vs_plain_sub: "قواعد الحوار المعتادة فقط.", vs_note: "يُحفَظ لكل الحلقات حتى تغيّره.",
@@ -375,11 +382,13 @@ const WORDS = {
     errors_first: "أصلح أولًا في الخطوة 3 ما يجب إصلاحه، وإلا فقد يقرأ الصوت أخطاء.",
     set_title: "الإعدادات", set_ui: "لغة شاشات التطبيق", set_podcast: "لغة البودكاست",
     set_podcast_note: "تبقى الحلقات بهذه اللغة مهما كانت لغة الشاشات أو المستند.",
+    ar_untested: "الحلقات بالعربية جديدة ولم تُختبر بعد: لم يراجع أيّ متحدث بالعربية أيًّا منها حتى الآن. يُرجى تقييم كل حلقة بالعربية وكتابة بضع كلمات عن العربية فيها (الصياغة والنطق والأصوات). مراجعتك تحدّد ما سيُصلَح.",
+    ar_rate_ask: "الحلقات بالعربية جديدة ولم تُختبر بعد: يُرجى تقييم هذه الحلقة وكتابة رأيك في العربية فيها.",
     set_out: "أين تُحفظ حلقاتك", set_keys: "مفاتيح Gemini (للأصوات)", keys_none: "لا يوجد مفتاح بعد.",
     key_free: "تستطيع حسابات Google المجانية إنتاج الصوت دون تكلفة، ضمن حدّ يومي: نحو 10 طلبات صوت يوميًا (الخطة المجانية من Google؛ بودكاست مدته 20 دقيقة يستهلك نحو 5). المفتاح المدفوع يرفع الحد.",
     key_guide: ["افتح Google AI Studio وسجّل الدخول بحساب Google.", "اضغط \"Create API key\" (اختر المشروع المقترح، أو أنشئ واحدًا).",
       "اضغط \"Copy\" بجانب المفتاح الجديد، ثم عُد إلى هنا والصقه في الأسفل."],
-    key_video: "شاهد كيف (دقيقة واحدة)", key_open: "فتح Google AI Studio", key_paste: "الصق مفتاحك هنا", key_add: "اختبار وحفظ",
+    key_video: "شاهد كيف (دقيقة واحدة)", key_open: "فتح Google AI Studio", key_paste: "الصق مفتاحك هنا", key_add: "اختبار وحفظ", key_use: (u, l, p) => `استُخدم اليوم ${u} من ${l} طلبات (${p}%)`, key_use_full: "استُنفدت طلبات اليوم (100%)", key_use_over: (u, l) => `${u} طلبًا اليوم (أكثر من ${l} المجانية: مفتاح مدفوع؟)`, key_use_note: "يحسبها Podcaster على هذا الحاسوب: الطلبات المرسلة بالمفتاح نفسه من مكان آخر لا تُحسب. يبدأ العدّ من جديد عند منتصف الليل بتوقيت كاليفورنيا، حين تعيد Google ضبط الحد.", key_add_more: "اختبار وحفظ (مفتاح إضافي)", key_next: "حُفظ مفتاحك. اضغط \"التالي\" للمتابعة؛ المفتاح الثاني اختياري.",
     key_ok: "مفتاحك يعمل وقد حُفظ على هذا الحاسوب فقط (مدير بيانات الاعتماد في Windows).",
     key_bad: { invalid: "هذا المفتاح لا يعمل: انسخه من جديد، كاملًا.", region: "Gemini غير متاح في بلدك بهذا المفتاح.",
       offline: "لا يوجد اتصال بالإنترنت.", other: "تعذّر اختبار المفتاح" },
@@ -452,8 +461,23 @@ function toast(msg, bad = false) {
 }
 function fail(e) { toast(e.status === 409 ? t("busy") : e.message, true); }
 const turnCount = (text) => (text.match(/^\s*[AB]\s*:/gm) || []).length;
-// a Hebrew script reads right to left as a whole (its lines start with "A:", which would make each line left to right)
-const scriptDir = () => (S.settings.podcast_lang === "he" ? "rtl" : "ltr");
+// the prompt as a file to attach in the chat (2026-12-23: a 49,000-character prompt reached three chats cut at 32,000
+// characters after copy and paste); suggested first when the prompt is long
+// Over NO_PASTE characters Copy is off: every chat tried cut the pasted text there (Gemini, Claude, ChatGPT)
+const LONG_PROMPT = 30000, NO_PASTE = 32000;
+const noPaste = (d) => d.has_prompt && d.prompt_chars > NO_PASTE;
+const copyBtn = (d, id) => noPaste(d)
+  ? `<button class="big" id="${id}" type="button" disabled title="${t("no_paste_btn")}">⧉ ${t("copy_big")}</button>`
+  : `<button class="big" id="${id}" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>`;
+const promptFile = (d, W) => d.has_prompt ? `<a class="fakebtn ${d.prompt_chars > LONG_PROMPT ? "primary" : ""}" id="saveprompt"
+  href="/api/work/${W}/prompt.txt?t=${TOKEN}" download>⇩ ${t("save_prompt")}</a>` : "";
+const longNote = (d) => !d.has_prompt || d.prompt_chars <= LONG_PROMPT ? ""
+  : `<p class="note">${t(noPaste(d) ? "no_paste" : "long_prompt", d.prompt_chars.toLocaleString(LOCALE[LANG]))}</p>`;
+
+// a Hebrew or Arabic script reads right to left as a whole (its lines start with "A:", which would make each line left to right)
+const scriptDir = () => (["he", "ar"].includes(S.settings.podcast_lang) ? "rtl" : "ltr");
+// Arabic podcasts (added 2026-12-23) are untested: the setup, the settings and each finished podcast ask for a review
+const arNote = () => (S.settings.podcast_lang === "ar" ? `<p class="note">${t("ar_untested")}</p>` : "");
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; }
@@ -466,7 +490,7 @@ const S = { settings: {}, keys: [], works: [], extras: [], plan: [], route: HASH
   work: HASH.get("w"), setupStep: +(HASH.get("s") || 0), open: {} };
 async function refresh() {
   const st = await api("/api/state");
-  Object.assign(S, { settings: st.settings, keys: st.keys, works: st.works, extras: st.extras, plan: st.plan, layout: st.layout,
+  Object.assign(S, { settings: st.settings, keys: st.keys, keyUsage: st.key_usage || [], works: st.works, extras: st.extras, plan: st.plan, layout: st.layout,
     folders: st.folders, drive: st.drive, phone: st.phone });
   if (!S.voices) { try { S.voices = await api("/api/voices"); } catch { S.voices = { voices: [], featured: 8 }; } }
   setLang(st.settings.ui_lang); setTheme(st.settings.theme);
@@ -671,8 +695,8 @@ function renderHome(v) {
   const courses = [...new Set(S.works.map((w) => w.course).filter(Boolean))].sort();
   const shown = S.works.filter((w) => (!F.course || w.course === F.course) && (!F.unl || !w.listened)
     && (!F.q || (F.hits ? F.hits.includes(w.name) : true)));
-  const cards = shown.map((w) => `
-    <button class="card" data-go="work" data-work="${esc(w.name)}" type="button">
+  const cards = shown.map((w) => `<div class="cardwrap">
+    <button class="card ${w.final ? "" : "deletable"}" data-go="work" data-work="${esc(w.name)}" type="button">
       <div class="name" dir="auto">${esc(w.title || w.name)}${w.listened ? ` <span class="okmark" title="${t("listened")}">✓</span>` : ""}</div>
       ${w.course || (w.tags && w.tags.length) ? `<div class="small muted" dir="auto">${esc(w.course || "")}${w.tags && w.tags.length ? " · " + esc(w.tags.join(", ")) : ""}</div>` : ""}
       <div class="muted small">${new Date(w.modified * 1000).toLocaleString(LOCALE[LANG])}</div>
@@ -680,16 +704,33 @@ function renderHome(v) {
         <span class="pill ${w.has_text ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t("pill_script")}</span>
         <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span><span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>
         ${w.sample && !w.final ? `<span class="pill sample">▶ ${t("pill_sample")}</span>` : ""}${w.rating ? starsHtml(w.rating, false) : ""}
-      </div></button>`).join("");
+      </div></button>${w.final ? "" : `<button class="dangerbtn small carddel" type="button" data-del="${esc(w.name)}" data-title="${esc(w.title || w.name)}">🗑 ${t("del_card")}</button>`}</div>`).join("");
   v.innerHTML = `<h1>${t("home_title")}</h1><div class="muted">${t("home_sub")}</div>
     <label class="drop" id="drop"><div>${t("drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t("choose")}</span></div>
-      <input type="file" id="file" accept=".pdf,.docx,.txt" hidden></label>
+      <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt" hidden></label>
     ${S.works.length ? `<div class="filters"><input id="search" type="search" dir="auto" placeholder="${t("search_ph")}" value="${esc(F.q)}">
         <div class="chips"><button type="button" data-course="" class="${!F.course ? "on" : ""}">${t("all_courses")}</button>
           ${courses.map((c) => `<button type="button" data-course="${esc(c)}" class="${F.course === c ? "on" : ""}" dir="auto">${esc(c)}</button>`).join("")}
           <label class="small"><input type="checkbox" id="unl" ${F.unl ? "checked" : ""}> ${t("unlistened")}</label></div></div>
-      <div class="cards">${cards}</div>` : `<p class="muted">${t("no_works")}</p>`}`;
+      <div class="cards">${cards}</div>` : `<p class="muted">${t("no_works")}</p>`}
+    <details class="panel requests" ${S.open.request ? "open" : ""}><summary><strong>💡 ${t("req_title")}</strong></summary>
+      <p class="small muted">${t("req_sub")}</p>
+      <textarea id="reqtext" rows="4" dir="auto" maxlength="2000" placeholder="${t("req_ph")}">${esc(S.requestDraft || "")}</textarea>
+      <div class="row"><button class="primary" id="reqsend" type="button">${t("req_send")}</button><span class="small muted">${t("req_note")}</span></div></details>`;
+  const rq = $(".requests"); rq.ontoggle = () => { S.open.request = rq.open; };
+  $("#reqtext").oninput = (e) => { S.requestDraft = e.target.value; };
+  $("#reqsend").onclick = async () => {
+    const text = $("#reqtext").value.trim(); if (!text) return $("#reqtext").focus();
+    try { const r = await api("/api/request", { text }); S.requestDraft = ""; S.open.request = false;
+      toast(r.sent ? t("req_sent") : t("rate_saved_note")); render(); } catch (e) { fail(e); }
+  };
   document.querySelectorAll("[data-course]").forEach((b) => (b.onclick = () => { F.course = b.dataset.course; render(); }));
+  document.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    const name = b.dataset.del, running = !!JOB.id && JOB.work === name;
+    if (!confirm(t(running ? "del_confirm_stop" : "del_confirm", b.dataset.title))) return;
+    try { await api(`/api/work/${encodeURIComponent(name)}/delete`, { what: "podcast", stop: running }); toast(t("del_done")); await refresh(); render(); }
+    catch (e) { fail(e); }
+  }));
   const u = $("#unl"); if (u) u.onchange = () => { F.unl = u.checked; render(); };
   const sb = $("#search");
   if (sb) sb.oninput = () => { F.q = sb.value; clearTimeout(S.searchTimer);
@@ -720,6 +761,7 @@ async function renderWork(v, name) {
     s3 = st(3, check && found === 0, check && found > 0, !d.has_dialogue), s4 = st(4, !!d.final, false, !d.has_dialogue);
   const busy = !!JOB.id;
   const dis = busy ? "disabled" : "";
+  const jobHere = busy && JOB.work === name;   // a step of this podcast is running (deleting it stops the step first)
   // a finished podcast: its steps are greyed out and closed, unless the user asks to change something
   const finished = !!d.final && !S.open[name + ":unlock"] && !runningHere(4);
   const quickDone = finished && d.mode === "quick";   // quick mode: the finished card only, no steps
@@ -754,8 +796,8 @@ async function renderWork(v, name) {
     <div class="row" style="margin-top:8px"><button class="primary" id="${id}-save" type="button" ${dis}>${button}</button></div>`;
   const showAnswerBox = !d.has_dialogue || S.open[name + ":answer"];
   const b2 = !d.has_text || runningHere(2) ? "" : `
-    <div class="copyrow"><button class="big" id="copyprompt" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>
-      <span class="small muted">${t("copy_sub")}</span></div>
+    <div class="copyrow">${copyBtn(d, "copyprompt")}
+      ${promptFile(d, W)}<span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
     <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
       <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
     ${d.has_dialogue ? `<p>${t("script_saved", turnCount(d.dialogue), d.title)} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}</p>` : ""}
@@ -769,6 +811,7 @@ async function renderWork(v, name) {
     else b3 = `<p class="headline">${t("imp_found", found)}</p>
       <p class="small ${check.errors ? "warn" : "muted"}">${check.errors ? t("imp_must", check.errors) : t("imp_optional")}</p>
       <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${t("imp_how")}</span></div>
+      <p class="note">${t("imp_same_chat")}</p>
       ${pasteBox("improved", t("imp_paste"), t("imp_save"))}`;
   }
 
@@ -781,6 +824,7 @@ async function renderWork(v, name) {
   const finalSrc = d.final ? `/api/audio/${W}/${encodeURIComponent(d.final)}?t=${TOKEN}` : null;
   const b4 = !d.has_dialogue || runningHere(4) ? "" : `${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
     ${check && check.errors ? `<p class="small warn">${t("errors_first")}</p>` : ""}
+    ${check && check.short ? `<p class="small warn">${t("short_note", check.short.minutes, check.short.min)}</p>` : ""}
     <p class="small">${t("est", Math.max(1, Math.round(est.minutes)), est.requests)} <span class="muted">${t("free_note")}</span></p>
     ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.5)))}</p>` : ""}
     ${canListen ? `<label class="row small"><input type="checkbox" id="listen"> ${t("listen_check", Math.max(1, Math.round(est.minutes * (lang === "en" ? 0.3 : 1.6))))}</label>` : ""}
@@ -798,19 +842,24 @@ async function renderWork(v, name) {
   const head = renaming ? `<div class="row"><input id="newtitle" dir="auto" value="${esc(d.title || name)}" style="flex:1;min-width:240px;font-size:20px">
       <button class="primary" id="savetitle" type="button">${t("rename_save")}</button><button class="ghost" id="canceltitle" type="button">${t("cancel")}</button></div>`
     : `<div class="row"><h1 dir="auto">${esc(d.title || name)}</h1><button class="ghost small" id="renamebtn" type="button" title="${t("rename")}">✎ ${t("rename")}</button>
-      <button class="ghost small danger" id="delbtn" type="button" ${dis}>${t("del_btn")}</button>
+      <button class="dangerbtn small" id="delbtn" type="button">🗑 ${t("del_card")}</button>
       <span class="spacer"></span><button data-go="home" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("nav_home")}</button></div>
       ${organiseLine(d, name)}
       ${S.open[name + ":delete"] ? `<div class="panel delete"><h2>${t("del_title")}</h2>
-        ${d.final || d.audio.length || d.sample ? `<div class="row"><button id="delaudio" type="button">${t("del_audio")}</button><span class="small muted">${t("del_audio_sub")}</span></div>` : ""}
-        <div class="row" style="margin-top:8px"><button id="delall" type="button" class="dangerbtn">${t("del_all")}</button><span class="small muted">${t("del_all_sub")}</span></div>
+        <div class="small">${t("del_has")}</div>
+        <div class="pills" style="margin:6px 0 10px"><span class="pill ${d.has_text ? "done" : ""}">${t("pill_text")}</span><span class="pill ${d.has_dialogue ? "done" : ""}">${t("pill_script")}</span>
+          <span class="pill ${check && !check.errors ? "done" : ""}">${t("pill_ready")}${check && check.errors ? ` (${t("del_check_n", check.errors)})` : ""}</span>${d.sample ? `<span class="pill done">${t("pill_sample")}</span>` : ""}<span class="pill ${d.final || d.audio.length ? "done" : ""}">${t("pill_audio")}</span>
+          ${jobHere ? `<span class="pill sample"><span class="spinner"></span> ${esc(jt(JOB.title || ""))}</span>` : ""}</div>
+        ${d.final || d.audio.length || d.sample ? `<div class="row"><button id="delaudio" type="button" ${jobHere ? "disabled" : ""}>${t("del_audio")}</button><span class="small muted">${t("del_audio_sub")}</span></div>` : ""}
+        <div class="row" style="margin-top:8px"><button id="delall" type="button" class="dangerbtn">${t(jobHere ? "del_stop" : "del_all")}</button><span class="small muted">${t("del_all_sub")}</span></div>
         <div class="row" style="margin-top:8px"><button id="delcancel" type="button" class="ghost">${t("cancel")}</button></div></div>` : ""}`;
   const rated = d.rating && !S.open[name + ":rerate"];
+  const askWords = (v) => v < 4 || lang === "ar";   // an Arabic podcast always asks how the Arabic sounded
   const pending = S.rating && S.rating.work === name ? S.rating.v : null;
   const rateBox = rated ? `<div class="rate"><span>${t("rate_thanks", d.rating)}</span> ${starsHtml(d.rating, false)}
       <button class="linkish small" id="rerate" type="button">${t("rate_change")}</button></div>`
-    : `<div class="rate"><strong>${t("rate_q")}</strong> ${starsHtml(pending || 0, true)}</div>
-      ${pending && pending < 4 ? `<div class="ratelow"><div class="small">${t("rate_low")}</div>
+    : `${lang === "ar" ? `<p class="note">${t("ar_rate_ask")}</p>` : ""}<div class="rate"><strong>${t("rate_q")}</strong> ${starsHtml(pending || 0, true)}</div>
+      ${pending && askWords(pending) ? `<div class="ratelow"><div class="small">${t("rate_low")}</div>
         <textarea id="ratecomment" rows="3" dir="auto" placeholder="${t("rate_low_ph")}"></textarea>
         <div class="row"><button class="primary" id="ratesend" type="button">${t("rate_send")}</button><button class="ghost" id="rateskip" type="button">${t("rate_skip")}</button></div></div>` : ""}`;
   const finalCard = !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">♪</span><h2>${t("finished_title")}</h2></div>
@@ -877,7 +926,7 @@ async function renderWork(v, name) {
     try { await api(`/api/work/${W}/delete`, { what: "audio" }); S.open[name + ":delete"] = false; toast(t("del_done")); await refresh(); render(); } catch (e) { fail(e); }
   });
   on("delall", async () => {
-    try { await api(`/api/work/${W}/delete`, { what: "podcast" }); toast(t("del_done")); await refresh(); S.route = "home"; S.work = null; render(); } catch (e) { fail(e); }
+    try { await api(`/api/work/${W}/delete`, { what: "podcast", stop: jobHere }); toast(t("del_done")); await refresh(); S.route = "home"; S.work = null; render(); } catch (e) { fail(e); }
   });
   // rating: a click on a half star; 4 and up is sent at once, under 4 asks for a few words first
   const sendRating = async (v, comment) => {
@@ -889,7 +938,7 @@ async function renderWork(v, name) {
     pick.querySelectorAll("button").forEach((b) => {
       b.onmouseenter = () => paintStars(pick, +b.dataset.v);
       b.onfocus = () => paintStars(pick, +b.dataset.v);
-      b.onclick = () => { const v = +b.dataset.v; if (v >= 4) return sendRating(v, ""); S.rating = { work: name, v }; render(); };
+      b.onclick = () => { const v = +b.dataset.v; if (!askWords(v)) return sendRating(v, ""); S.rating = { work: name, v }; render(); };
     });
     pick.onmouseleave = () => paintStars(pick, pending || 0);
   }
@@ -999,7 +1048,7 @@ async function renderQuick(v, d, name) {
   } else if (!d.has_dialogue) {
     stage = 1;
     if (d.has_prompt) body = `<p>${t("q_turn")}</p>
-      <div class="copyrow"><button class="big" id="qcopy" type="button">⧉ ${t("copy_big")}</button></div>
+      <div class="copyrow">${copyBtn(d, "qcopy")}${promptFile(d, W)}</div>${longNote(d)}
       <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
       <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("paste_answer")}"></textarea>
@@ -1007,11 +1056,17 @@ async function renderQuick(v, d, name) {
   } else if (!check) {
     stage = 2; body = `<p>${t("q_checking")}</p>`;
   } else if (check.errors > 0 && !d.anyway) {
-    stage = 2; body = `<p>${t("q_fix", check.errors)}</p>
+    stage = 2; body = `<p>${t("q_fix", check.errors)}</p><p class="note">${t("imp_same_chat")}</p>
       <div class="copyrow"><button class="big" id="qfix" type="button">⧉ ${t("imp_copy")}</button></div>
       <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("imp_paste")}"></textarea>
       <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button>
         <button class="linkish small" id="qanyway" type="button">${t("q_anyway")}</button></div>`;
+  } else if (check.short && !d.anyway) {
+    stage = 2; body = `<p class="note">${t("q_short", check.short.minutes, check.short.min)}</p><p class="small muted">${t("imp_same_chat")}</p>
+      <div class="row"><button class="primary big" id="qanyway" type="button" ${JOB.id ? "disabled" : ""}>${t("q_short_ok")}</button>
+        <button id="qfix" type="button">⧉ ${t("q_short_more")}</button></div>
+      <textarea id="qanswer" class="script" rows="5" dir="${scriptDir()}" placeholder="${t("imp_paste")}"></textarea>
+      <div class="row" style="margin-top:8px"><button id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button></div>`;
   } else {
     stage = 3;
     const est = d.estimate || { minutes: 0, requests: 0 };
@@ -1044,7 +1099,8 @@ async function renderQuick(v, d, name) {
 // ------------------------------------------------------------------ Gemini key: the guided flow (setup and settings)
 function keyPanel(inSetup) {
   const v = KEY_VIDEO;
-  return `${S.keys.length ? `<ol class="keys">${S.keys.map((k, i) => `<li>${esc(k)} <button class="ghost danger small" data-rm="${i}" type="button">${t("remove")}</button></li>`).join("")}</ol>` : inSetup ? "" : `<p class="muted">${t("keys_none")}</p>`}
+  return `${S.keys.length ? `<ol class="keys">${S.keys.map((k, i) => `<li>${esc(k)} ${keyUse(S.keyUsage[i])} <button class="ghost danger small" data-rm="${i}" type="button">${t("remove")}</button></li>`).join("")}</ol>
+    <p class="small muted">${t("key_use_note")}</p>` : inSetup ? "" : `<p class="muted">${t("keys_none")}</p>`}
     <p class="note">${t("key_free")}</p><p class="small muted">${t("gemini_policy")}</p>
     <ol class="guide">${t("key_guide").map((g) => `<li>${g}</li>`).join("")}</ol>
     <div class="row"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="fakebtn">${t("key_open")}</a>
@@ -1052,8 +1108,16 @@ function keyPanel(inSetup) {
     <div id="video" hidden><iframe title="Get a Gemini API key" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen
       data-src="https://www.youtube-nocookie.com/embed/${v.id}?start=${v.start}&end=${v.end}&rel=0&modestbranding=1&autoplay=1"></iframe></div>
     <div class="row" style="margin-top:12px"><input id="newkey" dir="ltr" placeholder="${t("key_paste")}" style="flex:1;min-width:260px" autocomplete="off">
-      <button class="primary" id="addkey" type="button">${t("key_add")}</button></div>
+      <button class="${S.keys.length ? "" : "primary"}" id="addkey" type="button">${t(S.keys.length ? "key_add_more" : "key_add")}</button></div>
     <p class="small muted">${t("key_second")} ${t("key_privacy")}</p>`;
+}
+// requests used today per key (counted by the app; Google doesn't report them): red when used up
+function keyUse(u) {
+  if (!u) return "";
+  const pct = Math.min(100, Math.round((100 * u.used) / u.limit));
+  if (u.full) return `<span class="keyuse full">${t("key_use_full")}</span>`;
+  if (u.used > u.limit) return `<span class="keyuse">${t("key_use_over", u.used, u.limit)}</span>`;
+  return `<span class="keyuse ${pct >= 80 ? "high" : ""}">${t("key_use", u.used, u.limit, pct)}</span>`;
 }
 function wireKeyPanel(after) {
   const sv = $("#showvideo");
@@ -1175,8 +1239,8 @@ async function renderSetup(v) {
     body = `<div class="field"><label>${t("set_ui")}</label><div class="seg" id="uiseg">
         <button type="button" data-v="en" class="${s.ui_lang === "en" ? "on" : ""}">English</button><button type="button" data-v="he" class="${s.ui_lang === "he" ? "on" : ""}">עברית</button><button type="button" data-v="ar" class="${s.ui_lang === "ar" ? "on" : ""}">العربية</button></div></div>
       <div class="field"><label>${t("set_podcast")}</label><div class="seg" id="podseg">
-        <button type="button" data-v="en" class="${s.podcast_lang === "en" ? "on" : ""}">${t("lang_en")}</button><button type="button" data-v="he" class="${s.podcast_lang === "he" ? "on" : ""}">${t("lang_he")}</button></div>
-        <span class="small muted">${t("set_podcast_note")}</span></div>`;
+        <button type="button" data-v="en" class="${s.podcast_lang === "en" ? "on" : ""}">${t("lang_en")}</button><button type="button" data-v="he" class="${s.podcast_lang === "he" ? "on" : ""}">${t("lang_he")}</button><button type="button" data-v="ar" class="${s.podcast_lang === "ar" ? "on" : ""}">${t("lang_ar")}</button></div>
+        <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>`;
   } else if (n === 1) { sub = t("su_key_sub"); body = keyPanel(true); }
   else if (n === 2) { sub = t("su_voice_sub"); body = voicePanel(); }
   else if (n === 3) { sub = t("su_folder_sub"); body = folderPanel(); }
@@ -1194,7 +1258,8 @@ async function renderSetup(v) {
   v.innerHTML = `<div class="setup"><div class="brandline"><img src="icon.svg" alt="" width="44" height="44"><h1>${t("su_title")}</h1></div>${dots}
     <div class="panel"><p>${sub}</p>${body}</div>
     <div class="row">${n ? `<button id="suback" type="button" class="ghost" ${JOB.id ? "disabled" : ""}>${t("back")}</button>` : ""}<span class="spacer"></span>
-      <button id="sunext" type="button" class="primary big" ${JOB.id ? "disabled" : ""}>${nextLabel}</button></div></div>`;
+      ${n === 1 && S.keys.length ? `<span class="small gonext">${t("key_next")}</span>` : ""}
+      <button id="sunext" type="button" class="primary big${n === 1 && S.keys.length ? " ready" : ""}" ${JOB.id ? "disabled" : ""}>${nextLabel}${n === 1 && S.keys.length ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}</button></div></div>`;
   const seg = (id, key) => document.querySelectorAll(`#${id} button`).forEach((b) => (b.onclick = async () => {
     S.settings = await api("/api/settings", { [key]: b.dataset.v }); setLang(S.settings.ui_lang); render(); }));
   if (n === 0) { seg("uiseg", "ui_lang"); seg("podseg", "podcast_lang"); }
@@ -1246,8 +1311,8 @@ function renderSettings(v) {
   loadMachine();
   v.innerHTML = `<h1>${t("set_title")}</h1>
     <div class="panel"><div class="field"><label>${t("set_ui")}</label><select id="uilang"><option value="en">English</option><option value="he">עברית</option><option value="ar">العربية</option></select></div>
-      <div class="field"><label>${t("set_podcast")}</label><select id="podlang"><option value="en">${t("lang_en")}</option><option value="he">${t("lang_he")}</option></select>
-        <span class="small muted">${t("set_podcast_note")}</span></div>
+      <div class="field"><label>${t("set_podcast")}</label><select id="podlang"><option value="en">${t("lang_en")}</option><option value="he">${t("lang_he")}</option><option value="ar">${t("lang_ar")}</option></select>
+        <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>
       <div class="field"><label>${t("set_theme")}</label><select id="theme"><option value="system">${t("theme_system")}</option>
         <option value="light">${t("theme_light")}</option><option value="dark">${t("theme_dark")}</option></select></div>
       ${countBox()}

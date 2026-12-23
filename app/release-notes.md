@@ -1,3 +1,18 @@
+## What's new
+
+- **Podcasts in Arabic** (new and untested: please rate each Arabic podcast and say how the Arabic sounded).
+- **Sources in any language.** The prompt names the podcast's language at the top and again at the end, so the script
+  comes back in Hebrew, English or Arabic whatever the article's language; a translated script isn't faulted for quotes.
+- **PowerPoint files** (.pptx): the slides' text and speaker notes.
+- **Save the prompt as a file** to attach in the chat. A prompt over 32,000 characters is too long to paste (chats cut it
+  there), so it goes as a file. The prompt itself is about a fifth shorter.
+- **A short script is warned about once**: make the podcast as it is, or ask the chat for a longer one. A check that finds
+  things to fix no longer looks like an error.
+- **Delete** an unfinished podcast from its card on the main page, or with the red button beside its title (it goes to the bin).
+- **Requests used today** next to each Gemini key in Settings.
+- **Ideas and requests**: a box at the bottom of the main page sends your words to the author.
+- Setup: after the first key, the button says "Test and save (additional key)" and Next stands out.
+
 ## Install (Windows 10 or 11, 64-bit; no programming needed)
 
 1. Download **Podcaster-Setup.exe** below and open it. It installs for your user only (no admin needed) and adds Podcaster

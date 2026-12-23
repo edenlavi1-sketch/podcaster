@@ -36,7 +36,8 @@ class Store(unittest.TestCase):
         s = store.save({"ui_lang": "he", "podcast_lang": "xx", "unknown": 1})
         self.assertEqual((s["ui_lang"], s["podcast_lang"]), ("he", "he"))
         self.assertNotIn("unknown", store.load())
-        store.save({"ui_lang": "en"})
+        self.assertEqual(store.save({"podcast_lang": "ar"})["podcast_lang"], "ar")     # Arabic: added 2026-12-23, untested
+        store.save({"ui_lang": "en", "podcast_lang": "he"})
 
     def test_keys_round_trip_in_order(self):
         try:
@@ -147,6 +148,72 @@ class Script(unittest.TestCase):
         r = server.improvement_request(c, "he")
         self.assertIn("Must fix:\n- B1: ends on a bare question", r)
         self.assertIn("Suggestions", r)
+        self.assertIn("in Arabic", server.improvement_request(c, "ar"))
+        self.assertIn("in Arabic", server.title_request("ar"))
+        self.assertIn("all of it in English (whatever language the source is in)", server.title_request("en"))
+        self.assertEqual(server.TITLE_LINE.match("العنوان: الوحدة عند الرجال").group(1), "الوحدة عند الرجال")
+
+    def test_requests_counted_per_key_today(self):
+        """Settings shows each key's requests used today (2026-12-23). Counted from the audio job's output: a request
+        refused for the daily limit is sent again on the next key and counts there."""
+        lines = ["$ python run_pipeline.py dialogue", "[B0,B1] 9 turns, 3412 chars -> gemini-3.8-flash-tts",
+                 "[B2] 7 turns, 3000 chars -> gemini-3.8-flash-tts", "  2 API keys: each is used until its daily limit, then the next",
+                 "  key 1 of 2: daily limit reached, switching to key 2", "[B3] 5 turns, 2000 chars -> gemini-3.8-flash-tts"]
+        self.assertEqual(server.requests_by_key(lines, 2), [(1, True), (2, False)])
+        self.assertEqual(server.requests_by_key(["[B0] 3 turns, 99 chars -> m",
+                                                 "Gemini's daily request limit is used up on the key (resets in 3h)."], 1), [(0, True)])
+        (store.settings_dir() / "usage.json").unlink(missing_ok=True)
+        server.usage_add("AIzaKEY-one", 3)
+        server.usage_add("AIzaKEY-two", 0, True)
+        u = server.key_usage(["AIzaKEY-one", "AIzaKEY-two", "AIzaKEY-new"])
+        self.assertEqual([(x["used"], x["full"]) for x in u], [(3, False), (0, True), (0, False)])
+        self.assertEqual(u[0]["limit"], server.FREE_DAILY)
+        self.assertNotIn("AIzaKEY", (store.settings_dir() / "usage.json").read_text(encoding="utf-8"))   # no key in the file
+        real = server.quota_day
+        server.quota_day = lambda now=None: real() + 1          # the next day (midnight in California): a new count
+        try:
+            self.assertEqual(server.key_usage(["AIzaKEY-one"])[0]["used"], 0)
+        finally:
+            server.quota_day = real
+
+    def test_short_script_is_a_warning_with_its_minutes(self):
+        """Reported bug (2), 2026-12-23: a script under the minimum came back as a must-fix error in a loop. Now it is a
+        warning the app shows once ("short"); a script over the maximum stays an error."""
+        lines = ["info  checking dialogue.txt", "ERROR length: 301 words is about 1.6 min, outside 2.4-5.2 min",
+                 "ERROR B1 A: quote \"x y z w v\" is not verbatim in that batch's source", "WARN  KEYS: only 37 words"]
+        c = server.parse_check(lines)
+        self.assertEqual((c["errors"], c["warnings"]), (1, 2))
+        self.assertEqual(c["short"], {"minutes": 1.6, "min": 2.4})
+        self.assertIn("- length: 301 words", server.improvement_request(c, "he").split("Suggestions")[1])
+        self.assertIn("continues the conversation where you wrote the script", server.improvement_request(c, "he"))
+        long = server.parse_check(["ERROR length: 2,000 words is about 10.9 min, outside 2.4-5.2 min"])
+        self.assertEqual((long["errors"], long["short"]), (1, None))
+
+    def test_quick_mode_stops_once_for_a_short_script(self):
+        short = server.parse_check(["ERROR length: 301 words is about 1.6 min, outside 2.4-5.2 min"])
+        detail = {"has_text": True, "has_prompt": True, "has_dialogue": True, "check": short, "final": None}
+        with tempfile.TemporaryDirectory() as d:
+            w = Path(d)
+            server.set_meta(w, mode="quick")
+            app, keys = server.App.__new__(server.App), server.store.keys
+            app.detail = lambda _w: detail
+            server.store.keys = lambda: ["k"]
+            try:
+                self.assertIsNone(app.quick_next(w))                    # the warning: waits for the user's answer
+                server.set_meta(w, anyway=True)                         # "Make it as it is"
+                self.assertEqual(app.quick_next(w), ("audio", {}))
+            finally:
+                server.store.keys = keys
+
+    def test_report_keeps_module_names_of_self_check_lines(self):
+        line = "[FAIL] packages: opencv-python-headless MISSING: ModuleNotFoundError: No module named 'cv2'"
+        self.assertIn("'cv2'", server.scrub(line))
+        self.assertIn('"utf8_mode"', server.scrub('[ok] startup: {"utf8_mode": 1, "stdout": "utf-8"}'))
+        self.assertNotIn("loneliness", server.scrub("ERROR B1: quote 'loneliness' is not verbatim"))   # a tool's line: hidden
+        self.assertNotIn("men and loneliness", server.scrub("[FAIL] toolrun: 'men and loneliness'"))   # words, not a name
+
+    def test_report_keeps_out_arabic_text(self):
+        self.assertNotIn("الوحدة", server.scrub("ERROR B1: الوحدة عند الرجال ends on a bare question"))
 
 
 class Extras(unittest.TestCase):
@@ -247,6 +314,45 @@ class Counter(unittest.TestCase):
                 os.environ["PODCASTER_COUNTER_CONFIG"] = str(NO_FORM)
                 store.save({"count_podcasts": True})
         srv.shutdown()
+
+    def test_request_box_sends_the_words_only(self):
+        """The home page's request box (2026-12-23): event "request" and the words in the comment column; no form -> kept
+        on this PC. The form needs no new question."""
+        import urllib.parse as up
+        from http.server import BaseHTTPRequestHandler
+        got = []
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                got.append(self.rfile.read(int(self.headers["Content-Length"])).decode())
+                self.send_response(200)
+                self.end_headers()
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "counter.json"
+            cfg.write_text(json.dumps({"form_url": f"http://127.0.0.1:{srv.server_address[1]}/formResponse",
+                                       "field": "entry.1", "comment_field": "entry.3"}), encoding="utf-8")
+            os.environ["PODCASTER_COUNTER_CONFIG"] = str(cfg)
+            try:
+                self.assertTrue(server.send_request("Please read .epub books too"))
+                for _ in range(50):
+                    if got:
+                        break
+                    time.sleep(0.1)
+                self.assertEqual([dict(up.parse_qsl(x)) for x in got],
+                                 [{"entry.1": "request", "entry.3": "Please read .epub books too"}])
+            finally:
+                os.environ["PODCASTER_COUNTER_CONFIG"] = str(NO_FORM)
+        srv.shutdown()
+        kept = store.settings_dir() / "requests.jsonl"
+        kept.unlink(missing_ok=True)
+        self.assertFalse(server.send_request("בקשה בלי טופס"))          # no form: kept on this PC
+        self.assertEqual(json.loads(kept.read_text(encoding="utf-8").splitlines()[-1])["text"], "בקשה בלי טופס")
 
 
 class Api(unittest.TestCase):
@@ -350,7 +456,8 @@ class Api(unittest.TestCase):
         answer = "```\nTITLE: בדידות ובידוד\n[B0]\nA: היום על בדידות.\nB: ומה זה?\n\n[B1]\nA: פער בין רצוי למצוי.\nB: והבידוד?\nA: עניין אחר.\n```\n"
         s = self.api(f"/api/work/{w}/save", {"text": answer})   # saving checks the script at once
         self.assertEqual(s["title"], "בדידות ובידוד")
-        self.wait(s)
+        code, _ = self.wait(s)
+        self.assertEqual(code, 0)      # findings are the check's result, not a failure (reported 2026-12-23 as a crash)
         d = self.api(f"/api/work/{w}")
         self.assertTrue(d["dialogue"].startswith("[B0]\nA: היום"))   # the title line and the fences are not in the script
         self.assertEqual(d["title"], "בדידות ובידוד")
@@ -367,6 +474,26 @@ class Api(unittest.TestCase):
     def lesson(self, filename: str, text: str = "## אחת\nפסקה ראשונה על בדידות.\n\nפסקה שנייה.\n") -> str:
         d = self.api("/api/upload", raw=text.encode("utf-8"), headers={"X-Filename": urllib.parse.quote(filename)})
         return d["name"]
+
+    def test_prompt_saved_as_a_file_whole(self):
+        """2026-12-23: a 49,000-character prompt reached three chats cut at 32,000 characters after copy and paste. The
+        "Save as a file" link gives the very same text as Copy, whole, to attach in the chat."""
+        name = self.lesson("long prompt.txt")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        (folder / "dialogue").mkdir(parents=True, exist_ok=True)
+        body = "## OUTPUT LANGUAGE: ENGLISH\n" + "שורה ארוכה מהמקור. " * 3000 + "\nREMINDER: write the script in English only.\n"
+        (folder / "dialogue" / "prompt.md").write_text(body, encoding="utf-8")
+        copied = self.api(f"/api/work/{w}/prompt")["text"]
+        self.assertGreater(len(copied), 50000)
+        self.assertEqual(self.api(f"/api/work/{w}")["prompt_chars"], len(copied))
+        with self.assertRaises(urllib.error.HTTPError) as e:             # the token is needed in the address
+            urllib.request.urlopen(f"{self.base}/api/work/{w}/prompt.txt")
+        self.assertEqual(e.exception.code, 403)
+        with urllib.request.urlopen(f"{self.base}/api/work/{w}/prompt.txt?t={self.app.token}") as r:
+            self.assertIn("attachment", r.headers["Content-Disposition"])
+            self.assertIn("prompt.txt", r.headers["Content-Disposition"])
+            self.assertEqual(r.read().decode("utf-8-sig"), copied)      # the same text as Copy, whole
 
     def test_same_file_under_another_name_is_not_read_again(self):
         first = self.lesson("article.txt", "## Same\nThe very same article text.\n")
@@ -458,6 +585,24 @@ class Api(unittest.TestCase):
         self.assertEqual(sent, [{"entry.1": "rating", "entry.2": "2.5", "entry.3": "the second part was too fast"}])
         d = self.api(f"/api/work/{w}")
         self.assertEqual((d["rating"], d["rating_comment"]), (2.5, "the second part was too fast"))
+
+    def test_unfinished_podcast_deleted_while_its_step_runs(self):
+        name = self.lesson("half done.txt")
+        w, folder = urllib.parse.quote(name), self.out / name
+        # a step of this podcast that would run for a minute (a tool reading the text, say)
+        job = self.app.start("Importing the text", [sys.executable, "-c", "import time; time.sleep(60)"], folder)
+        time.sleep(0.5)
+        with self.assertRaises(urllib.error.HTTPError) as e:     # without "stop": refused, as before
+            self.api(f"/api/work/{w}/delete", {"what": "podcast"})
+        self.assertEqual(e.exception.code, 409)
+        with self.assertRaises(urllib.error.HTTPError):          # the audio only: never stops a step
+            self.api(f"/api/work/{w}/delete", {"what": "audio", "stop": True})
+        t0 = time.time()
+        self.api(f"/api/work/{w}/delete", {"what": "podcast", "stop": True})
+        self.assertLess(time.time() - t0, 15)
+        self.assertTrue(job.cancelled and job.ended is not None)
+        self.assertFalse(folder.exists())
+        self.assertIn(name, [x["work"] for x in self.api("/api/bin")["bin"]])   # in the bin, restorable
 
     def test_delete_audio_then_the_podcast_and_its_text_is_kept(self):
         text = "## Kept\nAn article that will be deleted and uploaded again.\n"

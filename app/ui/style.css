@@ -53,6 +53,9 @@ h2 { font-size: 17px; margin: 0; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
   box-shadow: var(--shadow); cursor: pointer; text-align: start; }
 .card:hover { border-color: var(--accent); }
+.cardwrap { position: relative; display: grid; }
+.card.deletable { padding-bottom: 50px; }
+.carddel { position: absolute; bottom: 12px; inset-inline-end: 14px; }
 .card .name { font-weight: 600; unicode-bidi: plaintext; word-break: break-word; }
 .pills { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
 .pill { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
@@ -128,6 +131,11 @@ body.busy .topbar-progress { display: block; }
 button.big { font-size: 17px; padding: 12px 22px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
   font-weight: 700; border-radius: 10px; }
 button.big:hover { filter: brightness(1.08); }
+/* setup: the step's work is done, Next is the way on (a key saved) */
+button.big.ready { font-size: 19px; padding: 14px 30px; box-shadow: 0 0 0 4px var(--accent-soft); animation: ready 1.6s ease-in-out 3; }
+@keyframes ready { 50% { box-shadow: 0 0 0 9px var(--accent-soft); } }
+@media (prefers-reduced-motion: reduce) { button.big.ready { animation: none; } }
+.gonext { color: var(--accent); font-weight: 600; }
 .copyrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
 .linkish { border: none; background: none; color: var(--accent); text-decoration: underline; padding: 0; }
 .fakebtn { display: inline-block; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
@@ -197,6 +205,12 @@ button.big:hover { filter: brightness(1.08); }
 .stars.pick .star button { position: absolute; top: 0; bottom: 0; width: 50%; padding: 0; border: none; background: transparent; cursor: pointer; }
 .stars.pick .star .h1 { inset-inline-start: 0; }
 .stars.pick .star .h2 { inset-inline-end: 0; }
+.requests { margin-top: 20px; }
+.keyuse { font-size: 13px; color: var(--muted); margin-inline: 6px; }
+.keyuse.high { color: var(--warn, #b26b00); font-weight: 600; }
+.keyuse.full { color: var(--err); font-weight: 600; }
+.requests summary { cursor: pointer; }
+.requests textarea { width: 100%; box-sizing: border-box; margin: 6px 0 8px; }
 .rate { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .ratelow { background: var(--warn-soft); border-radius: 8px; padding: 10px 12px; margin-top: 8px; display: grid; gap: 8px; }
 .pill.sample { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
