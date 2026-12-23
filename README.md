@@ -167,6 +167,16 @@ Kept because it works and is tested, but not used since 2026-12-09:
   The Kokoro model files are still in `~/StudyAudio`.
 - Local dialogue rendering: `tools/render_dialogue.py` (Kokoro, or Qwen3-TTS through audio.cpp, whose model was deleted; about 2.8 GB to get it back).
   `tools/dialogue_to_engine.py` writes scripts for other dialogue engines.
+## Find in sources (beta)
+1-4 documents and one question: every paragraph is judged YES / PARTLY / NO by meaning (the AI chat reads them), then the key
+points with where each came from. Code checks that every paragraph got a verdict and every quote is word for word
+(design: `design-find-mode.md`).
+```bash
+python tools/run_pipeline.py import-multi a.pdf b.docx --work loneliness --find
+python tools/find.py prompt output/loneliness --question "loneliness in men"   # -> find/prompt.md; save the answer as find/answer.txt
+python tools/find.py check output/loneliness
+```
+
 - Voice research and listening rounds: `research.md`, `listening-notes.md`, `intonation-task.md`.
 
 ## Files
@@ -176,6 +186,7 @@ Kept because it works and is tested, but not used since 2026-12-09:
 - `current-workflow.md` the order of work for one source; `tool-registry.md` every step and whether code, a local model or an AI chat does it
 - `design-ideas-compressor.md` design of the chapter flow and the dialogue; `design-multi-source.md` the multi-source mode
   (`tools/multi.py`, `skills/multi-source-dialogue.md`)
+- `design-find-mode.md` Find in sources (`tools/find.py`, `skills/find-in-sources.md`)
 - `design-ui.md` blueprint for a desktop app (one exe or an installer), connecting an AI agent without a terminal, and updates from GitHub (not built)
 - `decisions.md` everything dropped or parked, and why; `downloads.md` every download; `requirements.md` what the tools need
 - `tbd.md` what we want to add next, sorted by effort and urgency; `listener-profile-template.md` optional profile the analogies can draw on

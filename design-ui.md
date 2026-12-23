@@ -530,7 +530,10 @@ removed again. Then three tiles:
 | 1 | can be picked | grey; pointing at it: it needs 2-4 files | can be picked |
 | 2-4 | grey; pointing at it: use Lesson prep | **green, "Suggested"** | grey; pointing at it: one file only |
 
-The mode stays in `_app.json` as `kind` (`single`, `lesson`, `summary`); a podcast with no `kind` was made before the
+A fourth tile, **Find in sources** (beta, 2026-12-23), is open with 1-4 files: one question, every paragraph judged by
+meaning, the key points with their places; read, no audio (`design-find-mode.md`).
+
+The mode stays in `_app.json` as `kind` (`single`, `lesson`, `summary`, `find`); a podcast with no `kind` was made before the
 modes and is a single-file podcast. The main page's cards show the mode and their pills follow it.
 
 **Single file podcast**: today's flow, unchanged, quick and detailed views included (quick mode starts once the mode is

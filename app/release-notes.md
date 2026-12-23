@@ -4,6 +4,11 @@ This is a **beta**: new features arrive here first and may have rough edges. Bac
 Settings -> **Version and updates** -> **Updates from: Release**.
 
 - Everything in 1.2, on the beta update channel.
+- **Find in sources** (new mode): add 1-4 files and ask one question, for example "what do these say about loneliness in
+  men?". Every paragraph is read for it by meaning, not by keyword, so a paragraph about widowers or fathers counts too.
+  You get a short answer, the key points with where each came from, and each file's paragraphs with a quote. Paragraphs
+  that only touch the question are marked "partly", for you to decide. Podcaster checks that no paragraph was skipped
+  and that every quote is word for word. Ask another question of the same files at any time.
 - **The podcasts page** now says what Podcaster makes: a podcast, a lesson prep or a summary to read (it named only the
   two-host podcast).
 - **Summary check:** a summary is checked as text to read: contractions, a question at the end and long sentences are no

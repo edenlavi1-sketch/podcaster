@@ -1394,6 +1394,69 @@ class Api(unittest.TestCase):
         card = next(x for x in self.api("/api/state")["works"] if x["name"] == name)
         self.assertEqual((card["kind"], card["audio"]), ("summary", []))
 
+    def test_find_in_sources_read_checked_and_read(self):
+        """Find in sources (design-find-mode.md): 1-4 files and a question; every paragraph gets a verdict; read, no audio."""
+        doc1 = ("## אלמנות\nגברים מבוגרים שאיבדו את אשתם בודדים יותר מאלמנות.\n\n"
+                "מחלות לב שכיחות אצל מבוגרים בודדים.\n")
+        doc2 = "## סטודנטים\nסטודנטים שעברו דירה הרגישו בדידות, נשים וגברים כאחד.\n"
+        d = self.upload_to("review.txt", doc1)
+        self.assertEqual(self.refused(f"/api/work/{urllib.parse.quote(d['name'])}/find_read", {"question": "x"}), "nokind")
+        d = self.upload_to("youth.txt", doc2, d["name"])
+        name, w = d["name"], urllib.parse.quote(d["name"])
+        folder = self.out / name
+        d = self.api(f"/api/work/{w}/kind", {"kind": "find"})
+        self.assertEqual((d["kind"], d["find"]["read"], d["has_prompt"]), ("find", False, False))
+        self.assertEqual(self.refused(f"/api/work/{w}/import", {}), "find")                      # read with find_read
+        self.assertEqual(self.refused(f"/api/work/{w}/find_read", {"question": "  "}), "question")
+        code, lines = self.wait(self.api(f"/api/work/{w}/find_read", {"question": "בדידות אצל גברים", "names": ["סקירה", ""]}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        self.assertFalse((self.out / server.STAGING / name).exists())
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual([x["name"] for x in d["find"]["docs"]], ["סקירה", "youth"])
+        self.assertEqual(d["find"]["question"], "בדידות אצל גברים")
+        self.assertTrue(d["has_prompt"])
+        prompt = self.api(f"/api/work/{w}/prompt")["text"]
+        for part in ("## THE QUESTION\nבדידות אצל גברים", "OUTPUT LANGUAGE: HEBREW", "[D1-P1]", "[D2-P1]", "TITLE: <the name>"):
+            self.assertIn(part, prompt)
+        self.assertNotIn("THE VOICE OF THIS PODCAST", prompt)
+        ids = {k: [p["id"] for p in json.loads((folder / "docs" / f"D{k}" / "clean" / "paragraphs.json").read_text(encoding="utf-8"))]
+               for k in (1, 2)}
+        self.assertEqual(self.refused(f"/api/work/{w}/save", {"text": "TITLE: x\nשום דבר במבנה הנכון כאן."}), "noverdicts")
+        p1 = ids[1][0]
+        answer = (f"TITLE: גברים ובדידות\n[VERDICTS]\n[D1-P{p1}] YES: אלמנים בודדים יותר. | \"גברים מבוגרים שאיבדו את אשתם\"\n"
+                  f"[D2-P{ids[2][0]}] PARTLY: גברים ונשים באותה מידה. | \"נשים וגברים כאחד\"\n"
+                  f"[POINTS]\n- אלמנים בודדים יותר מאלמנות. [src: D1-P{p1}]\n[ANSWER]\nהסקירה מוצאת שאלמנים בודדים יותר.\n")
+        code, lines = self.wait(self.api(f"/api/work/{w}/save", {"text": answer}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        self.assertTrue(any("find.py" in x and "check" in x for x in lines[:1]))
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual(d["title"], "גברים ובדידות")
+        texts = [i["text"] for i in d["check"]["items"]]
+        self.assertTrue(any(x.startswith("D1 (סקירה): no verdict for") for x in texts), texts)   # P2 was skipped
+        self.assertIsNone(d["final"])
+        self.assertIn("verdict for every paragraph", self.api(f"/api/work/{w}/improve")["text"])
+        self.assertEqual(self.refused(f"/api/work/{w}/audio", {}), "find")                       # read, never heard
+        fixed = answer.replace("[D2-P", f"[D1-P{ids[1][1]}] NO\n[D2-P")
+        code, lines = self.wait(self.api(f"/api/work/{w}/save", {"text": fixed}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual(d["check"]["errors"], 0, d["check"])
+        self.assertEqual(d["final"], "גברים ובדידות.txt")                                       # ready at once
+        made = (folder / d["final"]).read_text(encoding="utf-8-sig")
+        self.assertTrue(made.startswith("גברים ובדידות\n\nהשאלה: בדידות אצל גברים\n\nהסקירה מוצאת"))
+        self.assertIn("• אלמנים בודדים יותר מאלמנות. (סקירה: פסקה 1)", made)
+        self.assertIn("youth\n• פסקה 1 (חלקית): גברים ונשים באותה מידה.", made)
+        self.assertEqual("גברים ובדידות\n\n" + d["find_text"], made)                          # the page: no title line
+        got = urllib.request.urlopen(f"{self.base}/api/work/{w}/find.txt?t={self.app.token}").read().decode("utf-8-sig")
+        self.assertEqual(got, made)
+        self.assertEqual(self.refused(f"/api/work/{w}/find_read", {"question": "x"}), "locked")   # the answer cites them
+        code, _ = self.wait(self.api(f"/api/work/{w}/find_ask", {"question": "בדידות אצל נשים"}))   # another question
+        self.assertEqual(code, 0)
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual((d["has_dialogue"], d["final"], d["find"]["question"]), (False, None, "בדידות אצל נשים"))
+        self.assertIn("בדידות אצל נשים", self.api(f"/api/work/{w}/prompt")["text"])
+        self.assertTrue((folder / "find" / "answer.txt.bak").is_file())                          # the old answer, kept aside
+
     def test_one_job_at_a_time_and_cancel(self):
         job = self.app.start("sleep", [sys.executable, "-c", "import time; print('go', flush=True); time.sleep(30)"], APP)
         with self.assertRaises(urllib.error.HTTPError) as e:

@@ -23,6 +23,8 @@
         = MULTI-SOURCE MODE (tools/multi.py, design-multi-source.md): 2-4 documents for one class -> ideas per document, then
         one combined dialogue ([Tn: ids] theme sections, [CONNECT], [KEYS]); check with `python tools/multi.py check WORK`.
         A document may be an earlier work folder (its text and ideas are reused). `dialogue --work work/class` renders it.
+        With --find, 1-4 documents for FIND IN SOURCES: `python tools/find.py prompt WORK --question "..."`, then
+        `python tools/find.py check WORK` (design-find-mode.md).
     python tools/run_pipeline.py check   --work work/mybook            (validate + lint the scripts in work/mybook/scripts)
     python tools/run_pipeline.py render  --work work/mybook [--voice af_sarah --speed 1.05] [--engine speak|cli]
         = prepare text for speech -> Kokoro per script file -> work/mybook/audio/*.mp3. The default engine is tools/speak.py
@@ -172,8 +174,9 @@ def cmd_import_multi(a, work: Path) -> None:
     import shutil
     M = _load("multi")
     srcs = [Path(x) for x in a.files]
-    if not M.MIN_DOCS <= len(srcs) <= M.MAX_DOCS:
-        sys.exit(f"{len(srcs)} document(s): the multi-source mode takes {M.MIN_DOCS}-{M.MAX_DOCS} (one source: use `import`)")
+    least = 1 if getattr(a, "find", False) else M.MIN_DOCS   # Find in sources (tools/find.py) reads one document too
+    if not least <= len(srcs) <= M.MAX_DOCS:
+        sys.exit(f"{len(srcs)} document(s): the multi-source mode takes {least}-{M.MAX_DOCS} (one source: use `import`)")
     for s in srcs:
         if s.resolve().is_relative_to(work.resolve()):
             sys.exit(f"{s} is inside the class folder {work}: pass the original file or an earlier work folder")
@@ -224,6 +227,9 @@ def cmd_import_multi(a, work: Path) -> None:
               "before `multi.py check --stage ideas`, or they are split into the new text")
     meta = {"topic": a.topic if a.topic is not None else old.get("topic"), "docs": docs}
     (work / "multi.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
+    if getattr(a, "find", False):   # Find in sources: no hosts, a question next
+        print(f"\n{len(docs)} document(s). next: `python tools/find.py prompt {a.work} --question \"...\"`")
+        return
     hosts = M.hosts_for(len(docs))
     print(f"\n{len(docs)} documents; host A carries {', '.join(f'D{k}' for k in hosts['A'])}, host B "
           f"{', '.join(f'D{k}' for k in hosts['B'])}" + (f"; topic: {meta['topic']}" if meta["topic"] else ""))
@@ -507,6 +513,7 @@ def main() -> None:
                      "repeat for each document")
     imm.add_argument("--topic", help="optional: the class topic or a syllabus line, to steer the connection")
     imm.add_argument("--force", action="store_true", help="replace a document that already has ideas for another text")
+    imm.add_argument("--find", action="store_true", help="for Find in sources (tools/find.py): 1-4 documents, one allowed")
     pm = sub.add_parser("prompt-multi", help="multi-source: the ideas prompt, then the combined-dialogue prompt, for an AI chat")
     pm.add_argument("--stage", choices=["ideas", "dialogue"], help="default: ideas while a document lacks them, else dialogue")
     pm.add_argument("--language", choices=["he", "ar", "en"], default="he", help="the dialogue's language (default he; "

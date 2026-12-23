@@ -15,7 +15,7 @@ const COFFEE_URL = "";
 const WORDS = {
   en: {
     nav_home: "Podcasts", nav_settings: "Settings", save: "Save", cancel: "Cancel", job_log: "Details", back: "Back", next: "Next", skip: "Skip",
-    home_title: "Your podcasts", home_sub: "Turn 1-4 lesson files into a checked podcast, a lesson prep or a summary to read.",
+    home_title: "Your podcasts", home_sub: "Turn 1-4 lesson files into a checked podcast, a lesson prep, a summary to read, or everything they say on one question.",
     no_works: "No podcasts yet. Start with a file above.",
     pill_text: "Text", pill_script: "Script", pill_ready: "Checked", pill_audio: "Audio",
     s1: "Text in", s2: "Write the script", s3: "Improve the script", s4: "Audio",
@@ -251,10 +251,33 @@ const WORDS = {
     md_s_done_title: "Your summary", md_s_copy: "Copy the summary", md_s_save: "Save as a file", md_s_another: "Make another from this article",
     md_s_places: "Each paragraph ends with where it came from in the source. A scan's page is the PDF's page, which can differ from the number printed on it.",
     md_s_nosections: "That answer has no [B0], [B1]... sections: paste the chat's whole answer.", md_speech: "for listening only",
+    // Find in sources (beta, design-find-mode.md)
+    md_find: "Find in sources", md_find_sub: "Ask one question of 1-4 files: every paragraph is read for it, by meaning, not by keyword. You get the key points, each with where it came from.",
+    md_pill_find: "Findings", md_f_s1: "Your question and files", md_f_s2: "Find it", md_f_s3: "Check the findings",
+    md_f_question: "What should Podcaster find?", md_f_question_ph: "For example: what do these say about loneliness in men?",
+    md_f_question_sub: "Ask about meaning, not words: “loneliness in men” also finds widowers, fathers and masculine norms. One question per search.",
+    md_f_names: "A short name for each file (shown next to every finding)", md_f_read: "Read the files and make the prompt",
+    md_f_asked: "The question:", md_f_change: "Ask another question", md_f_change_save: "Make the prompt for this question",
+    md_f_change_note: "The findings for the current question are put aside: the chat answers the new question from the start.",
+    md_f_paste_answer: "Paste the AI's whole answer (the findings) here",
+    md_f_saved: (title) => `Findings saved${title ? ` · “${title}”` : ""}.`, md_f_show: "Show the findings", md_f_hide: "Hide the findings",
+    md_f_imp_ready: "The findings passed the check: every paragraph was judged, and every finding matches its source. Ready to read below.",
+    md_f_imp_found: (n) => `We found ${n} thing${n === 1 ? "" : "s"} to fix in the findings.`,
+    md_f_imp_must: (m) => `${m} of them must be fixed before the findings are ready.`, md_f_imp_optional: "All of them are optional: the findings are ready to read.",
+    md_f_imp_how: "Paste it into the same conversation as the first prompt, then paste the corrected answer below.",
+    md_f_imp_same_chat: "Important: send this request in the same chat conversation where you sent the first prompt, not in a new chat. Only that conversation has the files and the rules the findings were written from.",
+    md_f_imp_paste: "Paste the corrected answer here", md_f_imp_waiting: "The findings are checked as soon as you save them.",
+    md_f_must_title: "Must fix before the findings are ready", md_f_should_title: "Should fix (the findings are ready without them)",
+    md_f_q_anyway: "Use the findings as they are",
+    md_f_stuck_sub: "By now the chat should have fixed these, so the problem is most likely in Podcaster's check, not in your files or the chat. Please send a report: it holds only the check's findings (no names, quotes or text from the files). Then you can use the findings as they are.",
+    md_f_should_repeat: "The chat didn't manage these suggestions. That's fine: the findings are ready.",
+    md_f_done_title: "Your findings", md_f_copy: "Copy the findings", md_f_another: "Ask another question of these files",
+    md_f_places: "Each finding says where it came from: the file, the page and the paragraph. A scan's page is the PDF's page, which can differ from the number printed on it. “Partly” marks a paragraph that only touches the question: read it and decide.",
+    md_f_noverdicts: "That answer has no [VERDICTS] section: paste the chat's whole answer.", md_f_question_err: "Write the question first (at most 500 characters).",
   },
   he: {
     nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
-    home_title: "הפודקאסטים שלך", home_sub: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור או לסיכום לקריאה.",
+    home_title: "הפודקאסטים שלך", home_sub: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור, לסיכום לקריאה, או לכל מה שהם אומרים על שאלה אחת.",
     no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
     pill_text: "טקסט", pill_script: "תסריט", pill_ready: "נבדק", pill_audio: "שמע",
     s1: "הכנסת הטקסט", s2: "כתיבת התסריט", s3: "שיפור התסריט", s4: "שמע",
@@ -448,7 +471,8 @@ const WORDS = {
       "Reading the scan (OCR)": "קריאת הסריקה (OCR)", "Making the prompt": "הכנת הפרומפט", "Checking the script": "בדיקת התסריט",
       "Making the audio": "הפקת השמע", "Self-check": "בדיקה עצמית", "Downloading the extra tools": "הורדת הכלים הנוספים",
       "Looking for the extra tools on this PC": "חיפוש הכלים הנוספים במחשב",
-      "Reading the lesson files": "קריאת קבצי השיעור", "Checking the ideas": "בדיקת הרעיונות", "Checking the summary": "בדיקת הסיכום" },
+      "Reading the lesson files": "קריאת קבצי השיעור", "Checking the ideas": "בדיקת הרעיונות", "Checking the summary": "בדיקת הסיכום",
+      "Reading the files": "קריאת הקבצים", "Checking the findings": "בדיקת הממצאים" },
     // the modes (beta)
     md_drop: "גררו לכאן 1 עד 4 קבצים (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "בחירת קבצים", md_max4: "עד 4 קבצים: נוספו 4 הראשונים.",
     md_new_title: "מה Podcaster יכין?", md_files: "הקבצים שלך", md_add: "＋ הוספת קובץ", md_remove: "הסרה",
@@ -493,10 +517,32 @@ const WORDS = {
     md_s_done_title: "הסיכום שלך", md_s_copy: "העתקת הסיכום", md_s_save: "שמירה כקובץ", md_s_another: "עוד אחד מהמאמר הזה",
     md_s_places: "כל פסקה מסתיימת במקום שממנו היא לקוחה במקור. בסריקה, העמוד הוא העמוד בקובץ ה-PDF, שיכול להיות שונה מהמספר המודפס עליו.",
     md_s_nosections: "אין בתשובה הזו קטעי ‎[B0], [B1]...‎: הדביקו את כל תשובת הצ'אט.", md_speech: "רלוונטי רק להאזנה",
+    md_find: "חיפוש במקורות", md_find_sub: "שאלה אחת על 1 עד 4 קבצים: כל פסקה נקראת בשבילה, לפי המשמעות ולא לפי מילות מפתח. מקבלים את הנקודות המרכזיות, ולצד כל אחת מאיפה היא לקוחה.",
+    md_pill_find: "ממצאים", md_f_s1: "השאלה והקבצים", md_f_s2: "החיפוש", md_f_s3: "בדיקת הממצאים",
+    md_f_question: "מה Podcaster צריך למצוא?", md_f_question_ph: "למשל: מה כתוב כאן על בדידות אצל גברים?",
+    md_f_question_sub: "שאלו על משמעות, לא על מילים: „בדידות אצל גברים” מוצאת גם אלמנים, אבות ונורמות של גבריות. שאלה אחת בכל חיפוש.",
+    md_f_names: "שם קצר לכל קובץ (מופיע ליד כל ממצא)", md_f_read: "קריאת הקבצים והכנת הפרומפט",
+    md_f_asked: "השאלה:", md_f_change: "לשאול שאלה אחרת", md_f_change_save: "הכנת פרומפט לשאלה הזאת",
+    md_f_change_note: "הממצאים של השאלה הנוכחית נשמרים בצד: הצ'אט עונה על השאלה החדשה מההתחלה.",
+    md_f_paste_answer: "הדביקו כאן את כל תשובת הבינה המלאכותית (הממצאים)",
+    md_f_saved: (title) => `הממצאים נשמרו${title ? ` · „${title}”` : ""}.`, md_f_show: "הצגת הממצאים", md_f_hide: "הסתרת הממצאים",
+    md_f_imp_ready: "הממצאים עברו את הבדיקה: כל פסקה נבדקה, וכל ממצא תואם את המקור שלו. מוכן לקריאה למטה.",
+    md_f_imp_found: (n) => (n === 1 ? "מצאנו דבר אחד לתקן בממצאים." : `מצאנו ${n} דברים לתקן בממצאים.`),
+    md_f_imp_must: (m) => `${m} מהם חייבים תיקון לפני שהממצאים מוכנים.`, md_f_imp_optional: "כולם לא חובה: הממצאים מוכנים לקריאה.",
+    md_f_imp_how: "הדביקו אותה באותה שיחה של הפרומפט הראשון, ואז הדביקו למטה את התשובה המתוקנת.",
+    md_f_imp_same_chat: "חשוב: שלחו את הבקשה באותה שיחה בצ'אט שבה שלחתם את הפרומפט הראשון, לא בצ'אט חדש. רק בשיחה הזו יש את הקבצים ואת הכללים שלפיהם נכתבו הממצאים.",
+    md_f_imp_paste: "הדביקו כאן את התשובה המתוקנת", md_f_imp_waiting: "הממצאים נבדקים מיד כשהם נשמרים.",
+    md_f_must_title: "חייב תיקון לפני שהממצאים מוכנים", md_f_should_title: "כדאי לתקן (הממצאים מוכנים גם בלי)",
+    md_f_q_anyway: "להשתמש בממצאים כמו שהם",
+    md_f_stuck_sub: "בשלב הזה הצ'אט היה אמור לתקן את אלה, ולכן הבעיה כנראה בבדיקה של Podcaster, לא בקבצים שלך או בצ'אט. נשמח לדיווח: יש בו רק את ממצאי הבדיקה (בלי שמות, ציטוטים או טקסט מהקבצים). אחר כך אפשר להשתמש בממצאים כמו שהם.",
+    md_f_should_repeat: "הצ'אט לא הצליח עם ההצעות האלה. זה בסדר: הממצאים מוכנים.",
+    md_f_done_title: "הממצאים שלך", md_f_copy: "העתקת הממצאים", md_f_another: "שאלה נוספת על הקבצים האלה",
+    md_f_places: "ליד כל ממצא כתוב מאיפה הוא לקוח: הקובץ, העמוד והפסקה. בסריקה, העמוד הוא העמוד בקובץ ה-PDF, שיכול להיות שונה מהמספר המודפס עליו. „חלקית” מסמן פסקה שרק נוגעת בשאלה: קראו אותה והחליטו.",
+    md_f_noverdicts: "אין בתשובה הזו קטע ‎[VERDICTS]‎: הדביקו את כל תשובת הצ'אט.", md_f_question_err: "כתבו קודם את השאלה (עד 500 תווים).",
   },
   ar: {
     nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
-    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة.",
+    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة، أو كل ما تقوله عن سؤال واحد.",
     no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
     pill_text: "النص", pill_script: "النص الحواري", pill_ready: "مُدقَّق", pill_audio: "الصوت",
     s1: "إدخال النص", s2: "كتابة النص الحواري", s3: "تحسين النص الحواري", s4: "الصوت",
@@ -690,7 +736,8 @@ const WORDS = {
       "Reading the scan (OCR)": "قراءة المسح الضوئي (تعرّف ضوئي)", "Making the prompt": "إعداد الموجِّه", "Checking the script": "تدقيق النص الحواري",
       "Making the audio": "إنتاج الصوت", "Self-check": "الفحص الذاتي", "Downloading the extra tools": "تنزيل الأدوات الإضافية",
       "Looking for the extra tools on this PC": "البحث عن الأدوات الإضافية على هذا الحاسوب",
-      "Reading the lesson files": "قراءة ملفات الدرس", "Checking the ideas": "تدقيق الأفكار", "Checking the summary": "تدقيق الملخّص" },
+      "Reading the lesson files": "قراءة ملفات الدرس", "Checking the ideas": "تدقيق الأفكار", "Checking the summary": "تدقيق الملخّص",
+      "Reading the files": "قراءة الملفات", "Checking the findings": "تدقيق النتائج" },
     // the modes (beta)
     md_drop: "اسحب إلى هنا من ملف واحد إلى 4 ملفات (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "اختيار ملفات", md_max4: "حتى 4 ملفات: أُضيفت الملفات الأربعة الأولى.",
     md_new_title: "ماذا يُعِدّ Podcaster؟", md_files: "ملفاتك", md_add: "＋ إضافة ملف", md_remove: "إزالة",
@@ -735,6 +782,28 @@ const WORDS = {
     md_s_done_title: "ملخّصك", md_s_copy: "نسخ الملخّص", md_s_save: "حفظ كملف", md_s_another: "إعداد آخر من هذا المقال",
     md_s_places: "تنتهي كل فقرة بموضعها في المصدر. في الملف الممسوح ضوئيًا، الصفحة هي صفحة ملف PDF، وقد تختلف عن الرقم المطبوع عليها.",
     md_s_nosections: "لا توجد في هذه الإجابة أقسام ‎[B0], [B1]...‎: الصق إجابة المحادثة كاملة.", md_speech: "يخصّ الاستماع فقط",
+    md_find: "البحث في المصادر", md_find_sub: "سؤال واحد عن 1 إلى 4 ملفات: تُقرأ كل فقرة من أجله، بحسب المعنى لا الكلمات المفتاحية. تحصل على النقاط الرئيسية، ومع كل منها موضعها في المصدر.",
+    md_pill_find: "النتائج", md_f_s1: "سؤالك والملفات", md_f_s2: "البحث", md_f_s3: "تدقيق النتائج",
+    md_f_question: "ماذا يجب أن يجد Podcaster؟", md_f_question_ph: "مثلًا: ماذا تقول هذه الملفات عن الوحدة لدى الرجال؟",
+    md_f_question_sub: "اسأل عن المعنى لا عن الكلمات: «الوحدة لدى الرجال» تجد أيضًا الأرامل والآباء ومعايير الرجولة. سؤال واحد في كل بحث.",
+    md_f_names: "اسم قصير لكل ملف (يظهر بجانب كل نتيجة)", md_f_read: "قراءة الملفات وإعداد الموجِّه",
+    md_f_asked: "السؤال:", md_f_change: "طرح سؤال آخر", md_f_change_save: "إعداد الموجِّه لهذا السؤال",
+    md_f_change_note: "تُحفَظ نتائج السؤال الحالي جانبًا: تجيب المحادثة عن السؤال الجديد من البداية.",
+    md_f_paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة (النتائج)",
+    md_f_saved: (title) => `تم حفظ النتائج${title ? ` · «${title}»` : ""}.`, md_f_show: "عرض النتائج", md_f_hide: "إخفاء النتائج",
+    md_f_imp_ready: "اجتازت النتائج التدقيق: فُحصت كل فقرة، وكل نتيجة تطابق مصدرها. جاهزة للقراءة أدناه.",
+    md_f_imp_found: (n) => (n === 1 ? "وجدنا أمرًا واحدًا يجب إصلاحه في النتائج." : `وجدنا ${n} أمور يجب إصلاحها في النتائج.`),
+    md_f_imp_must: (m) => `${m} منها يجب إصلاحه قبل أن تصبح النتائج جاهزة.`, md_f_imp_optional: "كلها اختيارية: النتائج جاهزة للقراءة.",
+    md_f_imp_how: "الصقه في المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق الإجابة المصحَّحة أدناه.",
+    md_f_imp_same_chat: "مهم: أرسل هذا الطلب في محادثة الدردشة نفسها التي أرسلت فيها الموجِّه الأول، لا في محادثة جديدة. هذه المحادثة وحدها فيها الملفات والقواعد التي كُتبت النتائج وفقها.",
+    md_f_imp_paste: "الصق الإجابة المصحَّحة هنا", md_f_imp_waiting: "تُدقَّق النتائج فور حفظها.",
+    md_f_must_title: "يجب إصلاحه قبل أن تصبح النتائج جاهزة", md_f_should_title: "يُستحسن إصلاحه (النتائج جاهزة من دونه)",
+    md_f_q_anyway: "استخدام النتائج كما هي",
+    md_f_stuck_sub: "كان على المحادثة أن تصلح هذه الأمور حتى الآن، لذا فالمشكلة على الأرجح في تدقيق Podcaster، لا في ملفاتك أو في المحادثة. أرسل بلاغًا من فضلك: لا يحوي إلا نتائج التدقيق (بلا أسماء أو اقتباسات أو نص من الملفات). بعد ذلك يمكنك استخدام النتائج كما هي.",
+    md_f_should_repeat: "لم تنجح المحادثة في هذه الاقتراحات. لا بأس: النتائج جاهزة.",
+    md_f_done_title: "نتائجك", md_f_copy: "نسخ النتائج", md_f_another: "سؤال آخر عن هذه الملفات",
+    md_f_places: "بجانب كل نتيجة موضعها: الملف والصفحة والفقرة. في الملف الممسوح ضوئيًا، الصفحة هي صفحة ملف PDF، وقد تختلف عن الرقم المطبوع عليها. «جزئيًا» تعني فقرة تمسّ السؤال فقط: اقرأها وقرّر.",
+    md_f_noverdicts: "لا يوجد في هذه الإجابة قسم ‎[VERDICTS]‎: الصق إجابة المحادثة كاملة.", md_f_question_err: "اكتب السؤال أولًا (500 حرف على الأكثر).",
   },
 };
 let LANG = "en";
@@ -923,7 +992,8 @@ async function run(path, body, done, where) {
     else if (e.data && e.data.error === "terms") { toast(t("terms_first"), true); render(); }
     else if (e.data && MODE_ERRORS[e.data.error]) toast(t(MODE_ERRORS[e.data.error]), true); else fail(e); }
 }
-const MODE_ERRORS = { nosections: "md_s_nosections", noideas: "md_l_no_ideas", locked: "md_l_locked", count: "md_l_count" };   // the modes
+const MODE_ERRORS = { nosections: "md_s_nosections", noideas: "md_l_no_ideas", locked: "md_l_locked", count: "md_l_count",
+  noverdicts: "md_f_noverdicts", question: "md_f_question_err" };   // the modes
 const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
 const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
 // a job that stopped with an error: say so in its own step, offer the self-check and a report (design-ui.md section 10)
@@ -1139,8 +1209,8 @@ function renderHome(v) {
       ${w.course || (w.tags && w.tags.length) || (semOn && !act) ? `<div class="small muted" dir="auto">${semOn && !act ? esc(semName(semById(w.semester))) + (w.course ? " · " : "") : ""}${esc(w.course || "")}${w.tags && w.tags.length ? " · " + esc(w.tags.join(", ")) : ""}</div>` : ""}
       <div class="muted small">${new Date(w.modified * 1000).toLocaleString(LOCALE[LANG])}</div>
       <div class="pills"><span class="pill kind">${t(w.kind === "new" ? "md_kind_new" : "md_" + w.kind)}</span>
-        ${w.kind === "new" ? "" : `<span class="pill ${(w.kind === "lesson" ? w.lesson_read : w.has_text) ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t(w.kind === "summary" ? "md_pill_summary" : "pill_script")}</span>
-        <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span>${w.kind === "summary" ? `<span class="pill ${w.final ? "done" : ""}">${t("md_pill_ready")}</span>`
+        ${w.kind === "new" ? "" : `<span class="pill ${(w.kind === "lesson" || w.kind === "find" ? w.lesson_read : w.has_text) ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t(w.kind === "summary" ? "md_pill_summary" : w.kind === "find" ? "md_pill_find" : "pill_script")}</span>
+        <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span>${w.kind === "summary" || w.kind === "find" ? `<span class="pill ${w.final ? "done" : ""}">${t("md_pill_ready")}</span>`
           : `<span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>`}`}
         ${w.sample && !w.final ? `<span class="pill sample">▶ ${t("pill_sample")}</span>` : ""}${w.rating ? starsHtml(w.rating, false) : ""}
       </div></button>${w.final ? "" : `<button class="dangerbtn small carddel" type="button" data-del="${esc(w.name)}" data-title="${esc(w.title || w.name)}">🗑 ${t("del_card")}</button>`}</div>`).join("");
@@ -1210,20 +1280,22 @@ async function renderWork(v, name) {
   if (d.mode === "quick" && !d.final && d.kind === "single") return renderQuick(v, d, name);
   const W = encodeURIComponent(name);
   // the modes (beta): a lesson has its files and ideas steps first; a summary is read, so its last step is the reading card
-  const kind = d.kind, L = kind === "lesson" ? d.lesson : null, summ = kind === "summary";
-  const T = (k, ...a) => (summ && WORDS.en["md_s_" + k] !== undefined ? t("md_s_" + k, ...a) : t(k, ...a));
+  // Find in sources (beta): the question and files first, then the prompt, the answer and its check; read, no audio
+  const kind = d.kind, L = kind === "lesson" ? d.lesson : null, summ = kind === "summary", fnd = kind === "find" ? d.find : null;
+  const R = fnd ? "md_f_" : "md_s_";   // the words of a text to read: a summary's or the findings'
+  const T = (k, ...a) => ((summ || fnd) && WORDS.en[R + k] !== undefined ? t(R + k, ...a) : t(k, ...a));
   const check = d.check, found = check ? check.errors + check.warnings : null;
   const st = (n, done, attention, locked) => runningHere(n) ? ["running", t("st_running")] : done ? ["done", t("st_done")] :
     attention ? ["attention", t("st_attention")] : locked ? ["locked", t("st_wait")] : ["", t("st_todo")];
   const ic = L && L.check, ideasOk = !!(L && L.ideas_done && ic && !ic.errors);
-  const s1 = st(1, L ? L.read : d.has_text), s2 = st(2, d.has_dialogue, false, L ? !d.has_prompt : !d.has_text),
+  const s1 = st(1, L ? L.read : fnd ? fnd.read && d.has_prompt : d.has_text), s2 = st(2, d.has_dialogue, false, L || fnd ? !d.has_prompt : !d.has_text),
     s3 = st(3, check && found === 0, check && found > 0, !d.has_dialogue), s4 = st(4, !!d.final, false, !d.has_dialogue),
     s5 = L ? st(5, ideasOk && d.has_prompt, !!(ic && ic.errors), !L.read) : null;
   const busy = !!JOB.id;
   const dis = busy ? "disabled" : "";
   const jobHere = busy && JOB.work === name;   // a step of this podcast is running (deleting it stops the step first)
   // a finished podcast: its steps are greyed out and closed, unless the user asks to change something
-  const finished = !!d.final && !S.open[name + ":unlock"] && !runningHere(4) && !(summ && runningHere(3));
+  const finished = !!d.final && !S.open[name + ":unlock"] && !runningHere(4) && !((summ || fnd) && runningHere(3));
   const quickDone = finished && d.mode === "quick" && kind === "single";   // quick mode: the finished card only, no steps
   const step = (n, title, s, body, shown = n) => `<section class="step ${s[0]} ${finished ? "past" : ""}" id="step${n}"><div class="head"><span class="num">${s[0] === "done" ? "✓" : s[0] === "running" ? '<span class="spinner"></span>' : shown}</span>
       <h2>${title}</h2><span class="state">${s[1]}</span></div><div class="body">${runningHere(n) ? liveBox() : ""}${failedHere(n) ? problemBox() : ""}${s[0] === "locked" || finished ? "" : body}</div></section>`;
@@ -1232,6 +1304,8 @@ async function renderWork(v, name) {
   let b1;
   if (L) {
     b1 = runningHere(1) ? "" : lessonFiles(d, name, dis);
+  } else if (fnd) {
+    b1 = runningHere(1) ? "" : findFiles(d, name, dis);
   } else if (!d.has_text && d.upload && d.same_as && !S.open[name + ":again"] && !runningHere(1)) {
     b1 = `<div class="same"><strong>${esc(d.same_as.deleted ? t("same_deleted", d.same_as.title) : t("same_title", d.same_as.title))}</strong><div class="small">${t("same_sub")}</div>
       <div class="row" style="margin-top:8px"><button class="primary" id="sameuse" type="button" ${dis}>${t("same_use")}</button>
@@ -1259,18 +1333,18 @@ async function renderWork(v, name) {
   const pasteBox = (id, placeholder, button) => `<textarea id="${id}" class="script" rows="7" dir="${scriptDir()}" placeholder="${placeholder}"></textarea>
     <div class="row" style="margin-top:8px"><button class="primary" id="${id}-save" type="button" ${dis}>${button}</button></div>`;
   const showAnswerBox = !d.has_dialogue || S.open[name + ":answer"];
-  const showSumm = summ && d.has_dialogue && S.open[name + ":summ"];
-  const saved = !d.has_dialogue ? "" : summ ? t("md_s_saved", (d.summary_text.match(/\S+/g) || []).length, d.title)
+  const showSumm = (summ || fnd) && d.has_dialogue && S.open[name + ":summ"];
+  const saved = !d.has_dialogue ? "" : fnd ? t("md_f_saved", d.title) : summ ? t("md_s_saved", (d.summary_text.match(/\S+/g) || []).length, d.title)
     : t("script_saved", turnCount(d.dialogue), d.title);
-  const b2 = (L ? !d.has_prompt : !d.has_text) || runningHere(2) ? "" : `
+  const b2 = (L || fnd ? !d.has_prompt : !d.has_text) || runningHere(2) ? "" : `
     <div class="copyrow">${promptButtons(d, W, "copyprompt")}
       <span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
     <p class="small"><strong>${t("new_chat")}</strong></p>
     <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
       <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
     ${d.has_dialogue ? `<p>${saved} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}
-      ${summ ? `<button class="linkish" id="togglesumm" type="button">${showSumm ? t("md_s_hide") : t("md_s_show")}</button>` : ""}</p>` : ""}
-    ${showSumm ? `<div class="reading" dir="${scriptDir()}">${summaryHtml(d)}</div>` : ""}
+      ${summ || fnd ? `<button class="linkish" id="togglesumm" type="button">${showSumm ? t(R + "hide") : t(R + "show")}</button>` : ""}</p>` : ""}
+    ${showSumm ? `<div class="reading" dir="${scriptDir()}">${fnd ? esc(d.find_text) : summaryHtml(d)}</div>` : ""}
     ${showAnswerBox ? pasteBox("answer", T("paste_answer"), t("save_answer")) : ""}`;
 
   // a lesson's ideas (shown second): the ideas prompt(s), the answers, the check; then the script's prompt is made
@@ -1354,7 +1428,17 @@ async function renderWork(v, name) {
       ${d.copied_to ? `<div class="small muted">${t("copied_to")} <bdi dir="ltr">${esc(d.copied_to)}</bdi></div>` : ""}
       <div class="row" style="margin-top:10px"><button id="another" type="button" ${dis}>＋ ${t("md_s_another")}</button></div>
       ${finished ? `<button class="linkish small" id="unlock" type="button">${t("unlock")}</button>` : ""}</div></section>`;
-  const finalCard = summ ? summaryCard : !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">♪</span><h2>${t("finished_title")}</h2></div>
+  // the findings: read like a summary (the question, the answer, the points, each file's places), to copy or save
+  const findCard = !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">✓</span><h2>${t("md_f_done_title")}</h2></div>
+    <div class="body"><div class="reading" dir="${scriptDir()}">${esc(d.find_text)}</div>
+      <p class="small muted">${t("md_f_places")}</p>
+      <div class="row"><button class="big" id="findcopy" type="button">⧉ ${t("md_f_copy")}</button>
+        <a class="fakebtn" href="/api/work/${W}/find.txt?t=${TOKEN}" download>⇩ ${t("md_s_save")}</a>
+        <button id="openaudio2" type="button" class="ghost">${t("open_folder")}</button></div>
+      ${d.copied_to ? `<div class="small muted">${t("copied_to")} <bdi dir="ltr">${esc(d.copied_to)}</bdi></div>` : ""}
+      <div class="row" style="margin-top:10px"><button id="another" type="button" ${dis}>＋ ${t("md_f_another")}</button></div>
+      ${finished ? `<button class="linkish small" id="unlock" type="button">${t("unlock")}</button>` : ""}</div></section>`;
+  const finalCard = summ ? summaryCard : fnd ? findCard : !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">♪</span><h2>${t("finished_title")}</h2></div>
     <div class="body"><div class="final"><div><strong>${t("final_file")}:</strong> <bdi dir="auto">${esc(d.final.replace(/\.mp3$/i, ""))}</bdi> <span class="muted small">MP3</span></div>
       ${playerHtml(finalSrc, name + "/" + d.final, d.chapters || [])}
       ${d.copied_to ? `<div class="small muted">${t("copied_to")} <bdi dir="ltr">${esc(d.copied_to)}</bdi></div>` : ""}</div>
@@ -1367,6 +1451,7 @@ async function renderWork(v, name) {
     : `<button class="linkish small" id="toquick" type="button">${t("quick_on")}</button>`;
   const steps = L ? `${step(1, t("md_l_s1"), s1, b1)}${step(5, t("md_l_s5"), s5, b5, 2)}${step(2, t("s2"), s2, b2, 3)}${step(3, t("s3"), s3, b3, 4)}${step(4, t("s4"), s4, b4, 5)}`
     : summ ? `${step(1, t("s1"), s1, b1)}${step(2, t("md_s_s2"), s2, b2)}${step(3, t("md_s_s3"), s3, b3)}`
+    : fnd ? `${step(1, t("md_f_s1"), s1, b1)}${step(2, t("md_f_s2"), s2, b2)}${step(3, t("md_f_s3"), s3, b3)}`
     : `${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}`;
   v.innerHTML = quickDone ? `${head}${finalCard}<div class="row">${modeLink}</div>` : `${head}${finished ? finalCard : ""}
     ${steps}${finished ? "" : finalCard}
@@ -1446,10 +1531,11 @@ async function renderWork(v, name) {
   on("togglesumm", () => { S.open[name + ":summ"] = !S.open[name + ":summ"]; render(); });
   on("sumcopy", async () => { if (await copyText(d.summary_text)) toast(t("copied")); });
   if (L) wireLesson(d, name, W);
+  if (fnd) wireFind(d, name, W);
 }
 
 // ------------------------------------------------------------------ the modes (beta, design-ui.md section 11)
-// A new podcast: its 1-4 files, then three tiles. One file: Single file podcast or Summary (Lesson prep grey: it needs 2-4).
+// A new podcast: its 1-4 files, then four tiles (Find in sources takes 1-4 files, so it is always open). One file: Single file podcast or Summary (Lesson prep grey: it needs 2-4).
 // Two or more: Lesson prep green (suggested); Single file podcast and Summary grey, each saying why when pointed at.
 function renderNew(v, d, name) {
   const W = encodeURIComponent(name), files = d.files || [], n = files.length, one = n === 1;
@@ -1464,7 +1550,7 @@ function renderNew(v, d, name) {
       ${n < 4 ? `<label class="fakebtn">${t("md_add")}<input type="file" id="addfile" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>` : ""}
       <p class="small muted">${t("md_files_note")}</p></section>
     <h2>${t("md_new_title")}</h2>
-    <div class="tiles">${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("summary", one, false, one ? "" : t("md_summary_why"))}</div>`;
+    <div class="tiles">${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("summary", one, false, one ? "" : t("md_summary_why"))}${tile("find", true, false, "")}</div>`;
   document.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = async () => {
     if (b.getAttribute("aria-disabled") === "true") return toast(b.title);
     try { await api(`/api/work/${W}/kind`, { kind: b.dataset.kind }); await refresh(); render(); } catch (e) { fail(e); }
@@ -1484,6 +1570,54 @@ function summaryHtml(d) {
   let h = esc(d.summary_text);
   for (const n of new Set(d.summary_notes || [])) h = h.split(esc(n)).join(`<span class="addnote">${esc(n)}</span>`);
   return h;
+}
+// Find in sources, step 1: the question, a short name for each file and a PDF's language; then "Read the files" (import-multi
+// --find, then find.py prompt). Once read: the files, the question, and "Ask another question" (find_ask: the prompt again).
+function findFiles(d, name, dis) {
+  const F = d.find, info = d.files_info || [];
+  const qbox = (v) => `<textarea id="fquestion" class="script" rows="2" dir="auto" maxlength="500" placeholder="${t("md_f_question_ph")}">${esc(v || "")}</textarea>`;
+  if (F.read && !S.open[name + ":reread"]) {
+    const asking = S.open[name + ":ask"];
+    return `<ul class="doclist">${F.docs.map((x) => `<li dir="auto">${esc(t("md_l_doc", x.id, x.name, x.paragraphs))}</li>`).join("")}</ul>
+      <p dir="auto"><strong>${t("md_f_asked")}</strong> ${esc(F.question)}</p>
+      ${asking ? `${qbox(F.question)}${d.has_dialogue ? `<p class="small muted">${t("md_f_change_note")}</p>` : ""}
+        <div class="row" style="margin-top:8px"><button class="primary" id="findask" type="button" ${dis}>${t("md_f_change_save")}</button>
+          <button class="ghost" id="findaskcancel" type="button">${t("cancel")}</button></div>`
+      : `<div class="row"><button id="findaskopen" type="button" class="ghost">${t("md_f_change")}</button>
+          <button id="openfolder" type="button" class="ghost">${t("open_folder")}</button>
+          ${d.has_dialogue ? "" : `<button id="reread" type="button" class="ghost">${t("md_l_reread")}</button>`}</div>`}`;
+  }
+  const stem = (f) => f.replace(/\.[^.]+$/, "");
+  return `<p><strong>${t("md_f_question")}</strong></p>${qbox(F.question)}
+    <p class="small muted">${t("md_f_question_sub")}</p>
+    <p class="small"><strong>${t("md_f_names")}</strong></p>
+    ${info.map((f, i) => `<div class="docrow"><span class="pill">D${i + 1}</span><bdi dir="auto" class="small">${esc(f.name)}</bdi>
+      <input class="docname" data-i="${i}" dir="auto" maxlength="60" value="${esc(F.names[i] || stem(f.name))}">
+      ${f.pdf ? `<label class="small">${t("md_l_lang")} <select class="doclang" data-f="${esc(f.name)}"><option value="en" ${f.pdf.hebrew_text ? "" : "selected"}>${t("lang_en")}</option>
+        <option value="he" ${f.pdf.hebrew_text ? "selected" : ""}>${t("lang_he")}</option></select></label>` : ""}</div>`).join("")}
+    <div class="row" style="margin-top:10px"><button class="primary" id="findread" type="button" ${dis}>${t("md_f_read")}</button></div>`;
+}
+function wireFind(d, name, W) {
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  const question = () => ($("#fquestion")?.value || "").trim();
+  on("reread", () => { S.open[name + ":reread"] = true; render(); });
+  on("findread", () => {
+    const q = question();
+    if (!q) return toast(t("md_f_question_err"), true);
+    const names = [...document.querySelectorAll(".docname")].map((x) => x.value.trim());
+    const langs = Object.fromEntries([...document.querySelectorAll(".doclang")].map((x) => [x.dataset.f, x.value]));
+    S.open[name + ":reread"] = false;
+    run(`/api/work/${W}/find_read`, { question: q, names, langs }, null, { step: 1 });
+  });
+  on("findaskopen", () => { S.open[name + ":ask"] = true; render(); });
+  on("findaskcancel", () => { S.open[name + ":ask"] = false; render(); });
+  on("findask", () => {
+    const q = question();
+    if (!q) return toast(t("md_f_question_err"), true);
+    S.open[name + ":ask"] = false;
+    run(`/api/work/${W}/find_ask`, { question: q }, null, { step: 1 });
+  });
+  on("findcopy", async () => { if (await copyText(d.find_text)) toast(t("copied")); });
 }
 // Lesson prep, step 1: the files (D1-D4 in the order added), the name the hosts use for each, a PDF's language, the course
 // and the lesson; then "Read the files" (import-multi). Once read: the documents and their paragraphs.
