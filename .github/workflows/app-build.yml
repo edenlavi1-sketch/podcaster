@@ -10,7 +10,7 @@ name: app-build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, beta]   # main: the release; beta: a pre-release on the beta channel (Settings -> Updates)
     paths: ["app/**", "tools/**", "skills/**", "tests/**", ".github/workflows/app-build.yml"]
 
 env:
@@ -32,10 +32,21 @@ jobs:
 
       - name: Version (MAJOR.MINOR from app/VERSION, then the run number; SemVer as Velopack needs; also the release tag)
         # Before 2026-12-23 the version was 0.YYYYMMDD.RUN; 1.0.RUN sorts above all of those, so installed apps update.
+        # The beta branch: MAJOR.MINOR.RUN-beta, Velopack's channel "beta" (the release is its default channel, "win").
         run: |
           $mm = (Get-Content app/VERSION -Raw).Trim()
           if ($mm -notmatch '^\d+\.\d+$') { throw "app/VERSION must be MAJOR.MINOR (e.g. 1.0), not '$mm'" }
-          "VERSION=$mm.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
+          if ("$env:GITHUB_REF" -eq "refs/heads/beta") {
+            "VERSION=$mm.$env:GITHUB_RUN_NUMBER-beta" >> $env:GITHUB_ENV
+            "CHANNEL=beta" >> $env:GITHUB_ENV
+            "SETUP_NAME=Podcaster-Beta-Setup.exe" >> $env:GITHUB_ENV
+            "ZIP_NAME=Podcaster-Beta-windows.zip" >> $env:GITHUB_ENV
+          } else {
+            "VERSION=$mm.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
+            "CHANNEL=release" >> $env:GITHUB_ENV
+            "SETUP_NAME=Podcaster-Setup.exe" >> $env:GITHUB_ENV
+            "ZIP_NAME=Podcaster-windows.zip" >> $env:GITHUB_ENV
+          }
 
       - uses: actions/setup-python@v5
         with:
@@ -63,6 +74,7 @@ jobs:
       - name: Lay out the app folder (also checks that every DLL it needs is inside it or part of Windows)
         run: |
           $env:PODCASTER_VERSION = $env:VERSION   # written to build-info.json: the app compares it with the newest release
+          $env:PODCASTER_CHANNEL = $env:CHANNEL   # and its channel: a beta install keeps getting beta updates
           python app/build_app.py --out dist/Podcaster --python-zip dl/python-embed.zip --tesseract "C:/Program Files/Tesseract-OCR" --tessdata dl/tessdata
 
       - name: Self-check inside the app folder (its own Python, uv stand-in, Tesseract and OCR, a tool run, the updater)
@@ -102,41 +114,45 @@ jobs:
           $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
           New-Item -ItemType Directory -Force vpk | Out-Null
           # the previous installer release, so vpk can make a small delta update (there is none before the first one)
-          vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN -o vpk
+          $chan = if ($env:CHANNEL -eq "beta") { @("--channel", "beta") } else { @() }
+          $pre = if ($env:CHANNEL -eq "beta") { @("--pre") } else { @() }
+          vpk download github --repoUrl "https://github.com/$env:GITHUB_REPOSITORY" --token $env:GH_TOKEN -o vpk @chan @pre
           "vpk download exit code: $LASTEXITCODE (not 0 is normal before the first installer release)"
           # PodcasterApp: the installer's own folder (%LOCALAPPDATA%\PodcasterApp), apart from the data in %LOCALAPPDATA%\Podcaster
           vpk pack -u PodcasterApp -v $env:VERSION -p dist\Podcaster -e Podcaster.exe -i app\launchers\podcaster.ico `
-            --packTitle Podcaster -o vpk --releaseNotes app\release-notes.md --skipVeloAppCheck --runtime win-x64
+            --packTitle Podcaster -o vpk --releaseNotes app\release-notes.md --skipVeloAppCheck --runtime win-x64 @chan
           # --skipVeloAppCheck: vpk looks for the Velopack call inside Podcaster.exe, but that is a small C# launcher and the call
           # is in Python (app/main.py, velopack_hooks), which answers the installer; the self-check step above tests that it does.
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem vpk | Format-Table Name, Length
           $setup = Get-ChildItem vpk -Filter *Setup.exe | Select-Object -First 1
           if (-not $setup) { Write-Error "vpk made no Setup.exe"; exit 1 }
-          Copy-Item $setup.FullName dist\Podcaster-Setup.exe
-          "| Podcaster-Setup.exe | {0:N1} MB |" -f ($setup.Length / 1MB) >> $env:GITHUB_STEP_SUMMARY
+          Copy-Item $setup.FullName "dist\$env:SETUP_NAME"
+          "| $env:SETUP_NAME | {0:N1} MB |" -f ($setup.Length / 1MB) >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
         with:
           name: Podcaster-app-folder
           path: |
             dist/Podcaster.zip
-            dist/Podcaster-Setup.exe
+            dist/Podcaster*Setup.exe
           retention-days: 5
 
-      - name: Publish the download (a GitHub Release, version MAJOR.MINOR.RUN)
-        if: github.ref == 'refs/heads/main'
+      - name: Publish the download (a GitHub Release, version MAJOR.MINOR.RUN; on beta a pre-release, MAJOR.MINOR.RUN-beta)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "v$env:VERSION"
-          Copy-Item dist\Podcaster.zip dist\Podcaster-windows.zip
+          Copy-Item dist\Podcaster.zip "dist\$env:ZIP_NAME"
           # the installer, the zip, and what installed apps read to update: the feed and this version's packages
-          $files = @("dist\Podcaster-Setup.exe", "dist\Podcaster-windows.zip")
+          $files = @("dist\$env:SETUP_NAME", "dist\$env:ZIP_NAME")
           $files += (Get-ChildItem vpk -Filter "*$env:VERSION*.nupkg").FullName
           $files += (Get-ChildItem vpk -Filter "*.json").FullName
           $files
+          # a beta is a pre-release, never "latest": the README's release links stay on the release
+          $kind = if ($env:CHANNEL -eq "beta") { @("--prerelease", "--latest=false") } else { @("--latest") }
           gh release create $tag @files --target $env:GITHUB_SHA --title "Podcaster $tag" `
-            --notes-file app/release-notes.md --generate-notes --latest
+            --notes-file app/release-notes.md --generate-notes @kind
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "Published ${tag}: https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag" >> $env:GITHUB_STEP_SUMMARY

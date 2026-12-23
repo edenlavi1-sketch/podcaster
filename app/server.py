@@ -1009,12 +1009,16 @@ def version_key(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", v or ""))
 
 
-def latest_release() -> str:
-    """The newest release's version on GitHub (no token: 60 checks an hour per address, plenty for one every 6 hours)."""
-    req = urllib.request.Request(f"https://api.github.com/repos/{REPO_URL.split('github.com/')[1]}/releases/latest",
+def latest_release(channel: str = "release") -> tuple[str, str]:
+    """The newest version on GitHub and its page: the latest release, or on the beta channel the newest of the releases
+    and pre-releases (no token: 60 checks an hour per address, plenty for one every 6 hours)."""
+    api = f"https://api.github.com/repos/{REPO_URL.split('github.com/')[1]}/releases"
+    req = urllib.request.Request(api + ("?per_page=20" if channel == "beta" else "/latest"),
                                  headers={"Accept": "application/vnd.github+json", "User-Agent": "Podcaster"})
     with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read()).get("tag_name", "").lstrip("v")
+        data = json.loads(r.read())
+    rel = max((x for x in data if not x.get("draft")), key=lambda x: version_key(x.get("tag_name", "")), default={})         if isinstance(data, list) else data
+    return rel.get("tag_name", "").lstrip("v"), rel.get("html_url") or REPO_URL + "/releases/latest"
 
 
 class Updates:
@@ -1034,25 +1038,32 @@ class Updates:
         if not appmain.installed_by_velopack():
             return None
         import velopack
-        return velopack.UpdateManager(velopack.GithubSource(REPO_URL))
+        # the release channel is Velopack's default ("win"); beta builds are pre-releases packed with --channel beta.
+        # A downgrade is allowed: going back from beta to release installs the latest release, which may be older.
+        beta = update_channel() == "beta"
+        options = velopack.UpdateOptions(AllowVersionDowngrade=True, MaximumDeltasBeforeFallback=10,
+                                         ExplicitChannel="beta" if beta else "win")
+        return velopack.UpdateManager(velopack.GithubSource(REPO_URL, None, beta), options)
 
     def check(self) -> dict:
         with self.lock:
             if self.state["status"] in ("downloading", "restarting"):
                 return dict(self.state)
             self.checked = time.time()
-            base = {"current": self.state["current"], "checked": self.checked}
+            base = {"current": self.state["current"], "checked": self.checked, "channel": update_channel()}
             try:
                 um = self.manager()
                 if um:
                     self.info = um.check_for_updates()
                     target = self.info.TargetFullRelease if self.info else None
                     self.state = base | ({"status": "available", "version": target.Version, "mb": round(target.Size / 2**20)}
-                                         if target else {"status": "none"})
+                                         if target and target.Version != base["current"] else {"status": "none"})
                 elif base["current"]:
-                    latest = latest_release()
-                    self.state = base | ({"status": "manual", "version": latest, "url": REPO_URL + "/releases/latest"}
-                                         if version_key(latest) > version_key(base["current"]) else {"status": "none"})
+                    latest, url = latest_release(base["channel"])
+                    newer = version_key(latest) > version_key(base["current"])
+                    # the zip on the release channel after a beta: the latest release counts too, though its number is lower
+                    other = base["channel"] == "release" and "beta" in base["current"] and latest and latest != base["current"]
+                    self.state = base | ({"status": "manual", "version": latest, "url": url} if newer or other else {"status": "none"})
                 else:
                     self.state = base | {"status": "none"}
             except Exception as e:  # noqa: BLE001 (offline, GitHub busy...: try again later)
@@ -1967,7 +1978,11 @@ def make_handler(app: App):
                 if p == "/api/upload":
                     return self.upload()
                 if p == "/api/settings":
-                    return self.send(200, store.save(self.body()))
+                    before = update_channel()
+                    saved = store.save(self.body())
+                    if update_channel() != before:   # another channel: look for its newest version now
+                        threading.Thread(target=app.updates.check, daemon=True).start()
+                    return self.send(200, saved)
                 if p == "/api/keys/test":
                     ok, why = test_key(self.body().get("key", ""))
                     return self.send(200, {"ok": ok, "why": why})

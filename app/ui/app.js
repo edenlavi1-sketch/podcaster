@@ -180,6 +180,10 @@ const WORDS = {
     upd_get: "Download it", upd_dl: (p) => `Downloading the update… ${p}%`, upd_restart: "Installing the update: Podcaster restarts in a new tab. You can close this one.",
     upd_busy: "Wait for the running step to finish, then update.", set_version: "Version", upd_check: "Check for updates",
     upd_none: "You have the latest version.", upd_err: "Couldn't check for updates (no internet?).", upd_dev: "a development copy (no updates)",
+    set_updates: "Version and updates", upd_channel: "Updates from", ch_release: "Release (recommended)",
+    ch_beta: "Beta: new features first, may have rough edges",
+    ch_note: "Beta gets new features before everyone else. Switching back to Release installs the latest release, even if its number is lower than your beta's.",
+    upd_badge: "⬆ Update",
     seconds: (s) => `~${s} s`,
     machine_title: "This PC", machine_wait: "Looking at this PC…", machine_nogpu: "no graphics card found",
     machine_cpu: (n, c, th) => `Processor: ${n} (${c} cores, ${th} threads)`, machine_ram: (x) => `Memory: ${x}`,
@@ -355,6 +359,10 @@ const WORDS = {
     upd_get: "להורדה", upd_dl: (p) => `העדכון יורד… ${p}%`, upd_restart: "העדכון מותקן: Podcaster ייפתח מחדש בלשונית חדשה. אפשר לסגור את הלשונית הזו.",
     upd_busy: "מחכים שהשלב הנוכחי יסתיים, ואז מעדכנים.", set_version: "גרסה", upd_check: "בדיקת עדכונים",
     upd_none: "יש לך את הגרסה האחרונה.", upd_err: "לא הצלחנו לבדוק עדכונים (אין אינטרנט?).", upd_dev: "עותק פיתוח (בלי עדכונים)",
+    set_updates: "גרסה ועדכונים", upd_channel: "עדכונים מ־", ch_release: "גרסה יציבה (מומלץ)",
+    ch_beta: "בטא: פיצ'רים חדשים קודם, אולי עם תקלות",
+    ch_note: "בבטא מקבלים פיצ'רים חדשים לפני כולם. חזרה לגרסה היציבה מתקינה את הגרסה היציבה האחרונה, גם אם המספר שלה נמוך מזה של הבטא שלך.",
+    upd_badge: "⬆ עדכון",
     seconds: (s) => `~${s} שנ'`,
     machine_title: "המחשב הזה", machine_wait: "בודקים את המחשב…", machine_nogpu: "לא נמצא כרטיס גרפי",
     machine_cpu: (n, c, th) => `מעבד: ${n} (${c} ליבות, ${th} תהליכונים)`, machine_ram: (x) => `זיכרון: ${x}`,
@@ -534,6 +542,10 @@ const WORDS = {
     upd_get: "تنزيله", upd_dl: (p) => `جارٍ تنزيل التحديث… ${p}%`, upd_restart: "يجري تثبيت التحديث: سيُفتح Podcaster من جديد في علامة تبويب جديدة. يمكنك إغلاق هذه.",
     upd_busy: "انتظر حتى تنتهي الخطوة الجارية، ثم حدّث.", set_version: "الإصدار", upd_check: "التحقق من التحديثات",
     upd_none: "لديك أحدث إصدار.", upd_err: "تعذّر التحقق من التحديثات (لا يوجد إنترنت؟).", upd_dev: "نسخة تطوير (بلا تحديثات)",
+    set_updates: "الإصدار والتحديثات", upd_channel: "التحديثات من", ch_release: "الإصدار المستقر (موصى به)",
+    ch_beta: "تجريبي: ميزات جديدة أولًا، وقد تكون فيها أعطال",
+    ch_note: "في الإصدار التجريبي تصلك الميزات الجديدة قبل الجميع. العودة إلى الإصدار المستقر تثبّت أحدث إصدار مستقر، حتى لو كان رقمه أقل من رقم نسختك التجريبية.",
+    upd_badge: "⬆ تحديث",
     seconds: (s) => `~${s} ث`,
     machine_title: "هذا الحاسوب", machine_wait: "نفحص هذا الحاسوب…", machine_nogpu: "لم يُعثر على بطاقة رسوميات",
     machine_cpu: (n, c, th) => `المعالج: ${n} (${c} أنوية، ${th} خيوط)`, machine_ram: (x) => `الذاكرة: ${x}`,
@@ -649,20 +661,27 @@ async function checkUpdate() {
   clearTimeout(UPD.timer);
   if (UPD.s.status === "downloading") UPD.timer = setTimeout(checkUpdate, 1000);
 }
+// The green bar (under the top) has its button right beside the words; the top's "⬆ Update" badge shows on every screen;
+// Settings has the same button in its first panel (2026-12-23: the button was hard to find).
+const updOffered = () => UPD.s.status === "available" || UPD.s.status === "manual";
 function paintUpdate() {
   const bar = $("#updbar"), s = UPD.s, btn = $("#updbtn"); if (!bar) return;
   const text = { available: () => t("upd_ready", s.version, s.mb), manual: () => t("upd_manual", s.version),
     downloading: () => t("upd_dl", s.percent || 0), restarting: () => t("upd_restart") }[s.status];
+  const badge = $("#updbadge");
+  if (badge) { badge.hidden = !updOffered(); badge.textContent = t("upd_badge"); }
   bar.hidden = !text; if (!text) return;
   $("#updtext").textContent = text();
-  btn.hidden = !(s.status === "available" || s.status === "manual");
+  btn.hidden = !updOffered();
   btn.textContent = s.status === "manual" ? t("upd_get") : t("upd_now");
 }
-$("#updbtn").onclick = async () => {
+async function applyUpdate() {
   if (UPD.s.status === "manual") return window.open(UPD.s.url, "_blank", "noopener");
   try { UPD.s = await api("/api/update/apply", {}); paintUpdate(); checkUpdate(); }
   catch (e) { toast(e.status === 409 ? t("upd_busy") : e.message, true); }
-};
+}
+$("#updbtn").onclick = applyUpdate;
+$("#updbadge").onclick = applyUpdate;
 window.addEventListener("offline", () => { NET.why = "offline"; paintNet(); clearTimeout(NET.timer); NET.timer = setTimeout(() => checkNet(true), 20000); });
 function setTheme(v) {
   if (v === "light" || v === "dark") document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
@@ -1608,7 +1627,16 @@ async function renderBin(v) {
 function renderSettings(v) {
   const s = S.settings;
   loadMachine();
+  const ch = S.settings.update_channel || S.channel || "release";
   v.innerHTML = `<h1>${t("set_title")}</h1>
+    <div class="panel updpanel"><h2>${t("set_updates")}</h2>
+      <div class="row small"><span>${t("set_version")}: <bdi dir="ltr">${esc(UPD.s.current || t("upd_dev"))}</bdi></span>
+        ${UPD.s.current ? `<button id="updcheck" type="button" class="ghost small">${t("upd_check")}</button>` : ""}
+        ${updOffered() ? `<button id="updnow" type="button" class="big">${UPD.s.status === "manual" ? t("upd_get") : t("upd_now")}</button>` : ""}</div>
+      <div class="field"><label>${t("upd_channel")}</label><select id="updchannel">
+        <option value="release" ${ch === "release" ? "selected" : ""}>${t("ch_release")}</option>
+        <option value="beta" ${ch === "beta" ? "selected" : ""}>${t("ch_beta")}</option></select>
+        <span class="small muted">${t("ch_note")}</span></div></div>
     <div class="panel"><div class="field"><label>${t("set_ui")}</label><select id="uilang"><option value="en">English</option><option value="he">עברית</option><option value="ar">العربية</option></select></div>
       <div class="field"><label>${t("set_podcast")}</label><select id="podlang"><option value="en">${t("lang_en")}</option><option value="he">${t("lang_he")}</option><option value="ar">${t("lang_ar")}</option></select>
         <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>
@@ -1640,8 +1668,7 @@ function renderSettings(v) {
     <div class="panel"><h2>${t("set_extras")}</h2>${DL.running ? dlBox() : JOB.id && JOB.step === "extras" ? liveBox() : extrasPanel()}</div>
     ${COFFEE_URL ? `<div class="panel">${coffeeBox()}</div>` : ""}
     <div class="panel"><h2>${t("set_check")}</h2>
-      <div class="row small"><span>${t("set_version")}: <bdi dir="ltr">${esc(UPD.s.current || t("upd_dev"))}</bdi></span>
-        ${UPD.s.current ? `<button id="updcheck" type="button" class="ghost small">${t("upd_check")}</button>` : ""}</div>${machineBox()}${failedHere("check") ? problemBox() : ""}
+      ${machineBox()}${failedHere("check") ? problemBox() : ""}
       ${S.checkView ? checkPanel(S.checkView) : ""}
       ${DL.running ? `<p class="small muted">${t("dl_check_busy")}</p>` : ""}
       <div class="row"><button id="doctor" type="button" ${JOB.id || DL.running ? "disabled" : ""}>${t("run_check")}</button><button id="resetup" type="button" class="ghost">${t("rerun_setup")}</button>
@@ -1671,6 +1698,12 @@ function renderSettings(v) {
   if (!(JOB.id && JOB.step === "extras") && !DL.running) wireExtras(() => renderSettings(v));
   $("#doctor").onclick = () => { S.checkView = {}; run("/api/doctor", {}, (ok, lines) => { S.checkView = parseChecks(lines); }, { step: "check" }); };
   wireProblem();
+  const un = $("#updnow"); if (un) un.onclick = applyUpdate;
+  $("#updchannel").onchange = async (e) => {   // the server looks for that channel's newest version at once
+    try { await api("/api/settings", { update_channel: e.target.value }); await refresh(); toast(t("saved_settings")); }
+    catch (err) { return fail(err); }
+    setTimeout(async () => { await checkUpdate(); renderSettings(v); }, 2500);
+  };
   const uc = $("#updcheck"); if (uc) uc.onclick = async () => {
     try { UPD.s = await api("/api/update/check", {}); paintUpdate();
       if (UPD.s.status === "none") toast(t("upd_none")); else if (UPD.s.status === "error") toast(t("upd_err"), true); }

@@ -32,6 +32,17 @@ build's run number (1.0.57). Installed apps update to any higher version.
 - [ ] Click through the screens that changed (a throwaway copy of the app with its own settings, fake keys and no form).
 - [ ] After the push: the build on GitHub is green and the release has the installer, the zip and the update feed.
 
+### A beta (since 2026-12-23)
+Pushing to the `beta` branch builds a **pre-release** on Velopack's `beta` channel: version `MAJOR.MINOR.RUN-beta`,
+files `Podcaster-Beta-Setup.exe` and `Podcaster-Beta-windows.zip`, never marked "latest". Apps set to **Updates from: Beta**
+(Settings), or installed from a beta, update to it; apps on Release don't see it. Features still in beta show only there
+(`beta_features()` in `app/server.py`; `PODCASTER_BETA=1` in a dev copy).
+- [ ] Merge `main` into `beta` first, so a beta is never behind the release.
+- [ ] `app/VERSION` on `beta`: the next MINOR (1.1 released -> 1.2 on beta), and its "What's new" in `app/release-notes.md`.
+- [ ] A feature graduates by merging it to `main` and removing its `beta_features()` check.
+- [ ] Run the tests with TMP/TEMP on a short 8.3 path at least once before a push that changes paths: GitHub's runner has one
+  (`RUNNER~1`), and a resolved path compared with an unresolved one fails only there (the 1.1 build, 2026-12-23).
+
 ## 2. Every so often (monthly, and before sharing a new build)
 By hand for now. Running these by themselves is in `tbd.md` (periodic check).
 

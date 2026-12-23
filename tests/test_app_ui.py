@@ -110,20 +110,48 @@ class Updates(unittest.TestCase):
         real = server.latest_release
         try:
             u.state["current"] = "0.20261222.4"
-            server.latest_release = lambda: "0.20261223.1"
+            server.latest_release = lambda channel="release": ("0.20261223.1", server.REPO_URL + "/releases/latest")
             s = u.check()
-            self.assertEqual((s["status"], s["version"]), ("manual", "0.20261223.1"))
+            self.assertEqual((s["status"], s["version"], s["channel"]), ("manual", "0.20261223.1", "release"))
             self.assertTrue(s["url"].endswith("/releases/latest"))
-            server.latest_release = lambda: "0.20261222.4"
+            server.latest_release = lambda channel="release": ("0.20261222.4", "")
             self.assertEqual(u.check()["status"], "none")
             self.assertEqual(u.apply(None)["status"], "none")   # nothing to apply: nothing starts
-            def offline():
+            def offline(channel="release"):
                 raise urllib.error.URLError("no internet")
             server.latest_release = offline
             self.assertEqual(u.check()["status"], "error")
         finally:
             server.latest_release = real
         self.assertGreater(server.version_key("0.20261222.10"), server.version_key("0.20261222.9"))
+
+    def test_channels_release_and_beta(self):
+        """2026-12-23: two update channels. The setting wins, else the channel the build came from, else release; beta
+        shows the beta features; the zip on beta is offered the newest pre-release, and back on release the latest release
+        even when its number is lower than the beta's."""
+        real = (server.build_channel, server.latest_release)
+        try:
+            server.build_channel = lambda: ""
+            store.save({"update_channel": ""})
+            self.assertEqual((server.update_channel(), server.beta_features()), ("release", os.environ.get("PODCASTER_BETA") == "1"))
+            server.build_channel = lambda: "beta"                  # installed from the beta download
+            self.assertEqual(server.update_channel(), "beta")
+            self.assertTrue(server.beta_features())
+            store.save({"update_channel": "release"})               # the user's choice wins
+            self.assertEqual(server.update_channel(), "release")
+            self.assertEqual(store.save({"update_channel": "nightly"})["update_channel"], "")   # unknown: the build's own
+            u = server.Updates()
+            u.state["current"] = "1.2.20-beta"
+            store.save({"update_channel": "beta"})
+            server.latest_release = lambda channel="release": (("1.2.25-beta", "beta-page") if channel == "beta" else ("1.1.18", "rel"))
+            s = u.check()
+            self.assertEqual((s["status"], s["version"], s["url"], s["channel"]), ("manual", "1.2.25-beta", "beta-page", "beta"))
+            store.save({"update_channel": "release"})
+            s = u.check()
+            self.assertEqual((s["status"], s["version"]), ("manual", "1.1.18"))   # back to the release, a lower number
+        finally:
+            server.build_channel, server.latest_release = real
+            store.save({"update_channel": ""})
 
 
 class Script(unittest.TestCase):

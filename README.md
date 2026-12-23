@@ -2,7 +2,8 @@
 
 ![podcasts made](https://img.shields.io/endpoint?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FAKfycbzsY40hxebwxifogppm5XvAsJgGxuAjeYYM1rjTYs_nLS7TQT3nAlbTnsJf31lznpcd%2Fexec)
 ![rating](https://img.shields.io/endpoint?url=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2FAKfycbzsY40hxebwxifogppm5XvAsJgGxuAjeYYM1rjTYs_nLS7TQT3nAlbTnsJf31lznpcd%2Fexec%3Fshow%3Drating)
-[![latest release](https://img.shields.io/github/v/release/edenlavi1-sketch/podcaster?label=download)](https://github.com/edenlavi1-sketch/podcaster/releases/latest)
+[![latest release](https://img.shields.io/github/v/release/edenlavi1-sketch/podcaster?label=release)](https://github.com/edenlavi1-sketch/podcaster/releases/latest)
+[![latest beta](https://img.shields.io/github/v/release/edenlavi1-sketch/podcaster?include_prereleases&label=beta&color=orange)](https://github.com/edenlavi1-sketch/podcaster/releases)
 
 Turn something you have to study (a journal article, a book chapter, a lesson summary) into a **spoken script you can trust**:
 usually a two-host conversation that talks the text through, section by section. Then it goes to cloud voices as the last step.
@@ -40,6 +41,10 @@ engines were deleted, so the work that matters now is the script. The local rend
 The installed app updates itself: it offers **Update now** when a new version is out. Without an installer, take the
 [zip](https://github.com/edenlavi1-sketch/podcaster/releases/latest/download/Podcaster-windows.zip) instead: Extract All, then open
 `Podcaster.exe` (it tells you about new versions, but you download them yourself).
+
+**Beta** (new features first, may have rough edges): the newest release marked *Pre-release* on the
+[releases page](https://github.com/edenlavi1-sketch/podcaster/releases), file `Podcaster-Beta-Setup.exe`. Or, in an installed
+app, **Settings -> Version and updates -> Updates from: Beta**. Back to **Release** there installs the latest release.
 
 Windows 10 or 11, 64-bit. Nothing else to install: Python, the OCR and the audio tools are inside the folder.
 What the app sends, and to whom: `CODE_SIGNING_POLICY.md` (Privacy).
