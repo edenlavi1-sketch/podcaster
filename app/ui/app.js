@@ -71,6 +71,15 @@ const WORDS = {
     more_voices: "More voices", fewer_voices: "Fewer voices", sample_making: "Making the sample…", voices_differ: "Pick two different voices.",
     set_voices: "The two voices",
     quota_wait: (x) => `Today's free requests are used up. Podcaster finishes this podcast by itself after ${x}, when Google resets the limit, if it's open then; otherwise the next time you open it.`,
+    plan_line: (need, made, left) => `This podcast needs ${need} audio request${need === 1 ? "" : "s"}${made ? ` (${made} already made)` : ""}. Requests left today: ${left}.`,
+    plan_made: "All of its audio is made already: no requests needed.", plan_over: "That's more than today's requests left.",
+    plan_none_left: "Today's free requests are used up.",
+    fit_btn: (min, k, n) => `Make what fits today (about ${min} min, ${k} of ${n} parts)`, all_later: "Make all of it (finishes after the reset)",
+    fit_sub: "Whole parts that fit in today's requests are made now, so you can start listening. Podcaster makes the rest by itself after Google resets the limit (midnight in California), if it's open then; otherwise the next time you open it.",
+    part_title: (k, n, min) => `Made so far: ${k} of ${n} parts (about ${min} min)`,
+    part_wait: (x) => `Podcaster makes the rest by itself after ${x}, when Google resets the limit, if it's open then; otherwise the next time you open it.`,
+    resumed: "Podcaster was closed while making this audio, so it picked up where it stopped: the parts already made were kept.",
+    quit_audio: "The audio is still being made. If you quit now, Podcaster goes on with it the next time you open it (the piece being made right now is made again). Quit anyway?",
     q_failed: "Quick mode stopped here.", q_retry: "Try again",
     listened: "Listened", search_ph: "Search titles, courses, tags and scripts", all_courses: "All", unlistened: "Not listened yet",
     course: "Course", tags: "Tags (comma-separated)", organise: "Course and tags", no_course: "No course",
@@ -211,6 +220,15 @@ const WORDS = {
     more_voices: "עוד קולות", fewer_voices: "פחות קולות", sample_making: "יוצרים את הדוגמה…", voices_differ: "בוחרים שני קולות שונים.",
     set_voices: "שני הקולות",
     quota_wait: (x) => `הבקשות החינמיות של היום נגמרו. Podcaster יסיים את הפודקאסט הזה לבד אחרי ${x}, כש-Google מאפסת את המגבלה, אם הוא פתוח אז; אחרת בפעם הבאה שתפתחו אותו.`,
+    plan_line: (need, made, left) => `הפודקאסט הזה צריך ${need === 1 ? "בקשת שמע אחת" : `${need} בקשות שמע`}${made ? ` (${made} כבר מוכנות)` : ""}. בקשות שנשארו היום: ${left}.`,
+    plan_made: "כל השמע שלו כבר מוכן: לא צריך בקשות.", plan_over: "זה יותר מהבקשות שנשארו היום.",
+    plan_none_left: "הבקשות החינמיות של היום נגמרו.",
+    fit_btn: (min, k, n) => `הפקת מה שנכנס היום (בערך ${min} דקות, ${k} מתוך ${n} חלקים)`, all_later: "הפקת הכול (יסתיים אחרי האיפוס)",
+    fit_sub: "חלקים שלמים שנכנסים בבקשות של היום מופקים עכשיו, כדי שאפשר יהיה להתחיל להאזין. את השאר Podcaster מפיק לבד אחרי ש-Google מאפסת את המגבלה (בחצות לפי שעון קליפורניה), אם הוא פתוח אז; אחרת בפעם הבאה שתפתחו אותו.",
+    part_title: (k, n, min) => `מוכן עד עכשיו: ${k} מתוך ${n} חלקים (בערך ${min} דקות)`,
+    part_wait: (x) => `את השאר Podcaster יפיק לבד אחרי ${x}, כש-Google מאפסת את המגבלה, אם הוא פתוח אז; אחרת בפעם הבאה שתפתחו אותו.`,
+    resumed: "Podcaster נסגר בזמן שהשמע הזה הופק, ולכן הוא ממשיך מהמקום שבו עצר: החלקים שכבר הופקו נשמרו.",
+    quit_audio: "השמע עדיין בהפקה. אם יוצאים עכשיו, Podcaster ימשיך בה בפעם הבאה שתפתחו אותו (הקטע שמופק ברגע זה יופק מחדש). לצאת בכל זאת?",
     q_failed: "המצב המהיר נעצר כאן.", q_retry: "ניסיון חוזר",
     listened: "הושמע", search_ph: "חיפוש בכותרות, קורסים, תגיות ותסריטים", all_courses: "הכול", unlistened: "עוד לא הושמעו",
     course: "קורס", tags: "תגיות (מופרדות בפסיק)", organise: "קורס ותגיות", no_course: "בלי קורס",
@@ -353,6 +371,15 @@ const WORDS = {
     more_voices: "أصوات أكثر", fewer_voices: "أصوات أقل", sample_making: "نصنع العيّنة…", voices_differ: "اختر صوتين مختلفين.",
     set_voices: "الصوتان",
     quota_wait: (x) => `نفدت طلبات اليوم المجانية. سينهي Podcaster هذا البودكاست وحده بعد ${x}، عندما تعيد Google ضبط الحد، إن كان مفتوحًا حينها؛ وإلا ففي المرة القادمة التي تفتحه فيها.`,
+    plan_line: (need, made, left) => `يحتاج هذا البودكاست إلى ${need} من طلبات الصوت${made ? ` (${made} جاهزة بالفعل)` : ""}. الطلبات المتبقية اليوم: ${left}.`,
+    plan_made: "صوته كله جاهز بالفعل: لا حاجة إلى طلبات.", plan_over: "هذا أكثر من الطلبات المتبقية اليوم.",
+    plan_none_left: "نفدت طلبات اليوم المجانية.",
+    fit_btn: (min, k, n) => `إنتاج ما يتسع له اليوم (نحو ${min} دقيقة، ${k} من ${n} أجزاء)`, all_later: "إنتاج الكل (يكتمل بعد إعادة الضبط)",
+    fit_sub: "تُنتَج الآن الأجزاء الكاملة التي تتسع لها طلبات اليوم، لتبدأ الاستماع. وينتج Podcaster الباقي وحده بعد أن تعيد Google ضبط الحد (منتصف الليل بتوقيت كاليفورنيا)، إن كان مفتوحًا حينها؛ وإلا ففي المرة القادمة التي تفتحه فيها.",
+    part_title: (k, n, min) => `جاهز حتى الآن: ${k} من ${n} أجزاء (نحو ${min} دقيقة)`,
+    part_wait: (x) => `سينتج Podcaster الباقي وحده بعد ${x}، عندما تعيد Google ضبط الحد، إن كان مفتوحًا حينها؛ وإلا ففي المرة القادمة التي تفتحه فيها.`,
+    resumed: "أُغلق Podcaster أثناء إنتاج هذا الصوت، فتابع من حيث توقف: احتُفظ بالأجزاء التي أُنتجت.",
+    quit_audio: "ما زال الصوت قيد الإنتاج. إن خرجت الآن فسيتابعه Podcaster في المرة القادمة التي تفتحه فيها (يُعاد إنتاج المقطع الجاري الآن). هل تخرج رغم ذلك؟",
     q_failed: "توقّف الوضع السريع هنا.", q_retry: "إعادة المحاولة",
     listened: "تم الاستماع", search_ph: "البحث في العناوين والمساقات والوسوم والنصوص", all_courses: "الكل", unlistened: "لم يُستمع إليها بعد",
     course: "المساق", tags: "الوسوم (مفصولة بفواصل)", organise: "المساق والوسوم", no_course: "دون مساق",
@@ -823,17 +850,23 @@ async function renderWork(v, name) {
   const canLevel = ex.audiocpp && ex.crisperwhisper;
   const canListen = ex.audiocpp && (lang === "en" ? ex.canary : ex.crisperwhisper);
   const finalSrc = d.final ? `/api/audio/${W}/${encodeURIComponent(d.final)}?t=${TOKEN}` : null;
-  const b4 = !d.has_dialogue || runningHere(4) ? "" : `${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
+  const plan = d.audio_plan, fitOk = canFit(plan), over = !!(plan && !plan.fits);
+  const resumedNote = d.audio_resumed && d.audio_running ? `<p class="note">${t("resumed")}</p>` : "";
+  const b4 = !d.has_dialogue ? "" : runningHere(4) ? resumedNote : `${resumedNote}${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
     ${check && check.errors ? `<p class="small warn">${t("errors_first")}</p>` : ""}
     ${check && check.short ? `<p class="small warn">${t("short_note", check.short.minutes, check.short.min)}</p>` : ""}
     <p class="small">${t("est", Math.max(1, Math.round(est.minutes)), est.requests)} <span class="muted">${t("free_note")}</span></p>
+    ${planHtml(d)}
     ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.5)))}</p>` : ""}
     ${canListen ? `<label class="row small"><input type="checkbox" id="listen"> ${t("listen_check", Math.max(1, Math.round(est.minutes * (lang === "en" ? 0.3 : 1.6))))}</label>` : ""}
     <div class="row" style="margin-top:10px"><button id="audiosample" type="button" ${S.keys.length && !busy ? "" : "disabled"}>▶ ${t("sample_btn")}</button>
-      <button class="primary" id="audioall" type="button" ${S.keys.length && !busy ? "" : "disabled"}>${t("audio_all")}</button>
+      ${fitOk ? `<button class="primary" id="audiofit" type="button" ${busy ? "disabled" : ""}>${t("fit_btn", Math.max(1, Math.round(plan.part_minutes)), plan.part_sections, plan.all_sections)}</button>` : ""}
+      <button class="${fitOk ? "" : "primary"}" id="audioall" type="button" ${S.keys.length && !busy ? "" : "disabled"}>${t(over ? "all_later" : "audio_all")}</button>
       <button id="openaudio" type="button" class="ghost" ${d.final || d.audio.length ? "" : "hidden"}>${t("open_folder")}</button></div>
+    ${over ? `<p class="small muted">${t("fit_sub")}</p>` : ""}
     <p class="small muted">${t("sample_note", Math.max(1, Math.round(est.sample_minutes || 1)))} ${t("audio_note")}</p>
-    ${d.quota_until && !d.final ? `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>` : ""}
+    ${partHtml(d, W, name)}
+    ${d.quota_until && !d.final && !d.part ? `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>` : ""}
     ${d.sample && !d.final ? `<div class="final"><div><strong>${t("sample_file")}</strong></div>
       ${playerHtml(`/api/audio/${W}/${encodeURIComponent(d.sample)}?t=${TOKEN}`, name + "/sample")}</div>` : ""}
     ${d.audio.length ? `<details class="small"><summary>${t("test_file")}</summary>${d.audio.map((a) => `<div class="audio-item"><div dir="auto">${esc(a)}</div>
@@ -920,6 +953,7 @@ async function renderWork(v, name) {
     catch (e) { fail(e); }
   });
   on("audioall", async () => { if (await run(`/api/work/${W}/audio`, { listen_check: listen() }, null, { step: 4 })) madeDialog(name, est.minutes); });
+  on("audiofit", async () => { if (await run(`/api/work/${W}/audio`, { fit: true, listen_check: listen() }, null, { step: 4 })) madeDialog(name, plan.part_minutes); });
   // delete
   on("delbtn", () => { S.open[name + ":delete"] = !S.open[name + ":delete"]; render(); });
   on("delcancel", () => { S.open[name + ":delete"] = false; render(); });
@@ -1073,8 +1107,13 @@ async function renderQuick(v, d, name) {
     stage = 3;
     const est = d.estimate || { minutes: 0, requests: 0 };
     if (!S.keys.length) body = `<p><strong>${t("q_key")}</strong></p>${keyPanel(false)}`;
-    else if (d.quota_until) body = `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>`;
-    else { body = `<p>${t("q_audio", Math.max(1, Math.round(est.minutes)), est.requests)}</p>`; madeDialog(name, est.minutes); }
+    else if (d.quota_until) body = d.part ? partHtml(d, W, name) : `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>`;
+    else {
+      const p = d.audio_plan;
+      body = `${d.audio_resumed && d.audio_running ? `<p class="note">${t("resumed")}</p>` : ""}<p>${t("q_audio", Math.max(1, Math.round(est.minutes)), est.requests)}</p>
+        ${planHtml(d)}${p && !p.fits ? `<p class="small muted">${t("fit_sub")}</p>` : ""}${partHtml(d, W, name)}`;
+      madeDialog(name, canFit(p) ? p.part_minutes : est.minutes);
+    }
   }
   const strip = `<ol class="dots quick">${t("q_steps").map((x, i) => `<li class="${i === stage ? "now" : i < stage ? "done" : ""}">${x}</li>`).join("")}</ol>`;
   const failedStep = S.failed && S.failed.work === name;
@@ -1212,6 +1251,24 @@ function machineBox() {
 // ------------------------------------------------------------------ "Buy me a coffee" (COFFEE_URL)
 const coffeeBox = () => (COFFEE_URL ? `<div class="coffee row"><a class="fakebtn" href="${esc(COFFEE_URL)}" target="_blank" rel="noopener">${t("coffee")}</a>
   <span class="small muted">${t("coffee_sub")}</span></div>` : "");
+
+// ------------------------------------------------------------------ requests before the audio (tbd.md M11)
+// The server counts the requests the audio needs (app/audio_plan.py: the renderer's own packing, minus what its cache has)
+// against the requests left today on all keys. Over the limit: red, and "make what fits" makes whole parts now, the rest later.
+const canFit = (p) => !!(p && !p.fits && p.sections && p.part_needed > 0);
+function planHtml(d) {
+  const p = d.audio_plan;
+  if (!p || !S.keys.length || d.final) return "";
+  if (!p.needed) return `<p class="small good">${t("plan_made")}</p>`;
+  const line = t("plan_line", p.needed, p.total - p.needed, p.left);
+  return p.fits ? `<p class="small">${line}</p>` : `<p class="small over">${line} ${t(p.left ? "plan_over" : "plan_none_left")}</p>`;
+}
+function partHtml(d, W, name) {   // the whole parts made so far, while the rest waits for Google's reset
+  if (!d.part || d.final) return "";
+  return `<div class="final"><div><strong>${t("part_title", d.part.sections, d.part.of, Math.max(1, Math.round(d.part.minutes || 1)))}</strong></div>
+    ${playerHtml(`/api/audio/${W}/part.mp3?t=${TOKEN}&v=${d.part.sections}`, name + "/part")}
+    ${d.quota_until ? `<p class="small muted">${t("part_wait", untilText(d.quota_until))}</p>` : ""}</div>`;
+}
 
 // ------------------------------------------------------------------ the pop-up once a podcast is being made (once per podcast per session)
 function madeDialog(name, minutes) {
@@ -1380,7 +1437,8 @@ function renderSettings(v) {
     catch (e) { fail(e); }
   };
   $("#resetup").onclick = () => { S.route = "setup"; S.setupStep = 0; S.checkDone = false; render(); };
-  $("#quit").onclick = async () => { await api("/api/quit", {}).catch(() => null); document.body.innerHTML = `<main><p>${t("quit_done")}</p></main>`; };
+  $("#quit").onclick = async () => { if (JOB.id && JOB.title === "Making the audio" && !confirm(t("quit_audio"))) return;
+    await api("/api/quit", {}).catch(() => null); document.body.innerHTML = `<main><p>${t("quit_done")}</p></main>`; };
 }
 
 // ------------------------------------------------------------------ start

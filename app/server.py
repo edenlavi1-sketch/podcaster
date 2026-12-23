@@ -28,6 +28,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import appenv  # noqa: E402
+import audio_plan  # noqa: E402
 import extras  # noqa: E402
 import store  # noqa: E402
 
@@ -64,10 +65,17 @@ class Job:
                 self.lines.append(f"ERROR could not start: {e}")
                 self.code = -1
                 break
+            if self.cancelled:   # cancelled while it was starting (the app closing at once): end it too
+                self.cancel()
             for raw in iter(self.proc.stdout.readline, b""):
                 self.lines.append(raw.decode("utf-8", "replace").rstrip("\r\n"))
                 if len(self.lines) > MAX_LINES:
                     del self.lines[: len(self.lines) - MAX_LINES]
+                if getattr(self, "on_line", None):
+                    try:
+                        self.on_line(self, self.lines[-1])
+                    except Exception:   # a hook must never break a job
+                        pass
             self.code = self.proc.wait()
             if then and (self.code == 0 or getattr(then, "always", False)):
                 then(self)
@@ -110,6 +118,8 @@ class App:
         self.lock = threading.Lock()
         self.next_where: dict = {}   # the step and podcast the next job belongs to (the page shows a failure there)
         self.updates = Updates()
+        self.session = secrets.token_hex(6)   # this run of the app: audio marked with another one was cut off by closing it
+        self.stopping = False                 # the app is closing: a job it stops is resumed on the next start
 
     # ---- places
     def output(self) -> Path:
@@ -148,19 +158,23 @@ class App:
             return None
         if m.get("quota_until", 0) > time.time():
             return None
-        return ("audio", {})
+        return ("audio", {"fit": True})   # more than today's requests left: the whole sections that fit, the rest later
 
     def advance(self, w: Path | None = None) -> None:
-        """Start the next automatic step: of W, else of the first podcast that has one (quick mode, or audio stopped by the
-        daily limit whose reset has passed). Does nothing while a tool job runs."""
+        """Start the next automatic step: of W, else of the first podcast that has one (audio cut off when the app closed,
+        quick mode, or audio stopped by the daily limit whose reset has passed). Does nothing while a tool job runs."""
         if self.current and self.current.ended is None:
             return
         works = [w] if w else [d for d in self.output().iterdir() if d.is_dir() and not d.name.startswith(".")]
         for x in works:
             m = meta(x)
-            if m.get("quota_until") and m["quota_until"] <= time.time() and not m.get("final"):
+            cut = m.get("audio_job")
+            if cut and cut.get("session") != self.session:   # the app closed while this audio was made (tbd.md S5)
+                set_meta(x, audio_job=None, audio_resumed=time.time())
+                step = ("audio", cut.get("body") or {})
+            elif m.get("quota_until") and m["quota_until"] <= time.time() and not m.get("final"):
                 set_meta(x, quota_until=None)
-                step = ("audio", {})
+                step = ("audio", {"fit": True})
             else:
                 step = self.quick_next(x)
             if step:
@@ -168,20 +182,33 @@ class App:
                     self.run_action(x, *step)
                 except RuntimeError:   # another job got in first: the next tick tries again
                     pass
+                except (ValueError, LookupError):   # e.g. the keys were removed meanwhile: the page shows the step as it is
+                    continue
                 return
 
+    def job_line(self, job: "Job", line: str) -> None:
+        """Each printed line of a job. Audio requests are counted as they are sent (Settings, the audio step), so the count
+        holds even when the app is closed in the middle of the audio."""
+        if job.title != "Making the audio" or not (REQUEST_LINE.match(line) or SWITCH_LINE.match(line)
+                                                   or "daily request limit is used up" in line):
+            return
+        keys = store.keys()
+        now = requests_by_key(job.lines, len(keys))
+        before = getattr(job, "counted", [(0, False)] * len(now))
+        for key, (used, full), (used0, full0) in zip(keys, now, before):
+            if used != used0 or full != full0:
+                usage_add(key, used - used0, full and not full0)
+        job.counted = now
+
     def job_ended(self, job: "Job") -> None:
-        if job.title == "Making the audio":       # the day's requests per key (Settings)
-            keys = store.keys()
-            for key, (used, full) in zip(keys, requests_by_key(job.lines, len(keys))):
-                if used or full:
-                    usage_add(key, used, full)
         w_name = (job.where or {}).get("work")
         if not w_name:
             return
         w = self.output() / w_name
         if not w.is_dir():
             return
+        if job.title == "Making the audio" and not self.stopping:   # ended here, not cut off by closing the app
+            set_meta(w, audio_job=None, audio_resumed=None)
         text = "\n".join(job.lines[-30:])
         if job.title == "Making the audio" and job.code and "daily request limit is used up" in text:
             set_meta(w, quota_until=quota_reset(text))   # finished by itself after Google's reset (the scheduler)
@@ -219,6 +246,20 @@ class App:
             self.phone.server_close()
         self.phone, self.phone_token, self.phone_url = None, "", ""
 
+    def close(self) -> None:
+        """The app is closing (Quit, an update's restart): stop the running job and everything it started. An audio job
+        stopped here keeps its mark (audio_job in the podcast's notes), so the next start makes it again: every finished
+        request is in the cache, so only the rest is sent. The request in flight is lost (Google counts it)."""
+        self.stopping = True
+        self.phone_off()
+        job = self.current
+        if job and job.ended is None:
+            job.cancel()
+            for _ in range(50):   # its end hook must see self.stopping before the process goes
+                if job.ended is not None:
+                    break
+                time.sleep(0.1)
+
     def run_action(self, w: Path, action: str, b: dict) -> "Job":
         return _run_action(self, w, action, b)
 
@@ -240,6 +281,7 @@ class App:
             job = Job(title, cmd, cwd, self.env(), then)
             job.where, self.next_where = self.next_where, {}
             job.on_end = self.job_ended
+            job.on_line = self.job_line
             for c in extra or []:
                 job.chain(c)
             self.jobs[job.id] = job
@@ -268,16 +310,19 @@ class App:
             except (ValueError, TypeError):
                 pass
         dlg = self.dialogue_file(w)
-        audio = sorted(a for a in (w / "audio_dialogue").glob("*.mp3") if a.name != "sample.mp3") if (w / "audio_dialogue").is_dir() else []
+        audio = sorted(a for a in (w / "audio_dialogue").glob("*.mp3") if a.name not in ("sample.mp3", PART)) if (w / "audio_dialogue").is_dir() else []
         upload = sorted((w / "_upload").glob("*")) if (w / "_upload").is_dir() else []
         m = meta(w)
         sample = (m.get("sample") if m.get("sample") and (w / "audio_dialogue" / m["sample"]).is_file()
                   and m.get("sample_script") == script_sha(dlg) else None)   # a changed script: the sample no longer fits
+        part = m.get("part") if (m.get("part") and not m.get("final") and (w / "audio_dialogue" / PART).is_file()
+                                 and m["part"].get("script") == script_sha(dlg)) else None   # the audio made so far (M11)
         return {"name": w.name, "modified": w.stat().st_mtime, "paragraphs": n_para, "title": m.get("title"), "sample": sample,
                 "rating": m.get("rating"), "rating_comment": m.get("rating_comment"),
                 "course": m.get("course"), "tags": m.get("tags") or [], "listened": bool(m.get("listened")),
                 "copied_to": m.get("copied_to"), "quota_until": m.get("quota_until"), "quick_failed": bool(m.get("quick_failed")),
-                "anyway": bool(m.get("anyway")),
+                "anyway": bool(m.get("anyway")), "part": part,
+                "audio_running": bool(m.get("audio_job")), "audio_resumed": m.get("audio_resumed"),
                 "final": m.get("final") if m.get("final") and (w / m["final"]).is_file() else None,
                 "check": m.get("check") if m.get("check", {}).get("script_mtime") == (dlg.stat().st_mtime if dlg.is_file() else None) else None,
                 "batches": len(list((w / "flow").glob("batch_*.source.md"))) if (w / "flow").is_dir() else 0,
@@ -285,6 +330,26 @@ class App:
                 "prompt_chars": len(full_prompt(w)) if (w / "dialogue" / "prompt.md").is_file() else 0,
                 "has_dialogue": dlg.is_file() and dlg.stat().st_size > 0, "audio": [a.name for a in audio],
                 "upload": upload[0].name if upload else None}
+
+    def audio_plan(self, w: Path) -> dict | None:
+        """The audio requests this podcast needs against the requests left today (tbd.md M11): app/audio_plan.py's fit(),
+        plus "left" (all keys), "keys", and the minutes of the whole podcast and of the part that fits. None when it
+        can't be told (a class podcast's sections, a script the renderer can't read)."""
+        dlg = self.dialogue_file(w)
+        if (w / "multi.json").exists() or not dlg.is_file():
+            return None
+        s = store.load()
+        lang = s["podcast_lang"]
+        try:
+            reqs = audio_plan.requests(dlg, lang, s["voice_a"], s["voice_b"],
+                                       w / "pronunciations.tsv" if lang == "en" else None, w / "audio_dialogue" / "gemini_parts")
+        except (ValueError, OSError):
+            return None
+        keys = store.keys()
+        left = requests_left(keys)
+        f = audio_plan.fit(reqs, left)
+        f.update(left=left, keys=len(keys), minutes=round(f["words"] / 183, 1), part_minutes=round(f["part_words"] / 183, 1))
+        return f
 
     def detail(self, w: Path) -> dict:
         d = self.summary(w)
@@ -297,6 +362,9 @@ class App:
         d["estimate"] = {"words": words, "minutes": round(words / 183, 1), "sample_minutes": round(sample_words / 183, 1),
                          # flow.py check-dialogue counts 183 words a minute
                          "requests": max(1, -(-len(d["dialogue"]) // 3500)) if d["dialogue"] else 0}   # render_gemini --chunk-chars 3500
+        d["audio_plan"] = self.audio_plan(w) if d["has_dialogue"] else None
+        if d["audio_plan"]:
+            d["estimate"]["requests"] = d["audio_plan"]["total"]
         d["dialogue_file"] = str(dlg.relative_to(w))
         up = w / "_upload" / d["upload"] if d["upload"] else None
         d["pdf"] = pdf_info(up) if up and up.suffix.lower() == ".pdf" else None
@@ -318,6 +386,7 @@ class App:
 
 BIN = ".bin"           # OUTPUT/.bin/<id>: what the user deleted, restorable until "Delete forever" or "Empty the bin"
 LIBRARY = ".library"   # OUTPUT/.library/<sha256>: the read article of a deleted podcast, for the same file next time
+PART = "part.mp3"      # audio_dialogue/part.mp3: the whole sections made so far when the day's requests didn't cover all
 
 
 def quota_reset(text: str) -> float:
@@ -379,6 +448,11 @@ def requests_by_key(lines: list[str], n_keys: int) -> list[tuple[int, bool]]:
         elif "daily request limit is used up" in line:
             full[i], used[i] = True, max(0, used[i] - 1)
     return list(zip(used, full))
+
+
+def requests_left(keys: list[str]) -> int:
+    """Audio requests left today on all keys, as the app counts them (key_usage)."""
+    return sum(0 if k["full"] else max(0, k["limit"] - k["used"]) for k in key_usage(keys))
 
 
 def key_usage(keys: list[str]) -> list[dict]:
@@ -521,8 +595,9 @@ def to_bin(out: Path, w: Path, kind: str) -> str:
             if name and (w / name).exists():
                 shutil.move(str(w / name), str(item / "files" / name))
                 moved.append(name)
-        info.update(files=moved, final=m.get("final"), sample=m.get("sample"), sample_script=m.get("sample_script"))
-        set_meta(w, final=None, sample=None, sample_script=None)
+        info.update(files=moved, final=m.get("final"), sample=m.get("sample"), sample_script=m.get("sample_script"),
+                    part=m.get("part"))
+        set_meta(w, final=None, sample=None, sample_script=None, part=None, quota_until=None)
     else:
         shutil.move(str(w), str(item / "files" / w.name))
     (item / "_bin.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -551,7 +626,8 @@ def restore_from_bin(out: Path, item_id: str) -> str:
                 raise RuntimeError(f"busy: {name} exists again in the podcast; delete it first")
         for name in info.get("files", []):
             shutil.move(str(item / "files" / name), str(target / name))
-        set_meta(target, final=info.get("final"), sample=info.get("sample"), sample_script=info.get("sample_script"))
+        set_meta(target, final=info.get("final"), sample=info.get("sample"), sample_script=info.get("sample_script"),
+                 part=info.get("part"))
     shutil.rmtree(item, ignore_errors=True)
     return target.name
 
@@ -875,7 +951,7 @@ class Updates:
                 um = self.manager()
                 um.download_updates(self.info, lambda p: self.state.__setitem__("percent", int(p)))
                 self.state["status"] = "restarting"
-                app.phone_off()
+                app.close()   # a running audio job goes on after the restart (tbd.md S5)
                 um.apply_updates_and_restart(self.info)   # Update.exe waits for this process to end, then restarts the app
                 time.sleep(3)
                 os._exit(0)
@@ -1140,12 +1216,18 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         if not store.keys():
             raise ValueError("nokey")
         args = ["dialogue", "--work", w, "--language", s["podcast_lang"], "--voice-a", s["voice_a"], "--voice-b", s["voice_b"]]
+        part = None
         if b.get("sections"):
             args += ["--sections", b["sections"]]
+        elif b.get("fit"):   # "make as much as fits": the whole sections today's requests cover, the rest after the reset (M11)
+            plan = app.audio_plan(w)
+            if plan and not plan["fits"] and plan["sections"] and plan["part_needed"] > 0:
+                part = plan
+                args += ["--sections", plan["sections"]]
         if b.get("listen_check"):
             args.append("--check")
 
-        def finish(job, w=w, sample=bool(b.get("sections"))):
+        def finish(job, w=w, sample=bool(b.get("sections")), part=part):
             made = w / "audio_dialogue" / f"{app.dialogue_file(w).stem}_gemini.mp3"
             if not made.is_file():
                 return
@@ -1153,15 +1235,29 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
                 shutil.copy2(made, w / "audio_dialogue" / "sample.mp3")
                 set_meta(w, sample="sample.mp3", sample_script=script_sha(app.dialogue_file(w)))
                 return
-            # the finished podcast, named by the chat, next to its folders; a copy in the chosen folder (Google Drive...)
             m = meta(w)
+            if part:   # the first part: listenable now; the scheduler makes the rest after Google's reset
+                shutil.copy2(made, w / "audio_dialogue" / PART)
+                set_meta(w, part={"sections": part["part_sections"], "of": part["all_sections"],
+                                  "minutes": part["part_minutes"], "script": script_sha(app.dialogue_file(w))},
+                         quota_until=quota_reset(""))
+                notify("Podcaster", f"The first part of your podcast is ready: {m.get('title') or w.name}")
+                return
+            # the finished podcast, named by the chat, next to its folders; a copy in the chosen folder (Google Drive...)
             final = safe_filename(m.get("title") or "", w.name) + ".mp3"
             shutil.copy2(made, w / final)
-            set_meta(w, final=final, quota_until=None)
+            (w / "audio_dialogue" / PART).unlink(missing_ok=True)
+            set_meta(w, final=final, quota_until=None, part=None)
             copy_out(w, final)
             count_podcast(w)
             notify("Podcaster", f"Your podcast is ready: {m.get('title') or w.name}")
-        return app.start("Making the audio", tools("run_pipeline.py", *args), w, then=finish)
+        # marked while it runs: if the app closes before it ends, the next start makes it again from the cache (S5)
+        set_meta(w, audio_job={"session": app.session, "body": {k: b[k] for k in ("sections", "listen_check", "fit") if b.get(k)}})
+        try:
+            return app.start("Making the audio", tools("run_pipeline.py", *args), w, then=finish)
+        except RuntimeError:
+            set_meta(w, audio_job=None)
+            raise
     raise LookupError(f"unknown action {action}")
 
 
@@ -1664,6 +1760,4 @@ def serve(port: int = 0, open_browser: bool = True) -> None:
     try:
         httpd.serve_forever()
     finally:
-        app.phone_off()
-        if app.current:
-            app.current.cancel()
+        app.close()

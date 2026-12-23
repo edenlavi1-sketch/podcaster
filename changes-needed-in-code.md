@@ -23,6 +23,7 @@ translated script: `flow.py`, `multi.py`); a slimmer prompt (`flow.py prompt_vie
 | 4 | C: MP3 chapters, jump to a section | medium: long podcasts are hard to move around in | small in the tool, medium in the app (ID3 chapter writer, player list) | `render_gemini.py` | the author's go |
 | 5 | D: OCR review with the doubtful words marked on the page | low | small for English scans, medium for Hebrew (a second OCR pass) | `ocr_pdf.py`; `pdf_text_layer.py` for Hebrew | the author's go |
 | 6 | B: check results as data (`--json`) | low: only if reading the printed check breaks | small | `flow.py`, `multi.py` | nothing broken yet |
+| 7 | E: keep the audio request in flight when the app closes (Gemini background mode) | low: one request a closing at most | small, plus one test request | `render_gemini.py` | the author's go (a test request) |
 
 ---
 
@@ -144,6 +145,17 @@ keeps `ocr/page_NNN.png` and `ocr/review.md`. To also mark the doubtful words on
 - Hebrew PDFs (`pdf_text_layer.py`) use Tesseract's plain-text output, which has no boxes: marking words there means a
   second, TSV pass per page (slower; larger change). Its `--review` list (Latin tokens in Hebrew text) works without it.
 
+## E. The audio request in flight when the app closes (tbd.md S5)
+Since 2026-12-23 the app makes an audio job cut off by closing it again at the next start: every finished request is in
+the cache, so only the rest is sent. The request that was running is lost, though Google counts it. To keep it too:
+- `tools/render_gemini.py` `call` (~243): send the request with `"background": true` (Interactions API; needs `store`,
+  the default), write the returned interaction id to `gemini_parts/<hash>.pending`, then poll `GET {API}/interactions/{id}`
+  until its status leaves `in_progress`, and take the audio from it as now (`pcm_from_response`).
+- On a re-run, a request with a `.pending` file polls that interaction instead of sending a new one (if it is gone or
+  failed, it sends anew).
+- First: one test request, to see whether TTS models accept background mode (Google's page lists standard models and
+  agents; TTS is not mentioned, 2026-12).
+
 ---
 
 ## No tool change needed (app work only)
@@ -151,6 +163,8 @@ keeps `ocr/page_NNN.png` and `ocr/review.md`. To also mark the doubtful words on
 |---|---|
 | Claude Desktop extension (way B, MCP) | the MCP tools call the same commands the app runs |
 | Quick mode going on with the app closed, a Windows notification at the end | the order of steps lives in the app (`app/server.py` would run it instead of the page) |
+| Requests needed before the audio, "make what fits today" (M11) | `app/audio_plan.py` loads `render_gemini.py` and builds the requests with its own functions; `--sections` renders whole sections; a test runs the real renderer to check both name the same requests |
+| Audio cut off by closing the app goes on at the next start (S5) | the renderer's cache already skips every finished request |
 | Daily limit: finish tomorrow by itself | `render_gemini.py` already stops with a clear "daily limit" error (`DailyLimit`, ~251, with Google's "retry in") and caches every finished request, so a run the next day only makes what's missing |
 | Phone remote (QR code, home Wi-Fi) | the server listens on the network too, with the token |
 | Class mode (2-4 files, one podcast) | `run_pipeline.py import-multi`, `prompt-multi`, `multi.py check` exist |

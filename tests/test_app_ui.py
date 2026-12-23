@@ -201,7 +201,7 @@ class Script(unittest.TestCase):
             try:
                 self.assertIsNone(app.quick_next(w))                    # the warning: waits for the user's answer
                 server.set_meta(w, anyway=True)                         # "Make it as it is"
-                self.assertEqual(app.quick_next(w), ("audio", {}))
+                self.assertEqual(app.quick_next(w), ("audio", {"fit": True}))   # whole parts that fit today, the rest later
             finally:
                 server.store.keys = keys
 
@@ -474,6 +474,95 @@ class Api(unittest.TestCase):
     def lesson(self, filename: str, text: str = "## אחת\nפסקה ראשונה על בדידות.\n\nפסקה שנייה.\n") -> str:
         d = self.api("/api/upload", raw=text.encode("utf-8"), headers={"X-Filename": urllib.parse.quote(filename)})
         return d["name"]
+
+    def fake_audio(self, w: Path, seconds: float = 0):
+        """server.tools() replaced for the audio step: no Gemini request. The stand-in prints a request line, waits, and
+        writes the file the renderer would. -> the list the commands' arguments are collected in."""
+        made = w / "audio_dialogue" / "dialogue_he_gemini.mp3"
+        code = (f"import pathlib, time; print('[B0] 2 turns, 99 chars -> m', flush=True); time.sleep({seconds}); "
+                f"p = pathlib.Path({str(made)!r}); p.parent.mkdir(exist_ok=True); p.write_bytes(b'mp3')")
+        seen, real = [], (server.tools, store.keys)
+        server.tools = lambda name, *args: seen.append([name, *map(str, args)]) or [sys.executable, "-c", code]
+        store.keys = lambda: ["AIzaFAKE-test-key"]
+        self.addCleanup(lambda: (setattr(server, "tools", real[0]), setattr(store, "keys", real[1])))
+        return seen
+
+    def script(self, name: str, sections: int, chars: int) -> Path:
+        w = self.out / name
+        (w / "dialogue").mkdir(parents=True, exist_ok=True)
+        turn = "מילה " * (chars // 5)
+        text = "".join(f"[B{s}]\nA: {turn}\nB: {turn}\n" for s in range(sections))
+        (w / "dialogue" / "dialogue_he.txt").write_text(text, encoding="utf-8")
+        return w
+
+    def test_audio_cut_off_by_closing_the_app_goes_on_at_the_next_start(self):
+        """tbd.md S5 (2026-12-23): closing the app while the audio is made stopped it for good. Now the job is marked in
+        the podcast's notes while it runs; closing the app keeps the mark, and the next start makes the audio again (the
+        renderer's cache keeps every finished request). An audio job that ends while the app runs clears the mark."""
+        name = self.lesson("closed.txt")
+        w = self.script(name, 2, 200)
+        seen = self.fake_audio(w, seconds=30)
+        job = self.app.run_action(w, "audio", {"sections": "B0,B1"})
+        mark = server.meta(w)["audio_job"]
+        self.assertEqual((mark["session"], mark["body"]), (self.app.session, {"sections": "B0,B1"}))
+        self.app.close()                                          # Quit, or an update's restart
+        try:
+            self.assertTrue(job.cancelled and job.ended)
+            self.assertEqual(server.meta(w)["audio_job"]["session"], self.app.session)   # kept: it was cut off
+        finally:
+            self.app.stopping = False
+        later = server.App()                                      # the next start: a new session
+        later.advance(w)
+        self.assertEqual(later.current.title, "Making the audio")
+        self.assertIn("B0,B1", seen[-1])                          # the same request: the sample again
+        self.assertIsNotNone(server.meta(w).get("audio_resumed"))
+        self.assertEqual(later.detail(w)["audio_running"], True)
+        later.current.cancel()
+        for _ in range(100):
+            if later.current.ended:
+                break
+            time.sleep(0.1)
+        self.assertIsNone(server.meta(w).get("audio_job"))       # stopped by the user, not by closing: no resume
+        self.assertIsNone(server.meta(w).get("audio_resumed"))
+
+    def test_audio_makes_the_parts_that_fit_today_then_the_rest(self):
+        """tbd.md M11 (2026-12-23): the audio step shows the requests the podcast needs against the requests left today;
+        over the limit, "make what fits" makes whole sections now (a part to listen to) and the rest after the reset."""
+        name = self.lesson("long audio.txt")
+        w = self.script(name, 4, 1500)                            # ~3,000 characters a section: one request each
+        seen = self.fake_audio(w)
+        (store.settings_dir() / "usage.json").unlink(missing_ok=True)
+        self.addCleanup(lambda: (store.settings_dir() / "usage.json").unlink(missing_ok=True))
+        server.usage_add("AIzaFAKE-test-key", server.FREE_DAILY - 2)   # 2 requests left today
+        plan = self.app.detail(w)["audio_plan"]
+        self.assertEqual((plan["total"], plan["needed"], plan["left"], plan["fits"]), (4, 4, 2, False))
+        self.assertEqual((plan["sections"], plan["part_needed"], plan["part_sections"], plan["all_sections"]), ("B0,B1", 2, 2, 4))
+        job = self.app.run_action(w, "audio", {"fit": True})
+        for _ in range(100):
+            if job.ended:
+                break
+            time.sleep(0.1)
+        self.assertEqual(job.code, 0)
+        self.assertEqual(seen[-1][seen[-1].index("--sections") + 1], "B0,B1")
+        d = self.app.detail(w)
+        self.assertEqual((d["part"]["sections"], d["part"]["of"]), (2, 4))
+        self.assertTrue((w / "audio_dialogue" / "part.mp3").is_file())
+        self.assertNotIn("part.mp3", d["audio"])
+        self.assertGreater(d["quota_until"], time.time())        # the rest: by itself after Google's reset
+        self.assertIsNone(d["final"])
+        self.assertEqual(server.key_usage(["AIzaFAKE-test-key"])[0]["used"], server.FREE_DAILY - 1)   # counted as printed
+        server.set_meta(w, quota_until=time.time() - 1)           # the reset has passed: a new day's requests
+        (store.settings_dir() / "usage.json").unlink()
+        self.app.advance(w)                                       # the scheduler's tick goes on by itself
+        for _ in range(100):
+            if self.app.current.ended:
+                break
+            time.sleep(0.1)
+        self.assertNotIn("--sections", seen[-1])                  # all of it fits now
+        d = self.app.detail(w)
+        self.assertTrue(d["final"])
+        self.assertIsNone(d["part"])
+        self.assertFalse((w / "audio_dialogue" / "part.mp3").exists())
 
     def test_prompt_saved_as_a_file_whole(self):
         """2026-12-23: a 49,000-character prompt reached three chats cut at 32,000 characters after copy and paste. The
