@@ -3,7 +3,10 @@
 This is a **beta**: new features arrive here first and may have rough edges. Back to the regular version any time:
 Settings -> **Version and updates** -> **Updates from: Release**.
 
-- The first beta: everything in 1.1, on the beta update channel.
+- **Semesters:** a sidebar on the podcasts page, with the current semester named by date (for example "Fall semester
+  2026") and renamable. Courses belong to their semester, and new podcasts go into the semester you're looking at.
+  Podcasts made earlier are placed by the date they were made.
+- Everything in 1.1, on the beta update channel.
 - Coming next in the beta: **modes** for a new podcast: a single-file podcast, **lesson prep** (a podcast from 2-4 sources
   of one lesson, with the course and the lesson's name), and a **summary** to read, with the source page and paragraph
   after each paragraph.
