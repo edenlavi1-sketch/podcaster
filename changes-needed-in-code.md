@@ -7,8 +7,13 @@ drift as files change: search for the quoted code.
 
 Features that need **no** tool change are at the end; they are app work only (`app/`).
 
-Sorted by urgency, then difficulty (2026-12-23). Done today: most of A (Arabic podcasts, marked "untested" in the app)
-and .pptx import (`tools/import_text.py`, at the author's request).
+Sorted by urgency, then difficulty (2026-12-23).
+
+**Tool changes the author asked for in chat on 2026-12-23** (released in 1.0): most of A (Arabic podcasts, marked untested in
+the app); .pptx import (`import_text.py`); sources in any language (the prompt's OUTPUT LANGUAGE lines, language detection,
+number formats, word counts without spaces, and the checks that skip quotes, key phrases and other-alphabet names in a
+translated script: `flow.py`, `multi.py`); a slimmer prompt (`flow.py prompt_view`, `prompt:skip` / `prompt:lang` markers in
+`skills/`); `read_form.py` (the form's rows, for the author).
 
 | # | Change | Urgency | Difficulty | Tool files touched | Blocked on |
 |---|---|---|---|---|---|
