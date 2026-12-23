@@ -152,8 +152,9 @@ NUMBERS: keep each number with the words the source attaches it to (same group, 
   Read the named paragraph; a correct paraphrase or an analogy sentence can be left as it is.
 CLOSING [KEYS] (after the last [Bn]): a short general summary of the key points (the author's request: "a short general sum of key
   points"), keyed on the article title or the chapter's section names, so the listener can file each point under a heading.
-  Both hosts speak; no new facts; it doesn't end on a question; 60 words up to 12% of the dialogue (WARN outside). Numbers anywhere
-  in the source (ERROR if new), names too (WARN). It doesn't count against the last batch's share.
+  Both hosts speak; no new facts; it doesn't end on a question; 60 words up to 12% of the dialogue; in a dialogue under 500
+  words, half of 12% up to 12% (WARN outside; the prompt's Length part gives the numbers). Numbers anywhere in the source
+  (ERROR if new), names too (WARN). It doesn't count against the last batch's share.
 TRANSLATED SOURCES (e.g. a Hebrew article): "verbatim" means the working translation's wording. Don't use speakers' initials. Don't give a
   speaker a gender the translation doesn't state (Hebrew marks gender that a translation may drop). Say "the author" if the name isn't in the text.
 

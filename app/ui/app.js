@@ -24,6 +24,27 @@ const WORDS = {
     pdf_repair: "Repair common OCR mistakes (recommended)", pdf_scan: "This PDF is a scan: its text will be read by OCR, which can take a few minutes.",
     pdf_hebrew_note: "Hebrew PDFs are read page by page by OCR (more reliable than their text layer).",
     import: "Import", paragraphs: (p, b) => `${p} paragraphs in ${b} part(s).`, show_text: "Show the text", hide_text: "Hide the text",
+    rv_open: (n) => (n ? `Read the text: ${n} place${n === 1 ? "" : "s"} to check` : "Read the text"),
+    rv_open_sub: "Optional: the page beside the text read from it, with the words the OCR is unsure of. Best done before you write the script.",
+    rv_title: "Read the text", rv_back: "Back to the podcast",
+    rv_sub: "The page as the OCR saw it, beside the text it read. Words the OCR is unsure of are marked. Click a wrong word to add it to the corrections, type the right one, then save: the text is tidied again from what the OCR already read (no new OCR, a few seconds).",
+    rv_sub_he: "Marked: Latin letters inside Hebrew text (usually a Hebrew word read wrongly). A correction replaces that exact text everywhere it appears: for a short word, take the word next to it too.",
+    rv_page_opt: (n, k) => `Page ${n}${k ? ` · ${k} to check` : ""}`, rv_prev: "Previous page", rv_next: "Next page",
+    rv_printed: (p) => `printed page ${p}`, rv_doubts: "Words the OCR is unsure of on this page:", rv_no_doubts: "Nothing doubtful on this page.",
+    rv_flagged: "Paragraphs to check on this page:",
+    rv_flags: { fragment: "a very short piece", cut: "does not end like a sentence (the text may be cut)", mid: "starts in the middle of a sentence (text before it is missing or out of place)",
+      junk: "broken characters", unknown: (p) => `${p} unknown words` },
+    rv_click_hint: "Click a word to correct it, or select several words and press “Add the selection”.",
+    rv_fixes: "Corrections", rv_wrong: "Wrong", rv_right: "Right", rv_add: "Add a row", rv_add_sel: "Add the selection", rv_remove: "Remove",
+    rv_right_ph: "the right text", rv_skip_note: "A row with no right text is not saved.",
+    rv_save: "Save and read again", rv_save_note: "Only the tidying and the prompt run again: the pages are not read by OCR again. It takes a few seconds.",
+    rv_saved: "Corrections saved, and the text was read again.",
+    rv_found: "fixed", rv_found_n: (n) => `fixed in ${n} place${n === 1 ? "" : "s"}`, rv_not_found: "not found in the text: check the spelling",
+    rv_locked: "The script was already written from this text, so the text can't change now (it would change the paragraph numbers the script points to). To use corrections, make another podcast from this article.",
+    rv_noocr: "This document's OCR isn't all kept, so it can't be read again without a new OCR.",
+    rv_noreview: "Nothing to review: this text didn't come from OCR.",
+    rv_auto: (n) => `Changed automatically (${n})`, rv_auto_sub: "Spelling mistakes the tidying fixed by itself, for you to know.",
+    rv_notes: (n) => `What the automatic repairs changed (${n})`, rv_no_pic: "No picture for this page.", rv_zoom: "Click the picture to zoom in or out",
     open_folder: "Open folder",
     copy_big: "Copy the prompt", copy_sub: "Then paste it into a new AI chat and send it.", new_chat: "Start a new chat for each podcast: paste the prompt, or attach the saved file, as the first message of a new conversation, so nothing from an earlier chat mixes in. Then send the improvement requests in that same conversation.", save_prompt: "Save as a file", save_sub: "Or save it and attach the file in a new chat.", long_prompt: (n) => `This prompt is long (${n} characters): pasting can cut it short. Save it as a file and attach the file in the chat instead.`, no_paste: (n) => `This prompt is too long to paste (${n} characters; chats cut pasted text at 32,000). Save it as a file and attach the file in the chat.`, no_paste_btn: "Too long to paste: save it as a file",
     copied: "Copied. Paste it into the chat (Ctrl+V) and send.", chats: "Open a chat:",
@@ -31,6 +52,12 @@ const WORDS = {
     script_saved: (n, title) => `Script saved: ${n} turns${title ? ` · “${title}”` : ""}.`, new_answer: "Paste a new answer instead",
     empty_answer: "Paste the AI's answer first.",
     imp_ready: "Your script is ready: it passed every check.",
+    must_title: "Must fix before the audio", should_title: "Should fix (you can go on to the audio without them)",
+    again_n: (n) => `found ${n} times in a row`, rounds_note: (n, lim) => `Improvement round ${n} of ${lim}.`,
+    same_script: "The chat sent back the same script, word for word: nothing changed. If you pasted its newest answer, the chat can't fix what's listed: see the list.",
+    should_repeat: "The chat didn't manage these suggestions. That's fine: go on to the audio (step 4).",
+    stuck_title: (n) => `Still not fixed after ${n} rounds`,
+    stuck_sub: "By now the chat should have fixed these, so the problem is most likely in Podcaster's check, not in your script or the chat. Please send a report: it holds only the check's findings (no names, quotes or text from the article). Then you can make the podcast as it is.",
     imp_found: (n) => `We found ${n} way${n === 1 ? "" : "s"} to make your script better.`,
     imp_must: (m) => `${m} of them must be fixed before the audio.`, imp_optional: "All of them are optional: you can make the audio now.",
     imp_copy: "Copy the improvement request", imp_how: "Paste it into the same conversation as the first prompt, then paste the improved script below.", imp_same_chat: "Important: send this request in the same chat conversation where you sent the first prompt (pasted, or attached as a file), not in a new chat. Only that conversation has the article and the rules the script was written from.",
@@ -71,6 +98,15 @@ const WORDS = {
     more_voices: "More voices", fewer_voices: "Fewer voices", sample_making: "Making the sample…", voices_differ: "Pick two different voices.",
     set_voices: "The two voices",
     quota_wait: (x) => `Today's free requests are used up. Podcaster finishes this podcast by itself after ${x}, when Google resets the limit, if it's open then; otherwise the next time you open it.`,
+    plan_line: (need, made, left) => `This podcast needs ${need} audio request${need === 1 ? "" : "s"}${made ? ` (${made} already made)` : ""}. Requests left today: ${left}.`,
+    plan_made: "All of its audio is made already: no requests needed.", plan_over: "That's more than today's requests left.",
+    plan_none_left: "Today's free requests are used up.",
+    fit_btn: (min, k, n) => `Make what fits today (about ${min} min, ${k} of ${n} parts)`, all_later: "Make all of it (finishes after the reset)",
+    fit_sub: "Whole parts that fit in today's requests are made now, so you can start listening. Podcaster makes the rest by itself after Google resets the limit (midnight in California), if it's open then; otherwise the next time you open it.",
+    part_title: (k, n, min) => `Made so far: ${k} of ${n} parts (about ${min} min)`,
+    part_wait: (x) => `Podcaster makes the rest by itself after ${x}, when Google resets the limit, if it's open then; otherwise the next time you open it.`,
+    resumed: "Podcaster was closed while making this audio, so it picked up where it stopped: the parts already made were kept.",
+    quit_audio: "The audio is still being made. If you quit now, Podcaster goes on with it the next time you open it (the piece being made right now is made again). Quit anyway?",
     q_failed: "Quick mode stopped here.", q_retry: "Try again",
     listened: "Listened", search_ph: "Search titles, courses, tags and scripts", all_courses: "All", unlistened: "Not listened yet",
     course: "Course", tags: "Tags (comma-separated)", organise: "Course and tags", no_course: "No course",
@@ -97,7 +133,7 @@ const WORDS = {
     rep_send: "Send to the author", rep_sent: "Sent. Thank you!", rep_not_sent: "It couldn't be sent from here: copy the report instead.",
     rep_copy: "Copy the report", rep_github: "Open a GitHub issue with it", rep_copied: "Copied. Paste it into an email or a message to the author.",
     set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
-    errors_first: "Fix the must-fix items in step 3 first, or the audio may read mistakes.",
+    errors_first: "The audio waits for the must-fix items in step 3, or the audio would read mistakes.",
     // settings
     set_title: "Settings", set_ui: "Language of the app's screens", set_podcast: "Language of the podcasts",
     set_podcast_note: "The podcasts stay in this language whatever the screens or the document are in.",
@@ -149,6 +185,7 @@ const WORDS = {
     machine_cpu: (n, c, th) => `Processor: ${n} (${c} cores, ${th} threads)`, machine_ram: (x) => `Memory: ${x}`,
     machine_gpu: (x) => `Graphics: ${x}`, machine_note: "Kept on this PC: it tells which local voice tools this PC could run.",
     made_title: "Your podcast is being made", made_time: (m) => `It takes about ${m} min. You can keep using the PC meanwhile.`,
+    eta_left: (s) => (s < 60 ? "less than a minute left" : `about ${Math.round(s / 60)} min left`),
     made_ask: "After you listen, please rate it and say what could be better: every answer helps improve Podcaster.", made_ok: "OK",
     gemini_policy: "Podcaster uses Gemini's free plan, which Google can change at any time. If it does, Podcaster will switch to voice AI that runs on your own PC. Podcaster runs locally, so your PC only handles your own podcasts.",
     coffee: "☕ Buy me a coffee", coffee_sub: "Podcaster is free. If it helps you, you can thank the author with a coffee.",
@@ -164,6 +201,27 @@ const WORDS = {
     pdf_repair: "תיקון טעויות OCR נפוצות (מומלץ)", pdf_scan: "ה-PDF הזה סרוק: הטקסט ייקרא ב-OCR, וזה יכול לקחת כמה דקות.",
     pdf_hebrew_note: "קובצי PDF בעברית נקראים עמוד אחר עמוד ב-OCR (אמין יותר משכבת הטקסט שלהם).",
     import: "ייבוא", paragraphs: (p, b) => `${p} פסקאות ב-${b} חלקים.`, show_text: "הצגת הטקסט", hide_text: "הסתרת הטקסט",
+    rv_open: (n) => (n ? `קריאת הטקסט: ${n} מקומות לבדיקה` : "קריאת הטקסט"),
+    rv_open_sub: "לא חובה: העמוד לצד הטקסט שנקרא ממנו, עם המילים שה-OCR לא בטוח בהן. כדאי לעשות את זה לפני כתיבת התסריט.",
+    rv_title: "קריאת הטקסט", rv_back: "חזרה לפודקאסט",
+    rv_sub: "העמוד כפי שה-OCR ראה אותו, לצד הטקסט שהוא קרא. מילים שה-OCR לא בטוח בהן מסומנות. לחצו על מילה שגויה כדי להוסיף אותה לתיקונים, כתבו את הנכונה ושמרו: הטקסט מסודר מחדש ממה שה-OCR כבר קרא (בלי OCR חדש, כמה שניות).",
+    rv_sub_he: "מסומנות: אותיות לטיניות בתוך טקסט עברי (בדרך כלל מילה עברית שנקראה לא נכון). תיקון מחליף את הטקסט המדויק הזה בכל מקום שהוא מופיע: למילה קצרה, קחו גם את המילה שלידה.",
+    rv_page_opt: (n, k) => `עמוד ${n}${k ? ` · ${k} לבדיקה` : ""}`, rv_prev: "העמוד הקודם", rv_next: "העמוד הבא",
+    rv_printed: (p) => `עמוד מודפס ${p}`, rv_doubts: "מילים שה-OCR לא בטוח בהן בעמוד הזה:", rv_no_doubts: "אין בעמוד הזה מילים מסופקות.",
+    rv_flagged: "פסקאות לבדיקה בעמוד הזה:",
+    rv_flags: { fragment: "קטע קצר מאוד", cut: "לא נגמרת כמו משפט (ייתכן שהטקסט נקטע)", mid: "מתחילה באמצע משפט (טקסט לפניה חסר או לא במקומו)",
+      junk: "תווים משובשים", unknown: (p) => `${p} מילים לא מוכרות` },
+    rv_click_hint: "לחצו על מילה כדי לתקן אותה, או סמנו כמה מילים ולחצו „הוספת הסימון”.",
+    rv_fixes: "תיקונים", rv_wrong: "שגוי", rv_right: "נכון", rv_add: "הוספת שורה", rv_add_sel: "הוספת הסימון", rv_remove: "הסרה",
+    rv_right_ph: "הטקסט הנכון", rv_skip_note: "שורה בלי טקסט נכון לא נשמרת.",
+    rv_save: "שמירה וקריאה מחדש", rv_save_note: "רק הסידור וההנחיה רצים מחדש: העמודים לא עוברים OCR שוב. זה לוקח כמה שניות.",
+    rv_saved: "התיקונים נשמרו והטקסט נקרא מחדש.",
+    rv_found: "תוקן", rv_found_n: (n) => `תוקן ב-${n} מקומות`, rv_not_found: "לא נמצא בטקסט: בדקו את הכתיב",
+    rv_locked: "התסריט כבר נכתב מהטקסט הזה, ולכן אי אפשר לשנות אותו עכשיו (זה היה משנה את מספרי הפסקאות שהתסריט מפנה אליהן). כדי להשתמש בתיקונים, צרו פודקאסט נוסף מהמאמר הזה.",
+    rv_noocr: "ה-OCR של המסמך הזה לא נשמר במלואו, ולכן אי אפשר לקרוא אותו מחדש בלי OCR חדש.",
+    rv_noreview: "אין כאן מה לבדוק: הטקסט הזה לא הגיע מ-OCR.",
+    rv_auto: (n) => `שונה אוטומטית (${n})`, rv_auto_sub: "שגיאות כתיב שהסידור תיקן בעצמו, לידיעתכם.",
+    rv_notes: (n) => `מה התיקונים האוטומטיים שינו (${n})`, rv_no_pic: "אין תמונה לעמוד הזה.", rv_zoom: "לחצו על התמונה כדי להגדיל או להקטין",
     open_folder: "פתיחת התיקייה",
     copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט חדש ושולחים.", new_chat: "פותחים צ'אט חדש לכל פודקאסט: מדביקים את הפרומפט, או מצרפים את הקובץ השמור, כהודעה הראשונה בשיחה חדשה, כדי ששום דבר משיחה קודמת לא יתערבב. את בקשות השיפור שולחים אחר כך באותה שיחה.", save_prompt: "שמירה כקובץ", save_sub: "או שומרים אותו ומצרפים את הקובץ בצ'אט חדש.", long_prompt: (n) => `הפרומפט ארוך (${n} תווים): הדבקה עלולה לקטוע אותו. עדיף לשמור אותו כקובץ ולצרף את הקובץ בצ'אט.`, no_paste: (n) => `הפרומפט ארוך מדי להדבקה (${n} תווים; צ'אטים קוטעים טקסט מודבק אחרי 32,000). שומרים אותו כקובץ ומצרפים את הקובץ בצ'אט.`, no_paste_btn: "ארוך מדי להדבקה: שמרו כקובץ",
     copied: "הועתק. מדביקים בצ'אט (Ctrl+V) ושולחים.", chats: "פתיחת צ'אט:",
@@ -171,6 +229,12 @@ const WORDS = {
     script_saved: (n, title) => `התסריט נשמר: ${n} תורות${title ? ` · „${title}”` : ""}.`, new_answer: "הדבקת תשובה חדשה במקומו",
     empty_answer: "קודם מדביקים את התשובה של ה-AI.",
     imp_ready: "התסריט מוכן: הוא עבר את כל הבדיקות.",
+    must_title: "חייב תיקון לפני השמע", should_title: "כדאי לתקן (אפשר להמשיך לשמע גם בלי)",
+    again_n: (n) => `נמצא ${n} פעמים ברצף`, rounds_note: (n, lim) => `סבב שיפור ${n} מתוך ${lim}.`,
+    same_script: "הצ'אט החזיר את אותו תסריט בדיוק: שום דבר לא השתנה. אם הדבקתם את התשובה האחרונה שלו, הצ'אט לא מצליח לתקן את מה שברשימה: ראו את הרשימה.",
+    should_repeat: "הצ'אט לא הצליח לטפל בהצעות האלה. זה בסדר: אפשר להמשיך לשמע (שלב 4).",
+    stuck_title: (n) => `עדיין לא תוקן אחרי ${n} סבבים`,
+    stuck_sub: "עד עכשיו הצ'אט היה אמור לתקן את זה, אז כנראה הבעיה בבדיקה של Podcaster, לא בתסריט שלך או בצ'אט. נשמח לדיווח: יש בו רק את ממצאי הבדיקה (בלי שמות, ציטוטים או טקסט מהמאמר). אחר כך אפשר להפיק את הפודקאסט כמו שהוא.",
     imp_found: (n) => (n === 1 ? "מצאנו דרך אחת לשפר את התסריט." : `מצאנו ${n} דרכים לשפר את התסריט.`),
     imp_must: (m) => `${m} מהן חייבות תיקון לפני השמע.`, imp_optional: "כולן רשות: אפשר להפיק את השמע כבר עכשיו.",
     imp_copy: "העתקת בקשת השיפור", imp_how: "מדביקים אותה באותה שיחה שאליה נשלח הפרומפט הראשון, ואת התסריט המשופר מדביקים למטה.", imp_same_chat: "חשוב: שולחים את הבקשה הזו באותה שיחה בצ'אט שאליה נשלח הפרומפט הראשון (הודבק או צורף כקובץ), לא בצ'אט חדש. רק בשיחה ההיא יש את המאמר ואת הכללים שלפיהם נכתב התסריט.",
@@ -211,6 +275,15 @@ const WORDS = {
     more_voices: "עוד קולות", fewer_voices: "פחות קולות", sample_making: "יוצרים את הדוגמה…", voices_differ: "בוחרים שני קולות שונים.",
     set_voices: "שני הקולות",
     quota_wait: (x) => `הבקשות החינמיות של היום נגמרו. Podcaster יסיים את הפודקאסט הזה לבד אחרי ${x}, כש-Google מאפסת את המגבלה, אם הוא פתוח אז; אחרת בפעם הבאה שתפתחו אותו.`,
+    plan_line: (need, made, left) => `הפודקאסט הזה צריך ${need === 1 ? "בקשת שמע אחת" : `${need} בקשות שמע`}${made ? ` (${made} כבר מוכנות)` : ""}. בקשות שנשארו היום: ${left}.`,
+    plan_made: "כל השמע שלו כבר מוכן: לא צריך בקשות.", plan_over: "זה יותר מהבקשות שנשארו היום.",
+    plan_none_left: "הבקשות החינמיות של היום נגמרו.",
+    fit_btn: (min, k, n) => `הפקת מה שנכנס היום (בערך ${min} דקות, ${k} מתוך ${n} חלקים)`, all_later: "הפקת הכול (יסתיים אחרי האיפוס)",
+    fit_sub: "חלקים שלמים שנכנסים בבקשות של היום מופקים עכשיו, כדי שאפשר יהיה להתחיל להאזין. את השאר Podcaster מפיק לבד אחרי ש-Google מאפסת את המגבלה (בחצות לפי שעון קליפורניה), אם הוא פתוח אז; אחרת בפעם הבאה שתפתחו אותו.",
+    part_title: (k, n, min) => `מוכן עד עכשיו: ${k} מתוך ${n} חלקים (בערך ${min} דקות)`,
+    part_wait: (x) => `את השאר Podcaster יפיק לבד אחרי ${x}, כש-Google מאפסת את המגבלה, אם הוא פתוח אז; אחרת בפעם הבאה שתפתחו אותו.`,
+    resumed: "Podcaster נסגר בזמן שהשמע הזה הופק, ולכן הוא ממשיך מהמקום שבו עצר: החלקים שכבר הופקו נשמרו.",
+    quit_audio: "השמע עדיין בהפקה. אם יוצאים עכשיו, Podcaster ימשיך בה בפעם הבאה שתפתחו אותו (הקטע שמופק ברגע זה יופק מחדש). לצאת בכל זאת?",
     q_failed: "המצב המהיר נעצר כאן.", q_retry: "ניסיון חוזר",
     listened: "הושמע", search_ph: "חיפוש בכותרות, קורסים, תגיות ותסריטים", all_courses: "הכול", unlistened: "עוד לא הושמעו",
     course: "קורס", tags: "תגיות (מופרדות בפסיק)", organise: "קורס ותגיות", no_course: "בלי קורס",
@@ -237,9 +310,9 @@ const WORDS = {
     rep_send: "שליחה למפתח", rep_sent: "נשלח. תודה!", rep_not_sent: "אי אפשר לשלוח מכאן: מעתיקים את הדיווח במקום.",
     rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
     set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
-    errors_first: "קודם מתקנים בשלב 3 את מה שחייב תיקון, אחרת השמע עלול להקריא טעויות.",
-    set_title: "הגדרות", set_ui: "שפת המסכים של האפליקציה", set_podcast: "שפת הפודקאסטים",
-    set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת המסכים או המסמך.",
+    errors_first: "השמע מחכה לתיקון מה שחייב תיקון בשלב 3, אחרת הוא יקריא טעויות.",
+    set_title: "הגדרות", set_ui: "שפת הממשק של האפליקציה", set_podcast: "שפת הפודקאסטים",
+    set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת הממשק או המסמך.",
     ar_untested: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: אף דובר ערבית לא סקר עדיין אף אחד מהם. נשמח שתדרגו כל פודקאסט בערבית ותכתבו בכמה מילים איך נשמעה הערבית (ניסוח, הגייה, קולות). הביקורת שלכם קובעת מה יתוקן.",
     ar_rate_ask: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: נשמח לדירוג ולכמה מילים על איך נשמעה הערבית.",
     set_out: "לאן הפודקאסטים נשמרים", set_keys: "מפתחות Gemini (בשביל הקולות)", keys_none: "עוד אין מפתח.",
@@ -257,7 +330,7 @@ const WORDS = {
     busy: "מחכים שהמשימה הנוכחית תסתיים.", failed: "נעצר עם שגיאה.", finished: "הסתיים.",
     folder_docs: "מסמכים\\Podcaster (מומלץ)", folder_desk: "שולחן העבודה\\Podcaster", folder_other: "תיקייה אחרת:",
     su_title: "ברוכים הבאים ל-Podcaster", su_steps: ["שפות", "מפתח Gemini", "קולות", "תיקייה", "כלים נוספים", "בדיקה"],
-    su_lang_sub: "בוחרים את שפת המסכים ואת שפת הפודקאסטים שתפיקו.",
+    su_lang_sub: "בוחרים את שפת הממשק ואת שפת הפודקאסטים שתפיקו.",
     su_key_sub: "הקולות מגיעים מ-Gemini של Google. כל אחד משתמש במפתח חינמי משלו.",
     su_folder_sub: "הפודקאסטים, התסריטים והשמע נשמרים בתיקייה הזו.",
     su_extras_sub: "רשות, וגדולים. האפליקציה עובדת גם בלעדיהם; הם הופכים את השמע לאחיד יותר ויכולים לבדוק אותו בהאזנה.",
@@ -287,10 +360,11 @@ const WORDS = {
     machine_cpu: (n, c, th) => `מעבד: ${n} (${c} ליבות, ${th} תהליכונים)`, machine_ram: (x) => `זיכרון: ${x}`,
     machine_gpu: (x) => `גרפיקה: ${x}`, machine_note: "נשמר במחשב הזה: לפיו יודעים אילו כלי קול מקומיים המחשב יכול להריץ.",
     made_title: "הפודקאסט שלך בהפקה", made_time: (m) => `זה לוקח בערך ${m} דקות. אפשר להמשיך להשתמש במחשב בינתיים.`,
+    eta_left: (s) => (s < 60 ? "נשארה פחות מדקה" : `נשארו בערך ${Math.round(s / 60)} דקות`),
     made_ask: "אחרי ההאזנה, נשמח לדירוג ולכמה מילים על מה אפשר לשפר: כל תשובה עוזרת לשפר את Podcaster.", made_ok: "הבנתי",
     gemini_policy: "Podcaster משתמש בתוכנית החינמית של Gemini, ו-Google יכולה לשנות אותה בכל עת. אם זה יקרה, Podcaster יעבור לבינה מלאכותית קולית שרצה במחשב שלך. Podcaster רץ אצלך, ולכן המחשב שלך מטפל רק בפודקאסטים שלך.",
     coffee: "☕ קנו לי קפה", coffee_sub: "Podcaster חינמי. אם הוא עוזר לך, אפשר להודות ליוצר בקפה.",
-    jobs: { "Importing the text": "ייבוא הטקסט", "Reading the Hebrew PDF (OCR)": "קריאת ה-PDF העברי (OCR)",
+    jobs: { "Importing the text": "ייבוא הטקסט", "Fixing the text": "תיקון הטקסט", "Reading the Hebrew PDF (OCR)": "קריאת ה-PDF העברי (OCR)",
       "Reading the scan (OCR)": "קריאת הסריקה (OCR)", "Making the prompt": "הכנת הפרומפט", "Checking the script": "בדיקת התסריט",
       "Making the audio": "הפקת השמע", "Self-check": "בדיקה עצמית", "Downloading the extra tools": "הורדת הכלים הנוספים",
       "Looking for the extra tools on this PC": "חיפוש הכלים הנוספים במחשב" },
@@ -306,6 +380,27 @@ const WORDS = {
     pdf_repair: "إصلاح أخطاء التعرّف الضوئي الشائعة (مُستحسن)", pdf_scan: "ملف PDF هذا ممسوح ضوئيًا: سيُقرأ نصّه بالتعرّف الضوئي، وقد يستغرق ذلك بضع دقائق.",
     pdf_hebrew_note: "تُقرأ ملفات PDF العبرية صفحةً صفحة بالتعرّف الضوئي (أدقّ من طبقة النص فيها).",
     import: "استيراد", paragraphs: (p, b) => `${p} فقرة في ${b} أجزاء.`, show_text: "عرض النص", hide_text: "إخفاء النص",
+    rv_open: (n) => (n ? `قراءة النص: ${n} مواضع للتدقيق` : "قراءة النص"),
+    rv_open_sub: "اختياري: الصفحة بجانب النص المقروء منها، مع الكلمات التي لا يثق بها التعرّف الضوئي. يُستحسن ذلك قبل كتابة النص الحواري.",
+    rv_title: "قراءة النص", rv_back: "العودة إلى البودكاست",
+    rv_sub: "الصفحة كما رآها التعرّف الضوئي، بجانب النص الذي قرأه. الكلمات غير المؤكدة مُعلَّمة. انقر على كلمة خاطئة لإضافتها إلى التصحيحات، واكتب الصحيحة ثم احفظ: يُرتَّب النص من جديد مما قُرئ (دون تعرّف ضوئي جديد، بضع ثوانٍ).",
+    rv_sub_he: "المُعلَّم: حروف لاتينية داخل نص عبري (عادةً كلمة عبرية قُرئت خطأً). التصحيح يستبدل هذا النص نفسه في كل مكان يظهر فيه: للكلمة القصيرة خذ الكلمة المجاورة لها أيضًا.",
+    rv_page_opt: (n, k) => `صفحة ${n}${k ? ` · ${k} للتدقيق` : ""}`, rv_prev: "الصفحة السابقة", rv_next: "الصفحة التالية",
+    rv_printed: (p) => `الصفحة المطبوعة ${p}`, rv_doubts: "كلمات غير مؤكدة في هذه الصفحة:", rv_no_doubts: "لا شيء مشكوك فيه في هذه الصفحة.",
+    rv_flagged: "فقرات للتدقيق في هذه الصفحة:",
+    rv_flags: { fragment: "مقطع قصير جدًا", cut: "لا تنتهي كجملة (ربما قُطع النص)", mid: "تبدأ في منتصف جملة (نص قبلها ناقص أو في غير مكانه)",
+      junk: "رموز مشوّهة", unknown: (p) => `${p} كلمات غير معروفة` },
+    rv_click_hint: "انقر على كلمة لتصحيحها، أو حدّد عدة كلمات واضغط «إضافة التحديد».",
+    rv_fixes: "التصحيحات", rv_wrong: "الخطأ", rv_right: "الصحيح", rv_add: "إضافة سطر", rv_add_sel: "إضافة التحديد", rv_remove: "حذف",
+    rv_right_ph: "النص الصحيح", rv_skip_note: "السطر الذي لا نص صحيح فيه لا يُحفظ.",
+    rv_save: "حفظ وإعادة القراءة", rv_save_note: "يُعاد الترتيب والموجِّه فقط: لا تمر الصفحات بالتعرّف الضوئي مرة أخرى. يستغرق ذلك بضع ثوانٍ.",
+    rv_saved: "حُفظت التصحيحات وأُعيدت قراءة النص.",
+    rv_found: "صُحِّح", rv_found_n: (n) => `صُحِّح في ${n} مواضع`, rv_not_found: "غير موجود في النص: تحقق من الإملاء",
+    rv_locked: "كُتب النص الحواري من هذا النص، لذا لا يمكن تغييره الآن (سيغيّر ذلك أرقام الفقرات التي يشير إليها). لاستخدام التصحيحات، أنشئ بودكاست آخر من هذا المقال.",
+    rv_noocr: "لم يُحفظ التعرّف الضوئي لهذا المستند كاملًا، لذا لا يمكن إعادة قراءته دون تعرّف ضوئي جديد.",
+    rv_noreview: "لا شيء للتدقيق: هذا النص لم يأتِ من التعرّف الضوئي.",
+    rv_auto: (n) => `تغييرات تلقائية (${n})`, rv_auto_sub: "أخطاء إملائية صحّحها الترتيب بنفسه، للعلم.",
+    rv_notes: (n) => `ما غيّرته الإصلاحات التلقائية (${n})`, rv_no_pic: "لا صورة لهذه الصفحة.", rv_zoom: "انقر على الصورة للتكبير أو التصغير",
     open_folder: "فتح المجلد",
     copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة جديدة مع الذكاء الاصطناعي وأرسله.", new_chat: "ابدأ محادثة جديدة لكل بودكاست: الصق الموجِّه، أو أرفق الملف المحفوظ، كأول رسالة في محادثة جديدة، كي لا يختلط به شيء من محادثة سابقة. ثم أرسل طلبات التحسين في المحادثة نفسها.", save_prompt: "حفظ كملف", save_sub: "أو احفظه وأرفق الملف في محادثة جديدة.", long_prompt: (n) => `الموجِّه طويل (${n} حرفًا): قد يقطعه اللصق. الأفضل حفظه كملف وإرفاق الملف في المحادثة.`, no_paste: (n) => `الموجِّه أطول من أن يُلصق (${n} حرفًا؛ المحادثات تقطع النص الملصق عند 32,000). احفظه كملف وأرفق الملف في المحادثة.`, no_paste_btn: "أطول من أن يُلصق: احفظه كملف",
     copied: "تم النسخ. الصقه في المحادثة (Ctrl+V) وأرسله.", chats: "فتح محادثة:",
@@ -313,6 +408,12 @@ const WORDS = {
     script_saved: (n, title) => `تم حفظ النص الحواري: ${n} مداخلة${title ? ` · «${title}»` : ""}.`, new_answer: "لصق إجابة جديدة بدلًا منه",
     empty_answer: "الصق إجابة الذكاء الاصطناعي أولًا.",
     imp_ready: "النص الحواري جاهز: اجتاز كل الفحوص.",
+    must_title: "يجب إصلاحه قبل الصوت", should_title: "يُستحسن إصلاحه (يمكنك المتابعة إلى الصوت من دونه)",
+    again_n: (n) => `وُجد ${n} مرات متتالية`, rounds_note: (n, lim) => `جولة التحسين ${n} من ${lim}.`,
+    same_script: "أعادت المحادثة النص نفسه حرفيًا: لم يتغير شيء. إن كنت قد لصقت أحدث إجابة لها، فهي لا تستطيع إصلاح ما في القائمة: انظر القائمة.",
+    should_repeat: "لم تتمكن المحادثة من تطبيق هذه الاقتراحات. لا بأس: تابع إلى الصوت (الخطوة 4).",
+    stuck_title: (n) => `لم يُصلَح بعد ${n} جولات`,
+    stuck_sub: "كان ينبغي أن تصلح المحادثة هذا حتى الآن، فالمشكلة على الأرجح في تدقيق Podcaster، لا في نصك أو في المحادثة. نرجو إرسال بلاغ: فيه نتائج التدقيق فقط (بلا أسماء أو اقتباسات أو نص من المقال). بعدها يمكنك إنتاج البودكاست كما هو.",
     imp_found: (n) => (n === 1 ? "وجدنا طريقة واحدة لتحسين النص الحواري." : `وجدنا ${n} طرق لتحسين النص الحواري.`),
     imp_must: (m) => `${m} منها يجب إصلاحها قبل الصوت.`, imp_optional: "كلها اختيارية: يمكنك إنتاج الصوت الآن.",
     imp_copy: "نسخ طلب التحسين", imp_how: "الصقه في المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق النص المحسَّن في الأسفل.", imp_same_chat: "مهم: أرسل هذا الطلب في محادثة الدردشة نفسها التي أرسلت فيها الموجِّه الأول (ملصقًا أو مرفقًا كملف)، لا في محادثة جديدة. تلك المحادثة وحدها فيها المقال والقواعد التي كُتب النص وفقها.",
@@ -353,6 +454,15 @@ const WORDS = {
     more_voices: "أصوات أكثر", fewer_voices: "أصوات أقل", sample_making: "نصنع العيّنة…", voices_differ: "اختر صوتين مختلفين.",
     set_voices: "الصوتان",
     quota_wait: (x) => `نفدت طلبات اليوم المجانية. سينهي Podcaster هذا البودكاست وحده بعد ${x}، عندما تعيد Google ضبط الحد، إن كان مفتوحًا حينها؛ وإلا ففي المرة القادمة التي تفتحه فيها.`,
+    plan_line: (need, made, left) => `يحتاج هذا البودكاست إلى ${need} من طلبات الصوت${made ? ` (${made} جاهزة بالفعل)` : ""}. الطلبات المتبقية اليوم: ${left}.`,
+    plan_made: "صوته كله جاهز بالفعل: لا حاجة إلى طلبات.", plan_over: "هذا أكثر من الطلبات المتبقية اليوم.",
+    plan_none_left: "نفدت طلبات اليوم المجانية.",
+    fit_btn: (min, k, n) => `إنتاج ما يتسع له اليوم (نحو ${min} دقيقة، ${k} من ${n} أجزاء)`, all_later: "إنتاج الكل (يكتمل بعد إعادة الضبط)",
+    fit_sub: "تُنتَج الآن الأجزاء الكاملة التي تتسع لها طلبات اليوم، لتبدأ الاستماع. وينتج Podcaster الباقي وحده بعد أن تعيد Google ضبط الحد (منتصف الليل بتوقيت كاليفورنيا)، إن كان مفتوحًا حينها؛ وإلا ففي المرة القادمة التي تفتحه فيها.",
+    part_title: (k, n, min) => `جاهز حتى الآن: ${k} من ${n} أجزاء (نحو ${min} دقيقة)`,
+    part_wait: (x) => `سينتج Podcaster الباقي وحده بعد ${x}، عندما تعيد Google ضبط الحد، إن كان مفتوحًا حينها؛ وإلا ففي المرة القادمة التي تفتحه فيها.`,
+    resumed: "أُغلق Podcaster أثناء إنتاج هذا الصوت، فتابع من حيث توقف: احتُفظ بالأجزاء التي أُنتجت.",
+    quit_audio: "ما زال الصوت قيد الإنتاج. إن خرجت الآن فسيتابعه Podcaster في المرة القادمة التي تفتحه فيها (يُعاد إنتاج المقطع الجاري الآن). هل تخرج رغم ذلك؟",
     q_failed: "توقّف الوضع السريع هنا.", q_retry: "إعادة المحاولة",
     listened: "تم الاستماع", search_ph: "البحث في العناوين والمساقات والوسوم والنصوص", all_courses: "الكل", unlistened: "لم يُستمع إليها بعد",
     course: "المساق", tags: "الوسوم (مفصولة بفواصل)", organise: "المساق والوسوم", no_course: "دون مساق",
@@ -379,7 +489,7 @@ const WORDS = {
     rep_send: "إرسال إلى المطوّر", rep_sent: "أُرسل. شكرًا!", rep_not_sent: "تعذّر الإرسال من هنا: انسخ البلاغ بدلًا من ذلك.",
     rep_copy: "نسخ البلاغ", rep_github: "فتح بلاغ في GitHub", rep_copied: "تم النسخ. الصقه في رسالة بريد أو رسالة إلى المطوّر.",
     set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
-    errors_first: "أصلح أولًا في الخطوة 3 ما يجب إصلاحه، وإلا فقد يقرأ الصوت أخطاء.",
+    errors_first: "ينتظر الصوت إصلاح ما يجب إصلاحه في الخطوة 3، وإلا فسيقرأ أخطاء.",
     set_title: "الإعدادات", set_ui: "لغة شاشات التطبيق", set_podcast: "لغة البودكاست",
     set_podcast_note: "تبقى الحلقات بهذه اللغة مهما كانت لغة الشاشات أو المستند.",
     ar_untested: "الحلقات بالعربية جديدة ولم تُختبر بعد: لم يراجع أيّ متحدث بالعربية أيًّا منها حتى الآن. يُرجى تقييم كل حلقة بالعربية وكتابة بضع كلمات عن العربية فيها (الصياغة والنطق والأصوات). مراجعتك تحدّد ما سيُصلَح.",
@@ -429,10 +539,11 @@ const WORDS = {
     machine_cpu: (n, c, th) => `المعالج: ${n} (${c} أنوية، ${th} خيوط)`, machine_ram: (x) => `الذاكرة: ${x}`,
     machine_gpu: (x) => `الرسوميات: ${x}`, machine_note: "يُحفظ على هذا الحاسوب: يبيّن أيّ أدوات الصوت المحلية يمكن لهذا الحاسوب تشغيلها.",
     made_title: "يجري إنتاج البودكاست", made_time: (m) => `يستغرق ذلك نحو ${m} دقيقة. يمكنك مواصلة استخدام الحاسوب في هذه الأثناء.`,
+    eta_left: (s) => (s < 60 ? "بقيت أقل من دقيقة" : `بقي نحو ${Math.round(s / 60)} دقيقة`),
     made_ask: "بعد الاستماع، يُرجى تقييمه وكتابة ما يمكن تحسينه: كل إجابة تساعد على تحسين Podcaster.", made_ok: "حسنًا",
     gemini_policy: "يستخدم Podcaster الخطة المجانية من Gemini، ويمكن لـ Google تغييرها في أي وقت. إذا حدث ذلك، سينتقل Podcaster إلى ذكاء اصطناعي صوتي يعمل على حاسوبك. يعمل Podcaster محليًا، لذا يعالج حاسوبك حلقاتك أنت فقط.",
     coffee: "☕ اشترِ لي قهوة", coffee_sub: "Podcaster مجاني. إن كان يساعدك، يمكنك شكر المؤلف بفنجان قهوة.",
-    jobs: { "Importing the text": "استيراد النص", "Reading the Hebrew PDF (OCR)": "قراءة ملف PDF العبري (تعرّف ضوئي)",
+    jobs: { "Importing the text": "استيراد النص", "Fixing the text": "تصحيح النص", "Reading the Hebrew PDF (OCR)": "قراءة ملف PDF العبري (تعرّف ضوئي)",
       "Reading the scan (OCR)": "قراءة المسح الضوئي (تعرّف ضوئي)", "Making the prompt": "إعداد الموجِّه", "Checking the script": "تدقيق النص الحواري",
       "Making the audio": "إنتاج الصوت", "Self-check": "الفحص الذاتي", "Downloading the extra tools": "تنزيل الأدوات الإضافية",
       "Looking for the extra tools on this PC": "البحث عن الأدوات الإضافية على هذا الحاسوب" },
@@ -466,11 +577,13 @@ const turnCount = (text) => (text.match(/^\s*[AB]\s*:/gm) || []).length;
 // Over NO_PASTE characters Copy is off: every chat tried cut the pasted text there (Gemini, Claude, ChatGPT)
 const LONG_PROMPT = 30000, NO_PASTE = 32000;
 const noPaste = (d) => d.has_prompt && d.prompt_chars > NO_PASTE;
-const copyBtn = (d, id) => noPaste(d)
-  ? `<button class="big" id="${id}" type="button" disabled title="${t("no_paste_btn")}">⧉ ${t("copy_big")}</button>`
-  : `<button class="big" id="${id}" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>`;
-const promptFile = (d, W) => d.has_prompt ? `<a class="fakebtn ${d.prompt_chars > LONG_PROMPT ? "primary" : ""}" id="saveprompt"
+const copyBtn = (d, id, big = true) => noPaste(d)
+  ? `<button class="${big ? "big" : ""}" id="${id}" type="button" disabled title="${t("no_paste_btn")}">⧉ ${t("copy_big")}</button>`
+  : `<button class="${big ? "big" : ""}" id="${id}" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>`;
+const promptFile = (d, W, big = false) => d.has_prompt ? `<a class="fakebtn ${big ? "big" : d.prompt_chars > LONG_PROMPT ? "primary" : ""}" id="saveprompt"
   href="/api/work/${W}/prompt.txt?t=${TOKEN}" download>⇩ ${t("save_prompt")}</a>` : "";
+// the prompt's two ways out, in order: a prompt too long to paste goes as a file, so that button comes first and big
+const promptButtons = (d, W, id) => (noPaste(d) ? `${promptFile(d, W, true)}${copyBtn(d, id, false)}` : `${copyBtn(d, id)}${promptFile(d, W)}`);
 const longNote = (d) => !d.has_prompt || d.prompt_chars <= LONG_PROMPT ? ""
   : `<p class="note">${t(noPaste(d) ? "no_paste" : "long_prompt", d.prompt_chars.toLocaleString(LOCALE[LANG]))}</p>`;
 
@@ -566,20 +679,20 @@ function setLang(l) {
 
 // ------------------------------------------------------------------ the running job: top bar, the step's own card, bottom bar
 const JOB = { id: null, next: 0, done: null, timer: null, lines: [], title: "", seconds: 0, step: null, work: null };
-function follow(state, done, where = {}) {
+function follow(state, done, where = {}, quiet = false) {
   Object.assign(JOB, { id: state.id, next: 0, done, lines: [], title: state.title, seconds: 0, step: where.step ?? null, work: where.work ?? S.work });
   document.body.classList.add("busy");
   $("#jobbar").hidden = false; $("#jobbar").classList.remove("finished");
   $("#jobtitle").textContent = jt(state.title); $("#joblog").textContent = ""; $("#jobcancel").hidden = false;
-  clearInterval(JOB.timer); JOB.timer = setInterval(poll, 600); poll(); render();
+  clearInterval(JOB.timer); JOB.timer = setInterval(poll, 600); poll(); if (!quiet) render();
 }
 async function poll() {
   if (!JOB.id) return;
   let s; try { s = await api(`/api/job/${JOB.id}?since=${JOB.next}`); } catch { return; }
-  JOB.next = s.next; JOB.seconds = s.seconds; JOB.lines = JOB.lines.concat(s.lines);
+  JOB.next = s.next; JOB.seconds = s.seconds; JOB.eta = s.eta; JOB.lines = JOB.lines.concat(s.lines);
   const log = $("#joblog"); log.textContent += s.lines.map((l) => l + "\n").join(""); log.scrollTop = log.scrollHeight;
-  $("#jobtime").textContent = fmtTime(s.seconds);
-  const live = $("#live"); if (live) { live.querySelector(".t").textContent = fmtTime(s.seconds); live.querySelector(".last").textContent = lastLine(); }
+  $("#jobtime").textContent = fmtTime(s.seconds) + etaText(s.running && s.eta);
+  const live = $("#live"); if (live) { live.querySelector(".t").textContent = fmtTime(s.seconds) + etaText(s.eta); live.querySelector(".last").textContent = lastLine(); }
   if (JOB.onLines) JOB.onLines(JOB.lines);
   if (!s.running) {
     clearInterval(JOB.timer); document.body.classList.remove("busy");
@@ -608,7 +721,8 @@ $("#jobtoggle").onclick = () => ($("#joblog").hidden = !$("#joblog").hidden);
 $("#jobcancel").onclick = () => JOB.id && api(`/api/job/${JOB.id}/cancel`, {});
 async function run(path, body, done, where) {
   try { const s = await api(path, body); follow(s, done, where); return s; }
-  catch (e) { if (e.data && e.data.error === "nokey") toast(t("nokey"), true); else if (e.data && e.data.error === "empty") toast(t("empty_answer"), true); else fail(e); }
+  catch (e) { if (e.data && e.data.error === "nokey") toast(t("nokey"), true); else if (e.data && e.data.error === "empty") toast(t("empty_answer"), true);
+    else if (e.data && e.data.error === "same") { toast(t("same_script"), true); render(); } else fail(e); }
 }
 const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
 const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
@@ -626,26 +740,58 @@ function wireProblem() {
   $("#errcheck").onclick = () => { S.dismissed = f.id; S.failed = null; run("/api/doctor", {}, null, { step: "check" }); S.route = "settings"; render(); };
   $("#errdetails").onclick = () => { $("#jobbar").hidden = false; $("#joblog").hidden = false; };
   $("#errclose").onclick = () => { S.dismissed = f.id; S.failed = null; render(); };
-  $("#errreport").onclick = async () => {
-    let r; try { r = await api(`/api/job/${f.id}/report`, { step: String(f.step) }); } catch (e) { return fail(e); }
-    const box = $("#reportbox");
-    box.innerHTML = `<div class="small" style="margin-top:10px"><strong>${t("rep_title")}</strong><br>${t("rep_sub")}</div>
-      <pre class="report" dir="ltr">${esc(r.text)}</pre>
-      <div class="row">${r.can_send ? `<button id="repsend" type="button" class="primary">${t("rep_send")}</button>` : ""}
-        <button id="repcopy" type="button" class="${r.can_send ? "" : "primary"}">${t("rep_copy")}</button>
-        <a class="fakebtn" href="${esc(r.issue_url)}" target="_blank" rel="noopener">${t("rep_github")}</a></div>`;
-    box.hidden = false;
-    $("#repcopy").onclick = async () => { if (await copyText(r.text)) toast(t("rep_copied")); };
-    const send = $("#repsend");
-    if (send) send.onclick = async () => {
-      send.disabled = true;
-      try { const s = await api(`/api/job/${f.id}/report/send`, { step: String(f.step) }); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
-      catch (e) { send.disabled = false; fail(e); }
-    };
+  $("#errreport").onclick = () => showReport($("#reportbox"), () => api(`/api/job/${f.id}/report`, { step: String(f.step) }),
+    () => api(`/api/job/${f.id}/report/send`, { step: String(f.step) }));
+}
+async function showReport(box, get, sendIt) {
+  let r; try { r = await get(); } catch (e) { return fail(e); }
+  box.innerHTML = `<div class="small" style="margin-top:10px"><strong>${t("rep_title")}</strong><br>${t("rep_sub")}</div>
+    <pre class="report" dir="ltr">${esc(r.text)}</pre>
+    <div class="row">${r.can_send ? `<button id="repsend" type="button" class="primary">${t("rep_send")}</button>` : ""}
+      <button id="repcopy" type="button" class="${r.can_send ? "" : "primary"}">${t("rep_copy")}</button>
+      <a class="fakebtn" href="${esc(r.issue_url)}" target="_blank" rel="noopener">${t("rep_github")}</a></div>`;
+  box.hidden = false;
+  $("#repcopy").onclick = async () => { if (await copyText(r.text)) toast(t("rep_copied")); };
+  const send = $("#repsend");
+  if (send) send.onclick = async () => {
+    send.disabled = true;
+    try { const s = await sendIt(); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
+    catch (e) { send.disabled = false; fail(e); }
   };
 }
+
+// ------------------------------------------------------------------ the script check's findings (the improvement loop, 2026-12-23)
+// Must fix (the checker's errors) holds the audio back; should fix (warnings) doesn't. A finding found again after the chat's fix
+// is marked; after round_limit rounds the app stops asking: a report (the findings only), and "make it as it is".
+function findingsHtml(check) {
+  const items = check.items || [];
+  const li = (i) => { const [first, ...rest] = i.text.split("\n");
+    return `<li><span dir="auto">${esc(first)}</span>${i.rounds > 1 ? ` <span class="pill again">${t("again_n", i.rounds)}</span>` : ""}
+      ${rest.length ? `<div class="small muted" dir="auto">${rest.slice(0, 6).map(esc).join("<br>")}</div>` : ""}</li>`; };
+  const must = items.filter((i) => i.level === "ERROR"), should = items.filter((i) => i.level !== "ERROR");
+  return `${must.length ? `<div class="findings must"><strong>${t("must_title")}</strong><ul>${must.map(li).join("")}</ul></div>` : ""}
+    ${should.length ? `<div class="findings should"><strong>${t("should_title")}</strong><ul>${should.map(li).join("")}</ul></div>` : ""}`;
+}
+const stuckLoop = (d) => !!(d.check && d.check.items && d.check.items.length && d.rounds >= d.round_limit);
+function loopNotes(d) {
+  const c = d.check, repeated = !c.errors && c.items.some((i) => i.rounds > 1);
+  return `${repeated && !stuckLoop(d) ? `<p class="note">${t("should_repeat")}</p>` : ""}
+    ${stuckLoop(d) ? `<div class="problem"><strong>${t("stuck_title", d.rounds)}</strong><div class="small">${t("stuck_sub")}</div>
+      <div class="row" style="margin-top:8px"><button id="stuckreport" type="button">${t("err_report")}</button>
+        ${c.errors && !d.anyway ? `<button class="primary" id="stuckanyway" type="button">${t("q_anyway")}</button>` : ""}</div>
+      <div id="stuckbox" hidden></div></div>` : ""}
+    ${d.rounds && !stuckLoop(d) ? `<p class="small muted">${t("rounds_note", d.rounds, d.round_limit)}</p>` : ""}`;
+}
+function wireLoop(W) {
+  const r = $("#stuckreport");
+  if (r) r.onclick = () => showReport($("#stuckbox"), () => api(`/api/work/${W}/check_report`, {}),
+    () => api(`/api/work/${W}/check_report`, { send: true }));
+  const a = $("#stuckanyway");
+  if (a) a.onclick = () => api(`/api/work/${W}/anyway`, {}).then(() => setTimeout(render, 400)).catch(fail);
+}
+const etaText = (eta) => (eta ? ` · ${t("eta_left", eta)}` : "");   // an audio job's time left (the server's estimate)
 const liveBox = () => `<div class="live" id="live"><span class="spinner"></span><strong>${esc(jt(JOB.title))}</strong>
-  <span class="t muted">${fmtTime(JOB.seconds)}</span><div class="last muted small" dir="auto">${esc(lastLine())}</div></div>`;
+  <span class="t muted">${fmtTime(JOB.seconds)}${etaText(JOB.eta)}</span><div class="last muted small" dir="auto">${esc(lastLine())}</div></div>`;
 
 // ------------------------------------------------------------------ the extra tools' download, in the background
 const DL = { id: null, next: 0, lines: [], timer: null, running: false, progress: "" };
@@ -682,7 +828,9 @@ document.addEventListener("click", (ev) => {
 async function render() {
   const v = $("#view");
   $("#topnav").hidden = S.route === "setup";
+  v.classList.toggle("wide", S.route === "review");   // the page beside its text needs the room
   if (S.route === "setup") return renderSetup(v);
+  if (S.route === "review" && S.work) return renderReview(v, S.work);
   if (S.route === "settings") return renderSettings(v);
   if (S.route === "bin") return renderBin(v);
   if (S.route === "work" && S.work) return renderWork(v, S.work);
@@ -752,6 +900,9 @@ async function upload(file) {
 // ------------------------------------------------------------------ one podcast
 async function renderWork(v, name) {
   let d; try { d = await api(`/api/work/${encodeURIComponent(name)}`); } catch (e) { S.route = "home"; return render(); }
+  // a step the server started by itself (quick mode, audio resumed after a close): follow it here, with its timer,
+  // without waiting for the next full refresh (2026-12-23: the timer showed only after reopening the podcast)
+  if (d.job_running && !JOB.id) { await refresh(); if (JOB.id) return; }
   if (d.mode === "quick" && !d.final) return renderQuick(v, d, name);
   const W = encodeURIComponent(name);
   const check = d.check, found = check ? check.errors + check.warnings : null;
@@ -788,7 +939,9 @@ async function renderWork(v, name) {
     b1 = `<div>${t("paragraphs", d.paragraphs, d.batches)}</div>
       <div class="row" style="margin-top:8px"><button id="toggletext" type="button" class="ghost">${open ? t("hide_text") : t("show_text")}</button>
         <button id="openfolder" type="button" class="ghost">${t("open_folder")}</button></div>
-      ${open ? `<div class="preview" dir="auto">${esc(d.source_preview) || "…"}</div>` : ""}`;
+      ${open ? `<div class="preview" dir="auto">${esc(d.source_preview) || "…"}</div>` : ""}
+      ${d.review && !runningHere(1) ? `<div class="row" style="margin-top:10px"><button id="openreview" type="button" data-go="review" data-work="${esc(name)}">${t("rv_open", d.review.doubts + d.review.flagged)}</button></div>
+        <p class="small muted">${t("rv_open_sub")}</p>` : ""}`;
   }
 
   // 2. write: one big copy button, the chats, the answer
@@ -796,21 +949,22 @@ async function renderWork(v, name) {
     <div class="row" style="margin-top:8px"><button class="primary" id="${id}-save" type="button" ${dis}>${button}</button></div>`;
   const showAnswerBox = !d.has_dialogue || S.open[name + ":answer"];
   const b2 = !d.has_text || runningHere(2) ? "" : `
-    <div class="copyrow">${copyBtn(d, "copyprompt")}
-      ${promptFile(d, W)}<span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
+    <div class="copyrow">${promptButtons(d, W, "copyprompt")}
+      <span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
     <p class="small"><strong>${t("new_chat")}</strong></p>
     <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
       <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
     ${d.has_dialogue ? `<p>${t("script_saved", turnCount(d.dialogue), d.title)} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}</p>` : ""}
     ${showAnswerBox ? pasteBox("answer", t("paste_answer"), t("save_answer")) : ""}`;
 
-  // 3. improve: a number and one request to paste back, not the checker's list
+  // 3. improve: a number, the list (must fix / should fix), and one request to paste back
   let b3 = "";
   if (d.has_dialogue && !runningHere(3)) {
     if (!check) b3 = `<p class="muted small">${t("imp_waiting")}</p><button id="docheck" type="button" ${dis}>${t("check_again")}</button>`;
     else if (found === 0) b3 = `<p class="good">✓ ${t("imp_ready")}</p>`;
     else b3 = `<p class="headline">${t("imp_found", found)}</p>
       <p class="small ${check.errors ? "warn" : "muted"}">${check.errors ? t("imp_must", check.errors) : t("imp_optional")}</p>
+      ${findingsHtml(check)}${loopNotes(d)}
       <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${t("imp_how")}</span></div>
       <p class="note">${t("imp_same_chat")}</p>
       ${pasteBox("improved", t("imp_paste"), t("imp_save"))}`;
@@ -823,17 +977,24 @@ async function renderWork(v, name) {
   const canLevel = ex.audiocpp && ex.crisperwhisper;
   const canListen = ex.audiocpp && (lang === "en" ? ex.canary : ex.crisperwhisper);
   const finalSrc = d.final ? `/api/audio/${W}/${encodeURIComponent(d.final)}?t=${TOKEN}` : null;
-  const b4 = !d.has_dialogue || runningHere(4) ? "" : `${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
-    ${check && check.errors ? `<p class="small warn">${t("errors_first")}</p>` : ""}
+  const plan = d.audio_plan, fitOk = canFit(plan), over = !!(plan && !plan.fits);
+  const held = !!(check && check.errors && !d.anyway);   // must-fix items left: no audio yet (until "make it as it is")
+  const resumedNote = d.audio_resumed && d.audio_running ? `<p class="note">${t("resumed")}</p>` : "";
+  const b4 = !d.has_dialogue ? "" : runningHere(4) ? resumedNote : `${resumedNote}${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
+    ${held ? `<p class="small warn">${t("errors_first")}</p>` : ""}
     ${check && check.short ? `<p class="small warn">${t("short_note", check.short.minutes, check.short.min)}</p>` : ""}
     <p class="small">${t("est", Math.max(1, Math.round(est.minutes)), est.requests)} <span class="muted">${t("free_note")}</span></p>
-    ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.5)))}</p>` : ""}
+    ${planHtml(d)}
+    ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.65)))}</p>` : ""}
     ${canListen ? `<label class="row small"><input type="checkbox" id="listen"> ${t("listen_check", Math.max(1, Math.round(est.minutes * (lang === "en" ? 0.3 : 1.6))))}</label>` : ""}
-    <div class="row" style="margin-top:10px"><button id="audiosample" type="button" ${S.keys.length && !busy ? "" : "disabled"}>▶ ${t("sample_btn")}</button>
-      <button class="primary" id="audioall" type="button" ${S.keys.length && !busy ? "" : "disabled"}>${t("audio_all")}</button>
+    <div class="row" style="margin-top:10px"><button id="audiosample" type="button" ${S.keys.length && !busy && !held ? "" : "disabled"}>▶ ${t("sample_btn")}</button>
+      ${fitOk ? `<button class="primary" id="audiofit" type="button" ${busy || held ? "disabled" : ""}>${t("fit_btn", Math.max(1, Math.round(plan.part_minutes)), plan.part_sections, plan.all_sections)}</button>` : ""}
+      <button class="${fitOk ? "" : "primary"}" id="audioall" type="button" ${S.keys.length && !busy && !held ? "" : "disabled"}>${t(over ? "all_later" : "audio_all")}</button>
       <button id="openaudio" type="button" class="ghost" ${d.final || d.audio.length ? "" : "hidden"}>${t("open_folder")}</button></div>
+    ${over ? `<p class="small muted">${t("fit_sub")}</p>` : ""}
     <p class="small muted">${t("sample_note", Math.max(1, Math.round(est.sample_minutes || 1)))} ${t("audio_note")}</p>
-    ${d.quota_until && !d.final ? `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>` : ""}
+    ${partHtml(d, W, name)}
+    ${d.quota_until && !d.final && !d.part ? `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>` : ""}
     ${d.sample && !d.final ? `<div class="final"><div><strong>${t("sample_file")}</strong></div>
       ${playerHtml(`/api/audio/${W}/${encodeURIComponent(d.sample)}?t=${TOKEN}`, name + "/sample")}</div>` : ""}
     ${d.audio.length ? `<details class="small"><summary>${t("test_file")}</summary>${d.audio.map((a) => `<div class="audio-item"><div dir="auto">${esc(a)}</div>
@@ -877,7 +1038,7 @@ async function renderWork(v, name) {
   v.innerHTML = quickDone ? `${head}${finalCard}<div class="row">${modeLink}</div>` : `${head}${finished ? finalCard : ""}
     ${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}${finished ? "" : finalCard}
     <div class="row">${modeLink}</div>`;
-  wireProblem(); wireOrganise(W, name);
+  wireProblem(); wireOrganise(W, name); wireLoop(W);
   wirePlayers(() => api(`/api/work/${W}/listened`, { value: true }).catch(() => null));
 
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
@@ -919,7 +1080,8 @@ async function renderWork(v, name) {
     try { const s = await api(`/api/work/${W}/another`, {}); await refresh(); S.work = s.work; S.route = "work"; follow(s, null, { step: 2, work: s.work }); }
     catch (e) { fail(e); }
   });
-  on("audioall", async () => { if (await run(`/api/work/${W}/audio`, { listen_check: listen() }, null, { step: 4 })) madeDialog(name, est.minutes); });
+  on("audioall", async () => { if (await run(`/api/work/${W}/audio`, { listen_check: listen() }, null, { step: 4 })) madeDialog(name, plan && plan.eta ? plan.eta / 60 : est.minutes); });
+  on("audiofit", async () => { if (await run(`/api/work/${W}/audio`, { fit: true, listen_check: listen() }, null, { step: 4 })) madeDialog(name, plan.part_eta / 60); });
   // delete
   on("delbtn", () => { S.open[name + ":delete"] = !S.open[name + ":delete"]; render(); });
   on("delcancel", () => { S.open[name + ":delete"] = false; render(); });
@@ -947,6 +1109,117 @@ async function renderWork(v, name) {
   on("rateskip", () => sendRating(pending, ""));
   on("rerate", () => { S.open[name + ":rerate"] = true; render(); });
   on("audiosample", () => run(`/api/work/${W}/audio`, { sections: "B0,B1", listen_check: listen() }, null, { step: 4 }));
+}
+
+// ------------------------------------------------------------------ 1b. Read the text (design-ui.md section 1, tbd.md M1)
+// The page as the OCR saw it beside the text it read, the doubtful words marked, and a "wrong -> right" table. The server reads
+// only what the tools already wrote; saving writes fixes.tsv and runs only the steps after OCR (no new OCR, no retyping).
+const RV = { work: null, page: 0, rows: null, zoom: false };
+const bare = (s) => String(s).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+function flagText(f) {
+  const F = t("rv_flags"), m = f.match(/^(\d+%) unknown words/);
+  if (m) return F.unknown(m[1]);
+  return f.startsWith("fragment") ? F.fragment : f.startsWith("does not end") ? F.cut : f.startsWith("starts mid") ? F.mid
+    : f.startsWith("junk") ? F.junk : f;
+}
+async function renderReview(v, name) {
+  const W = encodeURIComponent(name);
+  if (RV.work !== name) Object.assign(RV, { work: name, page: 0, rows: null, zoom: false });
+  let d; try { d = await api(`/api/work/${W}/review`); } catch (e) { toast(t("rv_noreview"), true); S.route = "work"; return render(); }
+  if (!RV.rows) RV.rows = d.fixes.map((r) => ({ ...r }));
+  const pages = d.pages, busy = !!JOB.id, locked = d.locked;
+  RV.page = Math.max(0, Math.min(RV.page, pages.length - 1));
+  const pg = pages[RV.page] || { n: 0, text: "", doubts: [], flagged: [] };
+  const arrow = RTL.has(LANG) ? "←" : "→";
+  const fixedBy = new Map(RV.rows.filter((r) => r.wrong && r.right).map((r) => [r.wrong, r.right]));
+  const doubt = new Set(pg.doubts.map((x) => x.word));
+  const isDoubt = (tok) => doubt.has(tok) || doubt.has(bare(tok)) || (d.kind === "hebrew" && [...doubt].some((x) => tok.includes(x)));
+  const textHtml = pg.text.split(/(\s+)/).map((tok) => {
+    if (!tok || /^\s+$/.test(tok)) return esc(tok);
+    const fix = fixedBy.get(bare(tok)) ?? fixedBy.get(tok);
+    const cls = fix !== undefined ? " fixed" : isDoubt(tok) ? " doubt" : "";
+    return `<span class="w${cls}"${fix !== undefined ? ` title="${esc(arrow + " " + fix)}"` : ""}>${esc(tok)}</span>`;
+  }).join("");
+  // what is left to check on a page: the doubtful words with no correction yet, and the flagged paragraphs
+  const left = (p) => p.doubts.filter((x) => !fixedBy.has(bare(x.word)) && !fixedBy.has(x.word)).length + p.flagged.length;
+  const label = (p) => t("rv_page_opt", p.n, left(p));
+  const status = (r) => r.found === undefined || r.found === null ? "" : r.found
+    ? `<span class="found">✓ ${d.kind === "hebrew" ? t("rv_found_n", r.found) : t("rv_found")}</span>` : `<span class="notfound">⚠ ${t("rv_not_found")}</span>`;
+  const lockedAttr = locked ? "disabled" : "";
+  v.innerHTML = `<div class="row"><h1>${t("rv_title")}</h1><span class="spacer"></span>
+      <button data-go="work" data-work="${esc(name)}" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("rv_back")}</button></div>
+    <p class="small muted">${t("rv_sub")}${d.kind === "hebrew" ? " " + t("rv_sub_he") : ""}</p>
+    ${locked ? `<p class="note">${t("rv_locked")}</p>` : ""}
+    ${runningHere(1) ? liveBox() : ""}${failedHere(1) ? problemBox() : ""}
+    <div class="row rvnav"><button id="rvprev" type="button" ${RV.page > 0 ? "" : "disabled"}>${t("rv_prev")}</button>
+      <select id="rvpage">${pages.map((p, i) => `<option value="${i}" ${i === RV.page ? "selected" : ""}>${esc(label(p))}</option>`).join("")}</select>
+      <button id="rvnext" type="button" ${RV.page < pages.length - 1 ? "" : "disabled"}>${t("rv_next")}</button>
+      ${pg.printed ? `<span class="small muted">${t("rv_printed", pg.printed)}</span>` : ""}</div>
+    <div class="rvgrid">
+      <div><div class="rvimg ${RV.zoom ? "zoom" : ""}" title="${t("rv_zoom")}"><img id="rvimg" alt="" src="/api/work/${W}/page/${pg.n}.png?t=${TOKEN}"></div>
+        <p class="small muted" id="rvnopic" hidden>${t("rv_no_pic")}</p></div>
+      <div><div class="rvtext" id="rvtext" dir="${d.dir}">${textHtml || "…"}</div>
+        <p class="small muted">${locked ? "" : t("rv_click_hint")}</p></div>
+    </div>
+    <div class="panel"><div class="small"><strong>${t("rv_doubts")}</strong></div>
+      <div class="chips" dir="${d.dir}">${pg.doubts.length ? pg.doubts.map((x) => `<button type="button" class="chip" data-word="${esc(x.word)}" ${lockedAttr}>${esc(x.word)}${x.conf != null ? ` <span class="muted">${x.conf}%</span>` : ""}</button>`).join("")
+        : `<span class="small muted">${t("rv_no_doubts")}</span>`}</div>
+      ${pg.flagged.length ? `<div class="small" style="margin-top:10px"><strong>${t("rv_flagged")}</strong></div>
+        <ul class="flagged">${pg.flagged.map((f) => `<li><span class="muted">P${esc(f.id)}:</span> ${esc(f.flags.map(flagText).join("; "))}
+          <div class="small muted" dir="${d.dir}">${esc(f.text)}</div></li>`).join("")}</ul>` : ""}
+      ${d.auto.length ? `<details class="small"><summary>${t("rv_auto", d.auto.length)}</summary><div class="muted">${t("rv_auto_sub")}</div>
+        <ul dir="${d.dir}">${d.auto.map((x) => `<li>${esc(x.where)}: ${esc(x.wrong)} → ${esc(x.right)}</li>`).join("")}</ul></details>` : ""}
+      ${d.notes.length ? `<details class="small"><summary>${t("rv_notes", d.notes.length)}</summary>
+        <pre class="preview">${esc(d.notes.join("\n"))}</pre></details>` : ""}</div>
+    <section class="panel"><h2>${t("rv_fixes")}</h2>
+      <table class="fixes"><thead><tr><th>${t("rv_wrong")}</th><th></th><th>${t("rv_right")}</th><th></th><th></th></tr></thead><tbody>
+      ${RV.rows.map((r, i) => `<tr><td><input data-i="${i}" data-k="wrong" dir="${d.dir}" value="${esc(r.wrong)}" ${lockedAttr}></td>
+        <td class="arrow">${arrow}</td><td><input data-i="${i}" data-k="right" dir="${d.dir}" value="${esc(r.right)}" placeholder="${t("rv_right_ph")}" ${lockedAttr}></td>
+        <td class="small">${status(r)}</td><td>${locked ? "" : `<button type="button" class="ghost small" data-rm="${i}" title="${t("rv_remove")}">✕</button>`}</td></tr>`).join("")}
+      </tbody></table>
+      ${locked ? "" : `<div class="row" style="margin-top:8px"><button id="rvadd" type="button" class="ghost">＋ ${t("rv_add")}</button>
+        <button id="rvsel" type="button" class="ghost">＋ ${t("rv_add_sel")}</button><span class="small muted">${t("rv_skip_note")}</span></div>
+      <div class="row" style="margin-top:12px"><button class="primary" id="rvsave" type="button" ${busy ? "disabled" : ""}>${t("rv_save")}</button>
+        <span class="small muted">${t("rv_save_note")}</span></div>`}</section>`;
+  wireProblem();
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  const go = (i) => { RV.page = i; render(); };
+  on("rvprev", () => go(RV.page - 1));
+  on("rvnext", () => go(RV.page + 1));
+  $("#rvpage").onchange = (e) => go(+e.target.value);
+  const img = $("#rvimg");
+  img.onerror = () => { img.parentElement.hidden = true; $("#rvnopic").hidden = false; };
+  img.parentElement.onclick = () => { RV.zoom = !RV.zoom; img.parentElement.classList.toggle("zoom", RV.zoom); };
+  const focusRow = (i) => { const el = document.querySelector(`input[data-i="${i}"][data-k="right"]`); if (el) { el.focus(); el.select(); } };
+  // an English scan: the tidying's own suggestion, only for a word the OCR doubts (a name it doesn't know stays empty), in its case
+  const suggest = (word) => {
+    const s = pg.doubts.some((x) => bare(x.word) === word) && (d.suggest[word.toLowerCase()] || [])[0];
+    return !s ? "" : word[0] === word[0].toUpperCase() && word[0] !== word[0].toLowerCase() ? s[0].toUpperCase() + s.slice(1) : s;
+  };
+  const addRow = (wrong) => {
+    wrong = wrong.replace(/\s+/g, " ").trim();
+    if (locked || !wrong) return;
+    let i = RV.rows.findIndex((r) => r.wrong === wrong);
+    if (i < 0) { RV.rows.push({ wrong, right: suggest(wrong) }); i = RV.rows.length - 1; render().then(() => focusRow(i)); }
+    else focusRow(i);
+  };
+  $("#rvtext").onclick = (e) => { const w = e.target.closest(".w"); if (w && !String(getSelection()).trim()) addRow(bare(w.textContent) || w.textContent); };
+  document.querySelectorAll(".chip[data-word]").forEach((b) => (b.onclick = () => addRow(bare(b.dataset.word) || b.dataset.word)));
+  const sel = $("#rvsel");
+  if (sel) {   // the punctuation at the selection's ends stays in the text, as for a clicked word
+    sel.onmousedown = (e) => e.preventDefault();
+    sel.onclick = () => { const x = String(getSelection()).replace(/\s+/g, " ").trim(); addRow(bare(x) || x); };
+  }
+  on("rvadd", () => { RV.rows.push({ wrong: "", right: "" }); render().then(() => { const el = document.querySelector(`input[data-i="${RV.rows.length - 1}"][data-k="wrong"]`); if (el) el.focus(); }); });
+  document.querySelectorAll("table.fixes input").forEach((el) => (el.oninput = () => {
+    const r = RV.rows[+el.dataset.i]; r[el.dataset.k] = el.value; delete r.found;
+  }));
+  document.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { RV.rows.splice(+b.dataset.rm, 1); render(); }));
+  on("rvsave", async () => {
+    const done = (ok) => { if (ok) { RV.rows = null; toast(t("rv_saved")); } };
+    try { follow(await api(`/api/work/${W}/fixes`, { fixes: RV.rows }), done, { step: 1, work: name }); }
+    catch (e) { const k = { locked: "rv_locked", noocr: "rv_noocr", noreview: "rv_noreview" }[e.data && e.data.error]; if (k) toast(t(k), true); else fail(e); }
+  });
 }
 
 // ------------------------------------------------------------------ the player: speed, carry on where you stopped, "listened"
@@ -1048,8 +1321,9 @@ async function renderQuick(v, d, name) {
 
   } else if (!d.has_dialogue) {
     stage = 1;
-    if (d.has_prompt) body = `<p>${t("q_turn")}</p>
-      <div class="copyrow">${copyBtn(d, "qcopy")}${promptFile(d, W)}</div>${longNote(d)}
+    if (d.has_prompt) body = `${d.review ? `<p class="small"><button class="linkish" type="button" data-go="review" data-work="${esc(name)}">${t("rv_open", d.review.doubts + d.review.flagged)}</button>
+        <span class="muted">${t("rv_open_sub")}</span></p>` : ""}<p>${t("q_turn")}</p>
+      <div class="copyrow">${promptButtons(d, W, "qcopy")}</div>${longNote(d)}
       <p class="small"><strong>${t("new_chat")}</strong></p>
       <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
@@ -1058,11 +1332,10 @@ async function renderQuick(v, d, name) {
   } else if (!check) {
     stage = 2; body = `<p>${t("q_checking")}</p>`;
   } else if (check.errors > 0 && !d.anyway) {
-    stage = 2; body = `<p>${t("q_fix", check.errors)}</p><p class="note">${t("imp_same_chat")}</p>
+    stage = 2; body = `<p>${t("q_fix", check.errors)}</p>${findingsHtml(check)}${loopNotes(d)}<p class="note">${t("imp_same_chat")}</p>
       <div class="copyrow"><button class="big" id="qfix" type="button">⧉ ${t("imp_copy")}</button></div>
       <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("imp_paste")}"></textarea>
-      <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button>
-        <button class="linkish small" id="qanyway" type="button">${t("q_anyway")}</button></div>`;
+      <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button></div>`;
   } else if (check.short && !d.anyway) {
     stage = 2; body = `<p class="note">${t("q_short", check.short.minutes, check.short.min)}</p><p class="small muted">${t("imp_same_chat")}</p>
       <div class="row"><button class="primary big" id="qanyway" type="button" ${JOB.id ? "disabled" : ""}>${t("q_short_ok")}</button>
@@ -1073,8 +1346,13 @@ async function renderQuick(v, d, name) {
     stage = 3;
     const est = d.estimate || { minutes: 0, requests: 0 };
     if (!S.keys.length) body = `<p><strong>${t("q_key")}</strong></p>${keyPanel(false)}`;
-    else if (d.quota_until) body = `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>`;
-    else { body = `<p>${t("q_audio", Math.max(1, Math.round(est.minutes)), est.requests)}</p>`; madeDialog(name, est.minutes); }
+    else if (d.quota_until) body = d.part ? partHtml(d, W, name) : `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>`;
+    else {
+      const p = d.audio_plan;
+      body = `${d.audio_resumed && d.audio_running ? `<p class="note">${t("resumed")}</p>` : ""}<p>${t("q_audio", Math.max(1, Math.round(est.minutes)), est.requests)}</p>
+        ${planHtml(d)}${p && !p.fits ? `<p class="small muted">${t("fit_sub")}</p>` : ""}${partHtml(d, W, name)}`;
+      madeDialog(name, canFit(p) ? p.part_eta / 60 : p && p.eta ? p.eta / 60 : est.minutes);
+    }
   }
   const strip = `<ol class="dots quick">${t("q_steps").map((x, i) => `<li class="${i === stage ? "now" : i < stage ? "done" : ""}">${x}</li>`).join("")}</ol>`;
   const failedStep = S.failed && S.failed.work === name;
@@ -1084,7 +1362,7 @@ async function renderQuick(v, d, name) {
       ${mine ? liveBox() : ""}${failedStep ? problemBox() : ""}
       ${d.quick_failed && !mine ? `<p class="small warn">${t("q_failed")} <button type="button" id="qretry">${t("q_retry")}</button></p>` : ""}${body}</div>
     <div class="row"><button class="linkish small" id="tosteps" type="button">${t("show_steps")}</button></div>`;
-  wireProblem();
+  wireProblem(); wireLoop(W);
   if (!S.keys.length && stage === 3) wireKeyPanel(async () => { await api(`/api/work/${W}/retry`, {}).catch(() => null); render(); });
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
   on("qcopy", async () => { try { const p = await api(`/api/work/${W}/prompt`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); } });
@@ -1212,6 +1490,24 @@ function machineBox() {
 // ------------------------------------------------------------------ "Buy me a coffee" (COFFEE_URL)
 const coffeeBox = () => (COFFEE_URL ? `<div class="coffee row"><a class="fakebtn" href="${esc(COFFEE_URL)}" target="_blank" rel="noopener">${t("coffee")}</a>
   <span class="small muted">${t("coffee_sub")}</span></div>` : "");
+
+// ------------------------------------------------------------------ requests before the audio (tbd.md M11)
+// The server counts the requests the audio needs (app/audio_plan.py: the renderer's own packing, minus what its cache has)
+// against the requests left today on all keys. Over the limit: red, and "make what fits" makes whole parts now, the rest later.
+const canFit = (p) => !!(p && !p.fits && p.sections && p.part_needed > 0);
+function planHtml(d) {
+  const p = d.audio_plan;
+  if (!p || !S.keys.length || d.final) return "";
+  if (!p.needed) return `<p class="small good">${t("plan_made")}</p>`;
+  const line = t("plan_line", p.needed, p.total - p.needed, p.left);
+  return p.fits ? `<p class="small">${line}</p>` : `<p class="small over">${line} ${t(p.left ? "plan_over" : "plan_none_left")}</p>`;
+}
+function partHtml(d, W, name) {   // the whole parts made so far, while the rest waits for Google's reset
+  if (!d.part || d.final) return "";
+  return `<div class="final"><div><strong>${t("part_title", d.part.sections, d.part.of, Math.max(1, Math.round(d.part.minutes || 1)))}</strong></div>
+    ${playerHtml(`/api/audio/${W}/part.mp3?t=${TOKEN}&v=${d.part.sections}`, name + "/part")}
+    ${d.quota_until ? `<p class="small muted">${t("part_wait", untilText(d.quota_until))}</p>` : ""}</div>`;
+}
 
 // ------------------------------------------------------------------ the pop-up once a podcast is being made (once per podcast per session)
 function madeDialog(name, minutes) {
@@ -1380,8 +1676,19 @@ function renderSettings(v) {
     catch (e) { fail(e); }
   };
   $("#resetup").onclick = () => { S.route = "setup"; S.setupStep = 0; S.checkDone = false; render(); };
-  $("#quit").onclick = async () => { await api("/api/quit", {}).catch(() => null); document.body.innerHTML = `<main><p>${t("quit_done")}</p></main>`; };
+  $("#quit").onclick = async () => { if (JOB.id && JOB.title === "Making the audio" && !confirm(t("quit_audio"))) return;
+    await api("/api/quit", {}).catch(() => null); document.body.innerHTML = `<main><p>${t("quit_done")}</p></main>`; };
 }
+
+// ------------------------------------------------------------------ jobs the server starts by itself, on every screen
+// Quick mode's next step, the audio after the daily-limit wait, audio resumed after a close: the page looks every few
+// seconds and follows such a job (the job bar, its timer, the step's progress box), on whatever screen is open
+// (2026-12-23: it showed only after reopening a podcast). A form being filled in (Settings, setup) isn't redrawn.
+setInterval(async () => {
+  if (JOB.id || document.hidden) return;
+  let c; try { c = await api("/api/current"); } catch { return; }
+  if (c.job && c.job.running && !JOB.id) follow(c.job, null, c.job.where || {}, !["home", "work"].includes(S.route));
+}, 4000);
 
 // ------------------------------------------------------------------ start
 refresh().then(render).catch(() => { document.body.innerHTML = "<main><p>Open Podcaster from its icon (this page has no session).</p></main>"; });

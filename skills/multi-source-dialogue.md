@@ -65,7 +65,7 @@ OPENING [T0] (up to 100 words): a hook, the class topic in a line, the documents
 - New ideas are not allowed: only the documents' own ideas, put side by side. Numbers, names and quotes: from any source.
 
 CLOSING [KEYS]: the key points filed under each document's name, then the connection in one sentence. Both hosts; no new facts;
-  60 words up to 12% of the dialogue.
+  60 words up to 12% of the dialogue (in a dialogue under 500 words: half of 12% up to 12%).
 
 LENGTH: about 50% of the documents' words together (allowed 25-55%), without [CONNECT]. The file you were given prints the
   numbers. Go shorter rather than pad.

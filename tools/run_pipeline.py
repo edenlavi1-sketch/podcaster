@@ -305,7 +305,8 @@ def build_prompt(work: Path, language: str, prompt_text: str) -> str:
         "|---|---|---|---|---|",
         *rows,
         "",
-        "The opening [B0] stays under 100 words; [KEYS] is 60 words up to 12% of the dialogue.",
+        "The opening [B0] stays under 100 words; [KEYS] is about {}-{} words (60 words up to 12% of the dialogue).".format(
+            *F.keys_range(round(TARGET_SHARE * total))),
         "",
         "---",
         "",

@@ -3,6 +3,8 @@ temporary settings and output folders and drives the real tools, as the page doe
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -201,7 +203,7 @@ class Script(unittest.TestCase):
             try:
                 self.assertIsNone(app.quick_next(w))                    # the warning: waits for the user's answer
                 server.set_meta(w, anyway=True)                         # "Make it as it is"
-                self.assertEqual(app.quick_next(w), ("audio", {}))
+                self.assertEqual(app.quick_next(w), ("audio", {"fit": True}))   # whole parts that fit today, the rest later
             finally:
                 server.store.keys = keys
 
@@ -474,6 +476,182 @@ class Api(unittest.TestCase):
     def lesson(self, filename: str, text: str = "## אחת\nפסקה ראשונה על בדידות.\n\nפסקה שנייה.\n") -> str:
         d = self.api("/api/upload", raw=text.encode("utf-8"), headers={"X-Filename": urllib.parse.quote(filename)})
         return d["name"]
+
+    def fake_audio(self, w: Path, seconds: float = 0):
+        """server.tools() replaced for the audio step: no Gemini request. The stand-in prints a request line, waits, and
+        writes the file the renderer would. -> the list the commands' arguments are collected in."""
+        made = w / "audio_dialogue" / "dialogue_he_gemini.mp3"
+        code = (f"import pathlib, time; print('[B0] 2 turns, 99 chars -> m', flush=True); time.sleep({seconds}); "
+                f"p = pathlib.Path({str(made)!r}); p.parent.mkdir(exist_ok=True); p.write_bytes(b'mp3')")
+        seen, real = [], (server.tools, store.keys)
+        server.tools = lambda name, *args: seen.append([name, *map(str, args)]) or [sys.executable, "-c", code]
+        store.keys = lambda: ["AIzaFAKE-test-key"]
+        self.addCleanup(lambda: (setattr(server, "tools", real[0]), setattr(store, "keys", real[1])))
+        return seen
+
+    def script(self, name: str, sections: int, chars: int) -> Path:
+        w = self.out / name
+        (w / "dialogue").mkdir(parents=True, exist_ok=True)
+        turn = "מילה " * (chars // 5)
+        text = "".join(f"[B{s}]\nA: {turn}\nB: {turn}\n" for s in range(sections))
+        (w / "dialogue" / "dialogue_he.txt").write_text(text, encoding="utf-8")
+        return w
+
+    def test_audio_cut_off_by_closing_the_app_goes_on_at_the_next_start(self):
+        """tbd.md S5 (2026-12-23): closing the app while the audio is made stopped it for good. Now the job is marked in
+        the podcast's notes while it runs; closing the app keeps the mark, and the next start makes the audio again (the
+        renderer's cache keeps every finished request). An audio job that ends while the app runs clears the mark."""
+        name = self.lesson("closed.txt")
+        w = self.script(name, 2, 200)
+        seen = self.fake_audio(w, seconds=30)
+        job = self.app.run_action(w, "audio", {"sections": "B0,B1"})
+        self.assertTrue(self.app.detail(w)["job_running"])      # the page follows it (and its timer) without a full refresh
+        self.assertEqual(self.api("/api/current")["job"]["where"], {"step": 4, "work": name})   # every screen looks here
+        mark = server.meta(w)["audio_job"]
+        self.assertEqual((mark["session"], mark["body"]), (self.app.session, {"sections": "B0,B1"}))
+        self.app.close()                                          # Quit, or an update's restart
+        try:
+            self.assertTrue(job.cancelled and job.ended)
+            self.assertEqual(server.meta(w)["audio_job"]["session"], self.app.session)   # kept: it was cut off
+        finally:
+            self.app.stopping = False
+        later = server.App()                                      # the next start: a new session
+        later.advance(w)
+        self.assertEqual(later.current.title, "Making the audio")
+        self.assertIn("B0,B1", seen[-1])                          # the same request: the sample again
+        self.assertIsNotNone(server.meta(w).get("audio_resumed"))
+        self.assertEqual(later.detail(w)["audio_running"], True)
+        later.current.cancel()
+        for _ in range(100):
+            if later.current.ended:
+                break
+            time.sleep(0.1)
+        self.assertIsNone(server.meta(w).get("audio_job"))       # stopped by the user, not by closing: no resume
+        self.assertIsNone(server.meta(w).get("audio_resumed"))
+
+    def test_audio_makes_the_parts_that_fit_today_then_the_rest(self):
+        """tbd.md M11 (2026-12-23): the audio step shows the requests the podcast needs against the requests left today;
+        over the limit, "make what fits" makes whole sections now (a part to listen to) and the rest after the reset."""
+        name = self.lesson("long audio.txt")
+        w = self.script(name, 4, 1500)                            # ~3,000 characters a section: one request each
+        seen = self.fake_audio(w)
+        (store.settings_dir() / "usage.json").unlink(missing_ok=True)
+        self.addCleanup(lambda: (store.settings_dir() / "usage.json").unlink(missing_ok=True))
+        server.usage_add("AIzaFAKE-test-key", server.FREE_DAILY - 2)   # 2 requests left today
+        plan = self.app.detail(w)["audio_plan"]
+        self.assertEqual((plan["total"], plan["needed"], plan["left"], plan["fits"]), (4, 4, 2, False))
+        self.assertEqual((plan["sections"], plan["part_needed"], plan["part_sections"], plan["all_sections"]), ("B0,B1", 2, 2, 4))
+        job = self.app.run_action(w, "audio", {"fit": True})
+        for _ in range(100):
+            if job.ended:
+                break
+            time.sleep(0.1)
+        self.assertEqual(job.code, 0)
+        self.assertEqual(seen[-1][seen[-1].index("--sections") + 1], "B0,B1")
+        d = self.app.detail(w)
+        self.assertEqual((d["part"]["sections"], d["part"]["of"]), (2, 4))
+        self.assertTrue((w / "audio_dialogue" / "part.mp3").is_file())
+        self.assertNotIn("part.mp3", d["audio"])
+        self.assertGreater(d["quota_until"], time.time())        # the rest: by itself after Google's reset
+        self.assertIsNone(d["final"])
+        self.assertEqual(server.key_usage(["AIzaFAKE-test-key"])[0]["used"], server.FREE_DAILY - 1)   # counted as printed
+        server.set_meta(w, quota_until=time.time() - 1)           # the reset has passed: a new day's requests
+        (store.settings_dir() / "usage.json").unlink()
+        self.app.advance(w)                                       # the scheduler's tick goes on by itself
+        for _ in range(100):
+            if self.app.current.ended:
+                break
+            time.sleep(0.1)
+        self.assertNotIn("--sections", seen[-1])                  # all of it fits now
+        d = self.app.detail(w)
+        self.assertTrue(d["final"])
+        self.assertIsNone(d["part"])
+        self.assertFalse((w / "audio_dialogue" / "part.mp3").exists())
+
+    def test_improvement_loop_rounds_repeats_and_report(self):
+        """2026-12-23: the improvement step looped four times on a warning no script could meet. Now each finding says how
+        many checks in a row found it, the very same script pasted again is refused with a message, the rounds are
+        counted (round_limit: then a report and "make it as it is"), and the report holds the findings without lesson text."""
+        name = self.lesson("loop.txt")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        self.wait(self.api(f"/api/work/{w}/import", {}))         # the article, read: the check compares the script with it
+        first = "[B0]\nA: שלום לכולם, היום נדבר על בדידות.\nB: נושא חשוב מאוד.\n"
+        self.wait(self.api(f"/api/work/{w}/save", {"text": first}))
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual(d["rounds"], 0)
+        self.assertEqual(d["round_limit"], server.ROUND_LIMIT)
+        self.assertTrue(d["check"]["items"])                     # a one-line script: the check finds things
+        self.assertTrue(all(i["rounds"] == 1 for i in d["check"]["items"]))
+        with self.assertRaises(urllib.error.HTTPError) as e:     # the chat sent back the same script
+            self.api(f"/api/work/{w}/save", {"text": first.replace("\n", "\r\n") + "\n"})
+        self.assertEqual(json.loads(e.exception.read())["error"], "same")
+        self.assertEqual(self.api(f"/api/work/{w}")["rounds"], 1)   # it counts as a round
+        self.wait(self.api(f"/api/work/{w}/save", {"text": first + "A: ועוד משפט אחד קצר.\nB: נכון.\n"}))
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual(d["rounds"], 2)
+        self.assertTrue(any(i["rounds"] == 2 for i in d["check"]["items"]))   # found again after the fix
+        r = self.api(f"/api/work/{w}/check_report", {})
+        self.assertIn("Findings (level, checks in a row that found it, text):", r["text"])
+        self.assertIn("x2:", r["text"])
+        self.assertNotIn("בדידות", r["text"])                   # no lesson text in a report
+        self.assertIn("issues/new", r["issue_url"])
+        self.assertTrue((folder / "dialogue" / "dialogue_he.txt").is_file())
+
+    def test_try_again_after_a_failed_audio_step(self):
+        """2026-12-23: in quick mode, "Try again" after a failed audio step crashed the server (the notes' quota_until was
+        null, compared with a time) and the page said "network error". Now it answers; and any server bug comes back
+        as a 500 with its reason instead of a dropped connection."""
+        name = self.lesson("retry.txt")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        server.set_meta(folder, mode="quick", quick_failed=True, quota_until=None)
+        detail = {"has_text": True, "has_prompt": True, "has_dialogue": True, "check": {"errors": 0, "items": []}, "final": None}
+        real = (self.app.detail, store.keys, self.app.run_action)
+        started = []
+        self.app.detail = lambda _w: detail
+        store.keys = lambda: ["AIzaFAKE-test-key"]
+        self.app.run_action = lambda *a: started.append(a[1:])
+        try:
+            self.assertEqual(self.api(f"/api/work/{w}/retry", {}), {"ok": True})
+            self.assertEqual(started, [("audio", {"fit": True})])
+            self.app.run_action = lambda *a: 1 / 0                 # a bug: an answer, not a dropped connection
+            server.set_meta(folder, quick_failed=None)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                self.api(f"/api/work/{w}/retry", {})
+            self.assertEqual(e.exception.code, 500)
+            self.assertIn("ZeroDivisionError", json.loads(e.exception.read())["error"])
+        finally:
+            self.app.detail, store.keys, self.app.run_action = real
+        lines = ["[B0] 3 turns, 99 chars -> m", 'Gemini API error 400: {"error": "API key not valid"}']
+        self.assertEqual(server.requests_by_key(lines, 1), [(0, False)])   # refused: not one of the day's requests
+
+    def test_audio_timer(self):
+        """The time left of an audio job (2026-12-23): requests left x this PC's time per request (learned), the request
+        in flight counted down, then the steps after the requests."""
+        (store.settings_dir() / "timing.json").unlink(missing_ok=True)
+        self.addCleanup(lambda: (store.settings_dir() / "timing.json").unlink(missing_ok=True))
+        self.assertEqual(server.req_seconds(), server.REQ_SECONDS)
+        server.timing_add([40, 40])
+        self.assertEqual(server.req_seconds(), 40)
+        job = server.Job("Making the audio", ["x"], APP, {})
+        self.assertIsNone(server.audio_eta_left(job))                 # no estimate given: none shown
+        job.eta_info = {"requests": 3, "after": 30}
+        self.assertAlmostEqual(server.audio_eta_left(job), 3 * 40 + 30, delta=2)
+        job.lines += ["[B0,B1] 9 turns, 3412 chars -> m", "  250 s of audio in 50 s"]
+        job.req_started, job.req_done_at = time.time() - 60, time.time()
+        self.assertAlmostEqual(server.audio_eta_left(job), 2 * 50 + 30, delta=2)   # this run's own pace
+        job.lines += ["  240 s of audio in 50 s", "  200 s of audio in 50 s"]
+        job.req_done_at = time.time() - 20
+        self.assertAlmostEqual(server.audio_eta_left(job), 15, delta=1)            # the steps after: never under 15 s
+        self.assertGreater(server.after_seconds(10, listen_check=True), server.after_seconds(10))
+
+    def test_finding_keys_ignore_the_numbers(self):
+        self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),
+                         server.finding_key("KEYS: 55 words is 16% of the dialogue"))
+        c = {"items": [{"level": "WARN", "text": "KEYS: 50 words is 15%"}, {"level": "ERROR", "text": "B1: new"}]}
+        server.mark_repeats(c, {"items": [{"level": "WARN", "text": "KEYS: 61 words is 18%", "rounds": 2}]})
+        self.assertEqual([i["rounds"] for i in c["items"]], [3, 1])
 
     def test_prompt_saved_as_a_file_whole(self):
         """2026-12-23: a 49,000-character prompt reached three chats cut at 32,000 characters after copy and paste. The
@@ -820,6 +998,223 @@ class Api(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertEqual(lines[-1], "Cancelled.")
 
+
+    # ---- 1b. Read the text (design-ui.md section 1, tbd.md M1)
+    def ocr_folder(self, name: str) -> Path:
+        """An English scan's work folder as `run_pipeline.py source` leaves it (ocr_pdf.py's files, written here so no
+        Tesseract is needed), then cleaned, indexed and batched by the real tools, as the app's import does."""
+        import pymupdf
+        w = self.out / name
+        (w / "ocr").mkdir(parents=True)
+        (w / "img").mkdir()
+        (w / "_upload").mkdir()
+        pages = ["LONELINESS AND CONNECTION\n\nLoneliness is the gap between the relationships a person wants and the ones\n"
+                 "they have. Dr. Smitb describes it as a signal, much like hunger, that tells us\nto seek company.\n",
+                 "Social isolation is something else: it counts contacts, not feelings. A person\ncan live alone and feel "
+                 "fine, or sit in a crowded room and feel lonely.\n\nThe two often meet in old age, when friends move away "
+                 "and\nhealth limits travel, and this last paragraph runs to the bottom of the page and\n"]
+        doc = pymupdf.open()
+        for i, text in enumerate(pages, 1):
+            (w / "ocr" / f"page_{i:03d}.txt").write_text(text, encoding="utf-8")
+            page = doc.new_page()
+            page.insert_textbox(pymupdf.Rect(50, 50, 550, 800), text)
+            if i == 1:   # page 1 as Tesseract saw it; page 2's picture comes from the PDF
+                page.get_pixmap(dpi=40).save(str(w / "img" / "page_001.png"))
+        doc.save(str(w / "_upload" / "scan.pdf"))
+        (w / "ocr" / "pages.json").write_text(json.dumps([{"idx": i, "file": f"page_{i:03d}.txt", "scan_page": i, "half": "single",
+                                                           "printed_page": None, "mean_conf": 88.0} for i in (1, 2)]), encoding="utf-8")
+        (w / "ocr" / "review.md").write_text(
+            "# OCR review list (words with confidence < 60)\n\nOnly look at these spots.\n\n## page_001 (scan 1, printed None, "
+            "mean conf 88.0)\n- `Smitb` (41) in: they have. Dr. Smitb describes it as a signal, much like hunger, that tells us\n",
+            encoding="utf-8")
+        tools = APP.parent / "tools"
+        for cmd in (["clean_text.py", w], ["index_paragraphs.py", w], ["flow.py", "batches", w]):
+            subprocess.run([sys.executable, str(tools / cmd[0]), *map(str, cmd[1:])], check=True, capture_output=True)
+        return w
+
+    def test_review_of_a_scan_fixes_the_text_without_a_new_ocr(self):
+        self.wait_idle()
+        w = self.ocr_folder("scan-review")
+        W = urllib.parse.quote(w.name)
+        ocr_before = {f.name: f.stat().st_mtime for f in (w / "ocr").iterdir()}
+        d = self.api(f"/api/work/{W}")
+        self.assertEqual(d["review"]["kind"], "scan")
+        self.assertEqual((d["review"]["doubts"], d["review"]["flagged"]), (1, 1))   # Smitb; the cut last paragraph
+        r = self.api(f"/api/work/{W}/review")
+        self.assertEqual((r["kind"], r["dir"], r["locked"]), ("scan", "ltr", False))
+        self.assertEqual([p["n"] for p in r["pages"]], [1, 2])
+        self.assertEqual(r["pages"][0]["doubts"], [{"word": "Smitb", "conf": 41}])
+        self.assertIn("Dr. Smitb describes", r["pages"][0]["text"])
+        self.assertEqual(len(r["pages"][1]["flagged"]), 1)
+        self.assertTrue(r["pages"][1]["flagged"][0]["flags"][0].startswith("does not end like a sentence"))
+        for n in (1, 2):   # page 1: img/page_001.png; page 2: drawn from the uploaded PDF
+            with urllib.request.urlopen(f"{self.base}/api/work/{W}/page/{n}.png?t={self.app.token}") as resp:
+                self.assertEqual(resp.read(8), b"\x89PNG\r\n\x1a\n")
+        for bad in (f"/api/work/{W}/page/9.png?t={self.app.token}", f"/api/work/{W}/page/1.png?t=wrong"):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(self.base + bad)
+        # the table: punctuation at a word's ends goes (clean_text.py matches whole words); a row with no right text is left out
+        job = self.api(f"/api/work/{W}/fixes", {"fixes": [{"wrong": "Smitb,", "right": "Smith"}, {"wrong": "lonely", "right": ""},
+                                                          {"wrong": "feelings", "right": "feelings"}]})
+        code, lines = self.wait(job)
+        self.assertEqual(code, 0, "\n".join(lines[-10:]))
+        self.assertEqual([x for x in (w / "fixes.tsv").read_text(encoding="utf-8").splitlines() if not x.startswith("#")],
+                         ["Smitb\tSmith"])
+        ran = " ".join(x for x in lines if x.startswith("$ "))
+        for tool in ("clean_text.py", "index_paragraphs.py", "flow.py", "run_pipeline.py"):
+            self.assertIn(tool, ran)
+        self.assertNotIn("ocr_pdf.py", ran)   # no new OCR: the pages' text files are untouched
+        self.assertEqual({f.name: f.stat().st_mtime for f in (w / "ocr").iterdir()}, ocr_before)
+        paras = (w / "clean" / "paragraphs.json").read_text(encoding="utf-8")
+        self.assertIn("Dr. Smith describes", paras)
+        self.assertNotIn("Smitb", paras)
+        self.assertIn("Dr. Smith describes", (w / "dialogue" / "prompt.md").read_text(encoding="utf-8"))
+        r = self.api(f"/api/work/{W}/review")
+        self.assertEqual(r["fixes"], [{"wrong": "Smitb", "right": "Smith", "found": 1}])
+        # a fix that matches nothing is shown as not found
+        code, _ = self.wait(self.api(f"/api/work/{W}/fixes", {"fixes": [{"wrong": "Smitb", "right": "Smith"},
+                                                                         {"wrong": "Jonnes", "right": "Jones"}]}))
+        self.assertEqual(code, 0)
+        found = {x["wrong"]: x["found"] for x in self.api(f"/api/work/{W}/review")["fixes"]}
+        self.assertEqual(found, {"Smitb": 1, "Jonnes": 0})
+        # once a script exists the text can't change (it would renumber the paragraphs the script cites)
+        (w / "dialogue" / "dialogue_he.txt").write_text("[B0]\nA: שלום.\n", encoding="utf-8")
+        self.assertTrue(self.api(f"/api/work/{W}/review")["locked"])
+        before = (w / "fixes.tsv").read_text(encoding="utf-8")
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api(f"/api/work/{W}/fixes", {"fixes": [{"wrong": "Jones", "right": "Jonas"}]})
+        self.assertEqual((e.exception.code, json.loads(e.exception.read())["error"]), (400, "locked"))
+        self.assertEqual((w / "fixes.tsv").read_text(encoding="utf-8"), before)
+
+    def hebrew_folder(self, name: str) -> Path:
+        """A Hebrew PDF's work folder as the app's import leaves it: pdf_text_layer.py's page cache (source_he.ocr.json, with
+        its key), source_he.txt, the review list (--repair), then the real import into paragraphs."""
+        import hashlib
+        import pymupdf
+        w = self.out / name
+        (w / "_upload").mkdir(parents=True)
+        doc = pymupdf.open()
+        for _ in range(3):
+            doc.new_page().insert_text((72, 72), "page")
+        pdf = w / "_upload" / "article.pdf"
+        doc.save(str(pdf))
+        key = hashlib.sha256(pdf.read_bytes() + b"heb+eng|300|4").hexdigest()[:16]
+        pages = {"2": "בדידות היא פער בין הקשרים שאדם רוצה לבין הקשרים שיש לו בפועל, ולא רק מספר החברים pa שלו.\n\n"
+                      "‏בידוד חברתי הוא עניין אחר לגמרי.\n",
+                 "3": "הפרק נגמר כאן בפסקה קצרה אחת על זקנה ובדידות בעיר הגדולה.\n"}
+        (w / "source_he.ocr.json").write_text(json.dumps({"key": key, "pages": pages}, ensure_ascii=False), encoding="utf-8")
+        (w / "source_he.txt").write_text("".join(pages.values()).replace("‏", ""), encoding="utf-8")
+        (w / "source_he.review.md").write_text("# Latin tokens\n\nline\ttoken\tcontext\nline 1\tpa\t...החברים pa שלו...\n",
+                                               encoding="utf-8")
+        (w / "fixes.tsv").write_text("# the author's own rows stay\nDROP\tהפרק נגמר\n", encoding="utf-8")
+        subprocess.run([sys.executable, str(APP.parent / "tools" / "run_pipeline.py"), "import", str(w / "source_he.txt"),
+                        "--work", str(w), "--force"], check=True, capture_output=True)
+        return w
+
+    def test_review_of_a_hebrew_pdf_reads_again_from_the_kept_ocr(self):
+        self.wait_idle()
+        w = self.hebrew_folder("hebrew-review")
+        W = urllib.parse.quote(w.name)
+        self.assertEqual(self.api(f"/api/work/{W}")["review"], {"kind": "hebrew", "doubts": 1, "flagged": 0, "fixes": 0})
+        r = self.api(f"/api/work/{W}/review")
+        self.assertEqual((r["kind"], r["dir"]), ("hebrew", "rtl"))
+        self.assertEqual([p["n"] for p in r["pages"]], [2, 3])   # the pages that were read
+        self.assertEqual(r["pages"][0]["doubts"], [{"word": "pa", "conf": None}])
+        self.assertEqual(r["pages"][1]["doubts"], [])
+        self.assertNotIn("‏", r["pages"][0]["text"])
+        with urllib.request.urlopen(f"{self.base}/api/work/{W}/page/2.png?t={self.app.token}") as resp:
+            self.assertEqual(resp.read(8), b"\x89PNG\r\n\x1a\n")
+        with self.assertRaises(urllib.error.HTTPError):   # a page that was not read
+            urllib.request.urlopen(f"{self.base}/api/work/{W}/page/1.png?t={self.app.token}")
+        started = []
+
+        class Done:   # the job as the page sees it, without running Tesseract's program
+            id, ended = "x", 0
+
+            @staticmethod
+            def state():
+                return {"id": "x", "running": False}
+
+        def fake_start(title, cmd, cwd, then=None, extra=None, background=False):
+            started.append((title, cmd, extra))
+            return Done
+        self.app.start = fake_start
+        try:
+            self.api(f"/api/work/{W}/fixes", {"fixes": [{"wrong": "pa שלו", "right": "בין שלו"}]})
+        finally:
+            del self.app.start
+        title, cmd, extra = started[0]
+        self.assertEqual(title, "Fixing the text")
+        self.assertEqual(Path(cmd[1]).name, "pdf_text_layer.py")
+        self.assertEqual(cmd[cmd.index("--pages") + 1], "2-3")   # only the pages in the cache: none is read by OCR again
+        self.assertEqual(cmd[cmd.index("--lang") + 1], "heb+eng")
+        self.assertIn("--repair", cmd)   # as the first reading (its review list is there)
+        self.assertEqual(Path(cmd[cmd.index("--fixes") + 1]), w / "fixes.tsv")
+        self.assertEqual([Path(c[1]).name for c in extra], ["run_pipeline.py", "run_pipeline.py"])   # import, prompt
+        self.assertEqual((w / "fixes.tsv").read_text(encoding="utf-8").splitlines()[1:],
+                         ["# the author's own rows stay", "DROP\tהפרק נגמר", "pa שלו\tבין שלו"])
+        # a PDF whose OCR is not kept (another file, or other OCR settings) would be read again: refused, nothing written
+        (w / "source_he.ocr.json").write_text(json.dumps({"key": "other", "pages": {"2": "x"}}), encoding="utf-8")
+        before = (w / "fixes.tsv").read_text(encoding="utf-8")
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api(f"/api/work/{W}/fixes", {"fixes": [{"wrong": "a", "right": "b"}]})
+        self.assertEqual(json.loads(e.exception.read())["error"], "noocr")
+        self.assertEqual((w / "fixes.tsv").read_text(encoding="utf-8"), before)
+
+    @unittest.skipUnless(shutil.which("tesseract"), "pdf_text_layer.py asks for Tesseract's version first, even from its cache")
+    def test_hebrew_fixes_run_through_the_real_tools(self):
+        self.wait_idle()
+        w = self.hebrew_folder("hebrew-review-real")
+        code, lines = self.wait(self.api(f"/api/work/{urllib.parse.quote(w.name)}/fixes",
+                                         {"fixes": [{"wrong": "pa שלו", "right": "שלו"}]}))
+        self.assertEqual(code, 0, "\n".join(lines[-10:]))
+        text = (w / "source_he.txt").read_text(encoding="utf-8")
+        self.assertIn("החברים שלו", text)
+        self.assertNotIn("הפרק נגמר", text)   # the DROP row kept in fixes.tsv still works
+        r = self.api(f"/api/work/{urllib.parse.quote(w.name)}/review")
+        self.assertEqual(r["fixes"], [{"wrong": "pa שלו", "right": "שלו", "found": 1}])
+
+    def test_no_review_for_a_text_without_ocr(self):
+        self.wait_idle()
+        name = self.lesson("plain lesson.txt")
+        W = urllib.parse.quote(name)
+        code, _ = self.wait(self.api(f"/api/work/{W}/import", {}))
+        self.assertEqual(code, 0)
+        self.assertIsNone(self.api(f"/api/work/{W}")["review"])
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api(f"/api/work/{W}/review")
+        self.assertEqual(e.exception.code, 404)
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.api(f"/api/work/{W}/fixes", {"fixes": []})
+        self.assertEqual(json.loads(e.exception.read())["error"], "noreview")
+
+
+class ReviewHelpers(unittest.TestCase):
+    def test_page_spec(self):
+        self.assertEqual(server.page_spec([1, 2, 3, 5, 7, 8]), "1-3,5,7-8")
+        self.assertEqual(server.page_spec([4]), "4")
+
+    def test_table_rows_become_one_line_pairs(self):
+        rows = [{"wrong": " teh\tcat ", "right": "the  cat"}, {"wrong": "x", "right": ""}, {"wrong": "DROP", "right": "y"},
+                {"wrong": "#a", "right": "b"}, "junk", {"wrong": "same", "right": "same"}, {"wrong": "teh cat", "right": "the cats"}]
+        self.assertEqual(server.clean_fixes(rows, "hebrew"), [("teh cat", "the cats")])   # the last row for a text wins
+        self.assertEqual(server.clean_fixes([{"wrong": "(Smitb),", "right": "Smith,"}], "scan"), [("Smitb", "Smith")])
+        self.assertEqual(server.clean_fixes(None, "scan"), [])
+
+    def test_every_screen_word_in_three_languages(self):
+        """The review screen's words (rv_*) exist in English, Hebrew and Arabic."""
+        import re
+        js = (APP / "ui" / "app.js").read_text(encoding="utf-8")
+        start = {k: js.index(f"\n  {k}: {{") for k in ("en", "he", "ar")}
+        blocks = {"en": js[start["en"]:start["he"]], "he": js[start["he"]:start["ar"]], "ar": js[start["ar"]:js.index("\nlet LANG")]}
+        keys = {k: set(re.findall(r"\b(rv_\w+):", b)) for k, b in blocks.items()}
+        self.assertGreater(len(keys["en"]), 30)
+        self.assertEqual(keys["he"], keys["en"])
+        self.assertEqual(keys["ar"], keys["en"])
+        used = set(re.findall(r"""t\("(rv_\w+)\"""", js))
+        self.assertLessEqual(used, keys["en"])
+        for lang in ("he", "ar"):
+            self.assertIn('"Fixing the text":', blocks[lang])
 
 if __name__ == "__main__":
     unittest.main()

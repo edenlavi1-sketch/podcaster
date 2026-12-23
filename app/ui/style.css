@@ -131,6 +131,9 @@ body.busy .topbar-progress { display: block; }
 button.big { font-size: 17px; padding: 12px 22px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
   font-weight: 700; border-radius: 10px; }
 button.big:hover { filter: brightness(1.08); }
+.fakebtn.big { font-size: 17px; padding: 12px 22px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+  font-weight: 700; border-radius: 10px; }   /* "Save as a file" as the first, main way (a prompt too long to paste) */
+.fakebtn.big:hover { filter: brightness(1.08); }
 /* setup: the step's work is done, Next is the way on (a key saved) */
 button.big.ready { font-size: 19px; padding: 14px 30px; box-shadow: 0 0 0 4px var(--accent-soft); animation: ready 1.6s ease-in-out 3; }
 @keyframes ready { 50% { box-shadow: 0 0 0 9px var(--accent-soft); } }
@@ -144,6 +147,15 @@ button.big.ready { font-size: 19px; padding: 14px 30px; box-shadow: 0 0 0 4px va
 .headline { font-size: 17px; font-weight: 650; margin: 0 0 4px; }
 .good { color: var(--ok); font-weight: 600; }
 .warn { color: var(--warn); }
+.over { color: var(--err); font-weight: 600; }
+.findings { margin: 8px 0; padding: 8px 12px; border-radius: 8px; font-size: 14px; }   /* the script check's list */
+.findings ul { margin: 4px 0 0; padding-inline-start: 20px; }
+.findings li { margin: 4px 0; }
+.findings.must { background: var(--err-soft); }
+.findings.must > strong { color: var(--err); }
+.findings.should { background: var(--warn-soft); }
+.findings.should > strong { color: var(--warn); }
+.pill.again { font-size: 12px; padding: 0 8px; }   /* more audio requests than today's left (M11) */
 .note { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .final { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
 #video iframe { width: 100%; max-width: 560px; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; margin-top: 10px; }
@@ -253,3 +265,31 @@ button.dangerbtn { background: var(--err); color: #fff; border-color: var(--err)
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .modalcard { background: var(--panel); color: var(--ink); border-radius: var(--radius); box-shadow: var(--shadow); max-width: 460px; width: 100%; padding: 18px 20px; }
 .modalcard h2 { margin-top: 0; }
+
+/* ---- 1b. Read the text: the page beside its text, the doubtful words, the corrections */
+main.wide { max-width: 1400px; }
+.rvnav { margin: 10px 0; }
+.rvnav select { max-width: 260px; }
+.rvgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 860px) { .rvgrid { grid-template-columns: 1fr; } }
+.rvimg { background: #fff; border: 1px solid var(--line); border-radius: 8px; max-height: 75vh; overflow: auto; cursor: zoom-in; }
+.rvimg img { display: block; width: 100%; height: auto; }
+.rvimg.zoom { cursor: zoom-out; }
+.rvimg.zoom img { width: 200%; max-width: none; }
+.rvtext { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; max-height: 75vh;
+  overflow: auto; white-space: pre-wrap; line-height: 1.8; font-size: 15px; }
+.rvtext .w { cursor: pointer; border-radius: 3px; }
+.rvtext .w:hover { background: var(--accent-soft); }
+.rvtext .w.doubt { background: var(--warn-soft); color: var(--warn); text-decoration: underline wavy; text-underline-offset: 3px; }
+.rvtext .w.fixed { background: var(--ok-soft); color: var(--ok); text-decoration: line-through; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font-size: 13px; padding: 2px 10px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+ul.flagged { margin: 4px 0; padding-inline-start: 20px; font-size: 14px; }
+ul.flagged li { margin: 4px 0; }
+table.fixes { border-collapse: collapse; width: 100%; }
+table.fixes th { text-align: start; font-size: 13px; color: var(--muted); font-weight: 600; }
+table.fixes td { padding: 3px 4px; }
+table.fixes td.arrow { color: var(--muted); width: 1em; }
+table.fixes input { width: 100%; box-sizing: border-box; }
+.found { color: var(--ok); }
+.notfound { color: var(--warn); }
