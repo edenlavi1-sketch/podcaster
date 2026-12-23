@@ -505,6 +505,7 @@ class Api(unittest.TestCase):
         w = self.script(name, 2, 200)
         seen = self.fake_audio(w, seconds=30)
         job = self.app.run_action(w, "audio", {"sections": "B0,B1"})
+        self.assertTrue(self.app.detail(w)["job_running"])      # the page follows it (and its timer) without a full refresh
         mark = server.meta(w)["audio_job"]
         self.assertEqual((mark["session"], mark["body"]), (self.app.session, {"sections": "B0,B1"}))
         self.app.close()                                          # Quit, or an update's restart

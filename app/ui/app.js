@@ -900,6 +900,9 @@ async function upload(file) {
 // ------------------------------------------------------------------ one podcast
 async function renderWork(v, name) {
   let d; try { d = await api(`/api/work/${encodeURIComponent(name)}`); } catch (e) { S.route = "home"; return render(); }
+  // a step the server started by itself (quick mode, audio resumed after a close): follow it here, with its timer,
+  // without waiting for the next full refresh (2026-12-23: the timer showed only after reopening the podcast)
+  if (d.job_running && !JOB.id) { await refresh(); if (JOB.id) return; }
   if (d.mode === "quick" && !d.final) return renderQuick(v, d, name);
   const W = encodeURIComponent(name);
   const check = d.check, found = check ? check.errors + check.warnings : null;

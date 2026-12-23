@@ -373,6 +373,8 @@ class App:
         d["estimate"] = {"words": words, "minutes": round(words / 183, 1), "sample_minutes": round(sample_words / 183, 1),
                          # flow.py check-dialogue counts 183 words a minute
                          "requests": max(1, -(-len(d["dialogue"]) // 3500)) if d["dialogue"] else 0}   # render_gemini --chunk-chars 3500
+        job = self.current   # a step of this podcast the server started by itself (quick mode, a resume): the page follows it
+        d["job_running"] = bool(job and job.ended is None and (getattr(job, "where", None) or {}).get("work") == w.name)
         d["audio_plan"] = self.audio_plan(w) if d["has_dialogue"] else None
         if d["audio_plan"]:
             d["estimate"]["requests"] = d["audio_plan"]["total"]
