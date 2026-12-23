@@ -807,7 +807,7 @@ def full_prompt(w: Path) -> str:
     lesson = course_request(m.get("course") or "", m.get("lesson_name") or "") if m.get("kind") == "lesson" else ""
     src = source_language(w)
     terms = terms_request(src, s["podcast_lang"]) if src and src != s["podcast_lang"] else ""
-    world = world_request(s["my_world"]) if beta_features() and s["my_world"] else ""
+    world = world_request(s["my_world"]) if s["my_world"] else ""
     return text + (voice_request() if s["author_voice"] else "") + world + lesson + title_request(s["podcast_lang"]) + terms
 
 
@@ -1043,8 +1043,10 @@ def check_report(w: Path, d: dict) -> str:
     est = d.get("estimate") or {}
     lines = [f"Step: 3 (the script check: still not fixed after {meta(w).get('rounds') or 0} improvement round(s))",
              f"App build: {version}", f"Podcast language: {store.load()['podcast_lang']}",
-             f"Source: {d.get('paragraphs')} paragraphs, {d.get('batches')} batch(es); script: {est.get('words')} words "
-             f"(about {est.get('minutes')} min)", "", "Findings (level, checks in a row that found it, text):"]
+             (f"Sources: {len(d.get('files') or [])} file(s)" if d.get("kind") == "lesson" else   # a lesson's files have their own text
+              f"Source: {d.get('paragraphs')} paragraphs, {d.get('batches')} batch(es)")
+             + f"; script: {est.get('words')} words (about {est.get('minutes')} min)", "",
+             "Findings (level, checks in a row that found it, text):"]
     for i in check.get("items", []):
         first, *rest = i["text"].split("\n")
         lines.append(f"{i['level']} x{i.get('rounds', 1)}: {scrub(first)}")
@@ -1505,7 +1507,8 @@ def update_channel() -> str:
 
 
 def beta_features() -> bool:
-    """Features still in beta (the modes, 2026-12-23) show on the beta channel; PODCASTER_BETA=1 shows them in a dev copy."""
+    """Features still in beta show on the beta channel; PODCASTER_BETA=1 shows them in a dev copy. None right now: the
+    modes, semesters and "My world" were released in 1.2 (2026-12-23)."""
     return update_channel() == "beta" or os.environ.get("PODCASTER_BETA") == "1"
 
 
@@ -2690,7 +2693,7 @@ def make_handler(app: App):
                     import main as appmain
                     works = app.works()
                     return self.send(200, {"settings": s, "keys": [store.masked(k) for k in store.keys()],
-                                           "semesters": semesters.listing(app.output(), works) if beta_features() else None,
+                                           "semesters": semesters.listing(app.output(), works),
                                            "key_usage": key_usage(store.keys()),
                                            "extras": extras.status(), "plan": appmain.plan(app.env()),
                                            "folders": store.output_choices(), "drive": drive_folder(),
@@ -2905,34 +2908,10 @@ def make_handler(app: App):
             name = urllib.parse.unquote(self.headers.get("X-Filename", "lesson.txt"))
             if Path(name).suffix.lower() not in SOURCE_KINDS:
                 return self.send(400, {"error": "Use a .pdf, .docx, .pptx or .txt file"})
-            if beta_features():   # the modes: 1-4 files first, then the mode
-                return self.upload_beta(name)
-            base = slug(name)
-            w = app.output() / base
-            k = 2
-            while w.exists():
-                w = app.output() / f"{base}-{k}"
-                k += 1
-            (w / "_upload").mkdir(parents=True)
-            dest = w / "_upload" / Path(name).name
-            left = int(self.headers.get("Content-Length") or 0)
-            h = hashlib.sha256()
-            with dest.open("wb") as f:
-                while left > 0:
-                    chunk = self.rfile.read(min(left, 1 << 20))
-                    if not chunk:
-                        break
-                    f.write(chunk)
-                    h.update(chunk)
-                    left -= len(chunk)
-            set_meta(w, semester=semesters.for_new_podcast(app.output()))   # the semester the podcasts page shows
-            set_meta(w, source_sha256=h.hexdigest(), source_name=Path(name).name,
-                     mode="quick" if store.load()["quick_mode"] else "detailed")   # quick: only what needs the user
-            app.advance(w)   # quick mode reads the file at once
-            return self.send(200, app.detail(w))
+            return self.upload_files(name)   # the modes: 1-4 files first, then the mode (beta until 1.2)
 
-        def upload_beta(self, name: str):
-            """The modes (beta): a new podcast starts with its first file, the mode not picked yet (kind "new": nothing is
+        def upload_files(self, name: str):
+            """The modes: a new podcast starts with its first file, the mode not picked yet (kind "new": nothing is
             read until it is); X-Work adds a file to such a podcast, up to MAX_FILES."""
             left = int(self.headers.get("Content-Length") or 0)
             target = urllib.parse.unquote(self.headers.get("X-Work", ""))

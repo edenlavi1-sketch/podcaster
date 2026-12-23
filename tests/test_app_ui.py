@@ -462,6 +462,7 @@ class Api(unittest.TestCase):
         d = self.api("/api/upload", raw=lesson.encode("utf-8"), headers={"X-Filename": urllib.parse.quote("שיעור 7.txt")})
         w = urllib.parse.quote(d["name"])
         self.assertEqual((d["upload"], d["has_text"]), ("שיעור 7.txt", False))
+        self.api(f"/api/work/{w}/kind", {"kind": "single"})        # the mode, picked after the file (1.2)
         code, lines = self.wait(self.api(f"/api/work/{w}/import", {}))   # the import makes the prompt too
         self.assertEqual(code, 0, "\n".join(lines[-10:]))
         d = self.api(f"/api/work/{w}")
@@ -502,7 +503,9 @@ class Api(unittest.TestCase):
         self.assertIn(d["name"], names)
 
     def lesson(self, filename: str, text: str = "## אחת\nפסקה ראשונה על בדידות.\n\nפסקה שנייה.\n") -> str:
+        """A single file podcast: the file, then the mode (since 1.2 a new podcast's mode is picked after its files)."""
         d = self.api("/api/upload", raw=text.encode("utf-8"), headers={"X-Filename": urllib.parse.quote(filename)})
+        self.api(f"/api/work/{urllib.parse.quote(d['name'])}/kind", {"kind": "single"})
         return d["name"]
 
     def fake_audio(self, w: Path, seconds: float = 0):
@@ -626,6 +629,20 @@ class Api(unittest.TestCase):
         self.assertIn("issues/new", r["issue_url"])
         self.assertTrue((folder / "dialogue" / "dialogue_he.txt").is_file())
 
+    def test_suggestions_alone_are_not_stuck(self):
+        """2026-12-23 report: after round 3 the only finding left was one new suggestion ([KEYS] a word short), and the
+        page said "Still not fixed" and asked for a report. Suggestions never hold the audio back: only must-fix items
+        left after the round limit are a loop. The report of a Lesson prep podcast counts its files (it said "0 paragraphs")."""
+        js = (APP / "ui" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const stuckLoop = (d) => !!(d.check && d.check.errors && d.rounds >= d.round_limit);", js)
+        name = self.lesson("lessonreport.txt")
+        detail = {"kind": "lesson", "files": ["a.pdf", "b.pdf"], "paragraphs": 0, "batches": 0,
+                  "estimate": {"words": 1152, "minutes": 6.3},
+                  "check": {"items": [{"level": "WARN", "text": "KEYS: only 59 words", "rounds": 1}]}}
+        text = server.check_report(self.out / name, detail)
+        self.assertIn("Sources: 2 file(s); script: 1152 words (about 6.3 min)", text)
+        self.assertNotIn("0 paragraphs", text)
+
     def test_try_again_after_a_failed_audio_step(self):
         """2026-12-23: in quick mode, "Try again" after a failed audio step crashed the server (the notes' quota_until was
         null, compared with a time) and the page said "network error". Now it answers; and any server bug comes back
@@ -743,8 +760,7 @@ class Api(unittest.TestCase):
             self.assertEqual(sems[nxt]["name"], "סמסטר ב' (שלי)")
             self.assertEqual(g["active"], "")
             os.environ["PODCASTER_BETA"] = "0"
-            if server.update_channel() != "beta":
-                self.assertIsNone(self.api("/api/state")["semesters"])   # the release doesn't show them
+            self.assertTrue(self.api("/api/state")["semesters"])       # released in 1.2: shown on every channel
         finally:
             if real is None:
                 os.environ.pop("PODCASTER_BETA", None)
@@ -827,8 +843,7 @@ class Api(unittest.TestCase):
             self.assertNotIn("THE LISTENER'S WORLD", server.full_prompt(folder))
             server.set_meta(folder, kind=None)
             os.environ["PODCASTER_BETA"] = "0"
-            if server.update_channel() != "beta":
-                self.assertNotIn("THE LISTENER'S WORLD", server.full_prompt(folder))   # the release: no change
+            self.assertIn("THE LISTENER'S WORLD", server.full_prompt(folder))     # released in 1.2: every channel
             os.environ["PODCASTER_BETA"] = "1"
             store.save({"my_world": []})
             self.assertNotIn("THE LISTENER'S WORLD", server.full_prompt(folder))       # no words: nothing added
@@ -1197,11 +1212,10 @@ class Api(unittest.TestCase):
         self.assertEqual(e.exception.code, 400)
         return json.loads(e.exception.read())["error"]
 
-    def test_modes_off_without_beta(self):
-        d = self.upload_to("no-beta.txt", "## א\nפסקה.\n")   # beta off: a podcast as before the modes
-        self.assertEqual(d["kind"], "single")
-        self.assertNotIn("kind", server.meta(self.out / d["name"]))
-        self.assertFalse(self.api("/api/state")["beta"])
+    def test_modes_on_without_beta(self):
+        """Released in 1.2: the modes show on the release channel too (files first, then the mode)."""
+        d = self.upload_to("no-beta.txt", "## א\nפסקה.\n")
+        self.assertEqual((d["kind"], d["files"]), ("new", ["no-beta.txt"]))
 
     def test_modes_files_first_then_the_tiles_rules(self):
         self.beta()

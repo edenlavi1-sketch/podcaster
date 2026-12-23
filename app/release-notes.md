@@ -1,8 +1,5 @@
 ## What's new in 1.2
 
-This is a **beta**: new features arrive here first and may have rough edges. Back to the regular version any time:
-Settings -> **Version and updates** -> **Updates from: Release**.
-
 - **Modes for a new podcast:** add 1-4 files, then pick:
   - **Single file podcast:** as before.
   - **Lesson prep:** one podcast from 2-4 sources of a lesson. Give the course and the lesson's name, and the hosts say
@@ -20,7 +17,8 @@ Settings -> **Version and updates** -> **Updates from: Release**.
   2026") and renamable. Courses belong to their semester, and new podcasts go into the semester you're looking at.
   Podcasts made earlier are placed by the date they were made.
 - **Screenshots in problem reports:** add or paste up to 3 (Win+Shift+S, then Ctrl+V). They go only to the author.
-- Everything in 1.1, on the beta update channel.
+- **Script check:** when only suggestions are left after the improvement rounds, the app no longer says "Still not fixed"
+  and asks for a report: suggestions never hold the audio back, so go on to step 4.
 
 ## What was new in 1.1
 

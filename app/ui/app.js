@@ -16,7 +16,7 @@ const WORDS = {
   en: {
     nav_home: "Podcasts", nav_settings: "Settings", save: "Save", cancel: "Cancel", job_log: "Details", back: "Back", next: "Next", skip: "Skip",
     home_title: "Your podcasts", home_sub: "Turn a lesson file into a checked two-host podcast.",
-    drop: "Drop a lesson file here (.pdf, .docx, .pptx, .txt)", choose: "Choose a file", no_works: "No podcasts yet. Start with a file above.",
+    no_works: "No podcasts yet. Start with a file above.",
     pill_text: "Text", pill_script: "Script", pill_ready: "Checked", pill_audio: "Audio",
     s1: "Text in", s2: "Write the script", s3: "Improve the script", s4: "Audio",
     st_todo: "Not started", st_done: "Done", st_attention: "Can be better", st_wait: "After the step before", st_running: "Working…",
@@ -210,7 +210,7 @@ const WORDS = {
     // the modes (beta, design-ui.md section 11)
     md_drop: "Drop 1 to 4 files here (.pdf, .docx, .pptx, .txt)", md_choose: "Choose files", md_max4: "Up to 4 files: the first 4 were added.",
     md_new_title: "What should Podcaster make?", md_files: "Your files", md_add: "＋ Add a file", md_remove: "Remove",
-    md_files_note: "Up to 4 files, of the same kinds as always (.pdf, .docx, .pptx, .txt).", md_beta: "Beta",
+    md_files_note: "Up to 4 files, of the same kinds as always (.pdf, .docx, .pptx, .txt).",
     md_single: "Single file podcast", md_single_sub: "Two hosts talk one file through: the usual podcast.",
     md_lesson: "Lesson prep", md_lesson_sub: "One podcast from 2-4 files for one class: every idea of every file, and what ties them together.",
     md_summary: "Summary", md_summary_sub: "A short written summary of one file, to read: its main ideas, each with where it came from.",
@@ -255,7 +255,7 @@ const WORDS = {
   he: {
     nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
     home_title: "הפודקאסטים שלך", home_sub: "קובץ של שיעור הופך לפודקאסט בדוק עם שני מנחים.",
-    drop: "גררו לכאן קובץ שיעור (‎.pdf, .docx, .pptx, .txt‎)", choose: "בחירת קובץ", no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
+    no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
     pill_text: "טקסט", pill_script: "תסריט", pill_ready: "נבדק", pill_audio: "שמע",
     s1: "הכנסת הטקסט", s2: "כתיבת התסריט", s3: "שיפור התסריט", s4: "שמע",
     st_todo: "עוד לא התחיל", st_done: "הושלם", st_attention: "אפשר לשפר", st_wait: "אחרי השלב הקודם", st_running: "בעבודה…",
@@ -452,7 +452,7 @@ const WORDS = {
     // the modes (beta)
     md_drop: "גררו לכאן 1 עד 4 קבצים (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "בחירת קבצים", md_max4: "עד 4 קבצים: נוספו 4 הראשונים.",
     md_new_title: "מה Podcaster יכין?", md_files: "הקבצים שלך", md_add: "＋ הוספת קובץ", md_remove: "הסרה",
-    md_files_note: "עד 4 קבצים, מאותם סוגים כמו תמיד (‎.pdf, .docx, .pptx, .txt‎).", md_beta: "בטא",
+    md_files_note: "עד 4 קבצים, מאותם סוגים כמו תמיד (‎.pdf, .docx, .pptx, .txt‎).",
     md_single: "פודקאסט מקובץ אחד", md_single_sub: "שני מנחים משוחחים על קובץ אחד: הפודקאסט הרגיל.",
     md_lesson: "הכנה לשיעור", md_lesson_sub: "פודקאסט אחד מ-2 עד 4 קבצים לשיעור אחד: כל רעיון מכל קובץ, ומה שמחבר ביניהם.",
     md_summary: "סיכום", md_summary_sub: "סיכום כתוב וקצר של קובץ אחד, לקריאה: הרעיונות המרכזיים, ולצד כל אחד מאיפה הוא לקוח.",
@@ -497,7 +497,7 @@ const WORDS = {
   ar: {
     nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
     home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل ملف درس إلى بودكاست مُدقَّق بمقدّمَين اثنين.",
-    drop: "اسحب ملف الدرس إلى هنا (‎.pdf, .docx, .pptx, .txt‎)", choose: "اختيار ملف", no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
+    no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
     pill_text: "النص", pill_script: "النص الحواري", pill_ready: "مُدقَّق", pill_audio: "الصوت",
     s1: "إدخال النص", s2: "كتابة النص الحواري", s3: "تحسين النص الحواري", s4: "الصوت",
     st_todo: "لم يبدأ", st_done: "اكتمل", st_attention: "يمكن تحسينه", st_wait: "بعد الخطوة السابقة", st_running: "قيد العمل…",
@@ -694,7 +694,7 @@ const WORDS = {
     // the modes (beta)
     md_drop: "اسحب إلى هنا من ملف واحد إلى 4 ملفات (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "اختيار ملفات", md_max4: "حتى 4 ملفات: أُضيفت الملفات الأربعة الأولى.",
     md_new_title: "ماذا يُعِدّ Podcaster؟", md_files: "ملفاتك", md_add: "＋ إضافة ملف", md_remove: "إزالة",
-    md_files_note: "حتى 4 ملفات، من الأنواع نفسها كالمعتاد (‎.pdf, .docx, .pptx, .txt‎).", md_beta: "تجريبي",
+    md_files_note: "حتى 4 ملفات، من الأنواع نفسها كالمعتاد (‎.pdf, .docx, .pptx, .txt‎).",
     md_single: "بودكاست من ملف واحد", md_single_sub: "مقدّمان يتحاوران حول ملف واحد: البودكاست المعتاد.",
     md_lesson: "التحضير للدرس", md_lesson_sub: "بودكاست واحد من 2 إلى 4 ملفات لدرس واحد: كل فكرة من كل ملف، وما يربط بينها.",
     md_summary: "ملخّص", md_summary_sub: "ملخّص مكتوب وقصير لملف واحد، للقراءة: أفكاره الرئيسية، ومع كل منها موضعها في المصدر.",
@@ -1025,9 +1025,11 @@ function findingsHtml(check, T = t) {   // T: the words of the mode (a summary s
   return `${must.length ? `<div class="findings must"><strong>${T("must_title")}</strong><ul>${must.map(li).join("")}</ul></div>` : ""}
     ${should.length ? `<div class="findings should"><strong>${T("should_title")}</strong><ul>${should.map(li).join("")}</ul></div>` : ""}`;
 }
-const stuckLoop = (d) => !!(d.check && d.check.items && d.check.items.length && d.rounds >= d.round_limit);
+// stuck: must-fix items left after round_limit rounds. Suggestions alone never hold the audio back, so they are not a loop
+// to report (2026-12-23 report: one new suggestion, a [KEYS] a word short, after round 3 showed "Still not fixed").
+const stuckLoop = (d) => !!(d.check && d.check.errors && d.rounds >= d.round_limit);
 function loopNotes(d, T = t) {
-  const c = d.check, repeated = !c.errors && c.items.some((i) => i.rounds > 1);
+  const c = d.check, repeated = !c.errors && (c.items.some((i) => i.rounds > 1) || d.rounds >= d.round_limit);
   return `${repeated && !stuckLoop(d) ? `<p class="note">${T("should_repeat")}</p>` : ""}
     ${stuckLoop(d) ? `<div class="problem"><strong>${t("stuck_title", d.rounds)}</strong><div class="small">${T("stuck_sub")}</div>
       <div class="row" style="margin-top:8px"><button id="stuckreport" type="button">${t("err_report")}</button>
@@ -1126,7 +1128,7 @@ function wireSemesters() {
 
 function renderHome(v) {
   const F = S.filter || (S.filter = { q: "", course: "", unl: false, hits: null });
-  const semOn = S.beta && S.sems, act = semOn ? S.sems.active : "";
+  const semOn = !!S.sems, act = semOn ? S.sems.active : "";
   const inSem = (w) => !act || w.semester === act;
   const courses = act && semById(act) ? semById(act).courses : [...new Set(S.works.map((w) => w.course).filter(Boolean))].sort();
   const shown = S.works.filter((w) => inSem(w) && (!F.course || w.course === F.course) && (!F.unl || !w.listened)
@@ -1136,15 +1138,15 @@ function renderHome(v) {
       <div class="name" dir="auto">${esc(w.title || w.name)}${w.listened ? ` <span class="okmark" title="${t("listened")}">✓</span>` : ""}</div>
       ${w.course || (w.tags && w.tags.length) || (semOn && !act) ? `<div class="small muted" dir="auto">${semOn && !act ? esc(semName(semById(w.semester))) + (w.course ? " · " : "") : ""}${esc(w.course || "")}${w.tags && w.tags.length ? " · " + esc(w.tags.join(", ")) : ""}</div>` : ""}
       <div class="muted small">${new Date(w.modified * 1000).toLocaleString(LOCALE[LANG])}</div>
-      <div class="pills">${S.beta || w.kind !== "single" ? `<span class="pill kind">${t(w.kind === "new" ? "md_kind_new" : "md_" + w.kind)}</span>` : ""}
+      <div class="pills"><span class="pill kind">${t(w.kind === "new" ? "md_kind_new" : "md_" + w.kind)}</span>
         ${w.kind === "new" ? "" : `<span class="pill ${(w.kind === "lesson" ? w.lesson_read : w.has_text) ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t(w.kind === "summary" ? "md_pill_summary" : "pill_script")}</span>
         <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span>${w.kind === "summary" ? `<span class="pill ${w.final ? "done" : ""}">${t("md_pill_ready")}</span>`
           : `<span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>`}`}
         ${w.sample && !w.final ? `<span class="pill sample">▶ ${t("pill_sample")}</span>` : ""}${w.rating ? starsHtml(w.rating, false) : ""}
       </div></button>${w.final ? "" : `<button class="dangerbtn small carddel" type="button" data-del="${esc(w.name)}" data-title="${esc(w.title || w.name)}">🗑 ${t("del_card")}</button>`}</div>`).join("");
   const main = `<h1>${act ? esc(semName(semById(act))) : t("home_title")}</h1><div class="muted">${t("home_sub")}</div>
-    <label class="drop" id="drop"><div>${t(S.beta ? "md_drop" : "drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t(S.beta ? "md_choose" : "choose")}</span></div>
-      <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt" ${S.beta ? "multiple" : ""} hidden></label>
+    <label class="drop" id="drop"><div>${t("md_drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t("md_choose")}</span></div>
+      <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>
     ${S.works.length ? `<div class="filters"><input id="search" type="search" dir="auto" placeholder="${t("search_ph")}" value="${esc(F.q)}">
         <div class="chips"><button type="button" data-course="" class="${!F.course ? "on" : ""}">${t("all_courses")}</button>
           ${courses.map((c) => `<button type="button" data-course="${esc(c)}" class="${F.course === c ? "on" : ""}" dir="auto">${esc(c)}</button>`).join("")}
@@ -1178,8 +1180,8 @@ function renderHome(v) {
   const drop = $("#drop");
   ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && (S.beta ? uploadMany(ev.dataTransfer.files) : upload(ev.dataTransfer.files[0])));
-  $("#file").onchange = (ev) => ev.target.files[0] && (S.beta ? uploadMany(ev.target.files) : upload(ev.target.files[0]));
+  drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && uploadMany(ev.dataTransfer.files));
+  $("#file").onchange = (ev) => ev.target.files[0] && uploadMany(ev.target.files);
 }
 // the modes (beta): 1-4 files make one new podcast (the first file starts it, the others join it); the mode is picked after.
 // HAVE: the files the podcast WORK already has (adding to it from its page).
@@ -1196,12 +1198,6 @@ async function uploadMany(list, work = null, have = 0) {
   } catch (e) { fail(e); }
   if (!d) return;
   await refresh(); S.route = "work"; S.work = d.name; render();
-}
-async function upload(file) {
-  try {
-    const d = await api("/api/upload", file, { raw: true, headers: { "X-Filename": encodeURIComponent(file.name) } });
-    await refresh(); S.route = "work"; S.work = d.name; render();
-  } catch (e) { fail(e); }
 }
 
 // ------------------------------------------------------------------ one podcast
@@ -1460,7 +1456,7 @@ function renderNew(v, d, name) {
   const tile = (k, ok, suggest, why) => `<button type="button" class="tile ${ok ? "" : "off"} ${suggest ? "suggest" : ""}" data-kind="${k}"
       ${ok ? "" : 'aria-disabled="true"'} title="${esc(why)}"><span class="tilehead"><strong>${t("md_" + k)}</strong>${suggest ? `<span class="pill done">${t("md_suggested")}</span>` : ""}</span>
       <span class="small">${t("md_" + k + "_sub")}</span>${why ? `<span class="why small">${esc(why)}</span>` : ""}</button>`;
-  v.innerHTML = `<div class="row"><h1 dir="auto">${esc(d.title || name)}</h1><span class="pill">${t("md_beta")}</span>
+  v.innerHTML = `<div class="row"><h1 dir="auto">${esc(d.title || name)}</h1>
       <button class="dangerbtn small" id="delnew" type="button">🗑 ${t("del_card")}</button><span class="spacer"></span>
       <button data-go="home" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("nav_home")}</button></div>
     <section class="panel"><h2>${t("md_files")}</h2>
@@ -1738,7 +1734,7 @@ function paintStars(box, v) {
 }
 
 function organiseLine(d, name) {
-  const semOn = S.beta && S.sems;
+  const semOn = !!S.sems;
   if (!S.open[name + ":org"]) return `<div class="orgline small muted"><span dir="auto">📁 ${semOn ? esc(semName(semById(d.semester))) + " · " : ""}${esc(d.course || t("no_course"))}${d.tags && d.tags.length ? " · " + esc(d.tags.join(", ")) : ""}</span>
     <button type="button" class="linkish small" id="orgedit">${t("organise")}</button></div>`;
   const sem = semOn ? semById(d.semester) : null;
@@ -2041,7 +2037,7 @@ async function renderSetup(v) {
         <button type="button" data-v="en" class="${s.ui_lang === "en" ? "on" : ""}">English</button><button type="button" data-v="he" class="${s.ui_lang === "he" ? "on" : ""}">עברית</button><button type="button" data-v="ar" class="${s.ui_lang === "ar" ? "on" : ""}">العربية</button></div></div>
       <div class="field"><label>${t("set_podcast")}</label><div class="seg" id="podseg">
         <button type="button" data-v="en" class="${s.podcast_lang === "en" ? "on" : ""}">${t("lang_en")}</button><button type="button" data-v="he" class="${s.podcast_lang === "he" ? "on" : ""}">${t("lang_he")}</button><button type="button" data-v="ar" class="${s.podcast_lang === "ar" ? "on" : ""}">${t("lang_ar")}</button></div>
-        <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>${S.beta ? worldBox() : ""}`;
+        <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>${worldBox()}`;
   } else if (n === 1) { sub = t("su_key_sub"); body = keyPanel(true); }
   else if (n === 2) { sub = t("su_voice_sub"); body = voicePanel(); }
   else if (n === 3) { sub = t("su_folder_sub"); body = folderPanel(); }
@@ -2122,7 +2118,7 @@ function renderSettings(v) {
         <option value="release" ${ch === "release" ? "selected" : ""}>${t("ch_release")}</option>
         <option value="beta" ${ch === "beta" ? "selected" : ""}>${t("ch_beta")}</option></select>
         <span class="small muted">${t("ch_note")}</span></div></div>
-    ${S.beta ? `<div class="panel">${worldBox()}</div>` : ""}
+    <div class="panel">${worldBox()}</div>
     <div class="panel"><h2>${t("set_terms")}</h2>${Object.keys(s.term_pairs || {}).length
       ? Object.entries(s.term_pairs).map(([pair, on]) => `<label class="row small"><input type="checkbox" data-termpair="${esc(pair)}" ${on ? "checked" : ""}> ${t("terms_switch")} (${pairLabel(pair)})</label>`).join("")
       : `<p class="small muted">${t("set_terms_none")}</p>`}</div>

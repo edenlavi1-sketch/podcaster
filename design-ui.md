@@ -517,9 +517,9 @@ Google Form as the bug reports (10.3), a few lines of Apps Script that turn its 
 - Limits: the Form's address is in the app, so anyone could add rows (the same as the bug-report form); Google Forms takes
   far more responses than this needs. Only podcasts finished in the app are counted, not ones made with the CLI.
 
-## 11. Modes (beta, built 2026-12-23)
-Shown only on the beta update channel (`S.beta` in the page, `beta_features()` on the server; `PODCASTER_BETA=1` in a dev
-copy). With beta off the app works as before: one file, the single-file flow.
+## 11. Modes (built 2026-12-23, released in 1.2)
+Built on the beta channel, released to everyone in 1.2 (2026-12-23): the `beta_features()` checks are gone (the function stays
+for the next beta feature). A podcast made before the modes has no kind and is a single-file podcast.
 
 **A new podcast** starts with 1 to 4 files (.pdf, .docx, .pptx, .txt). The first file makes the podcast folder (its
 `_app.json` `kind` is `"new"`, nothing is read yet); the others join it (`X-Work` on the upload), up to 4, and can be
@@ -531,7 +531,7 @@ removed again. Then three tiles:
 | 2-4 | grey; pointing at it: use Lesson prep | **green, "Suggested"** | grey; pointing at it: one file only |
 
 The mode stays in `_app.json` as `kind` (`single`, `lesson`, `summary`); a podcast with no `kind` was made before the
-modes and is a single-file podcast. The main page's cards show the mode (in beta) and their pills follow it.
+modes and is a single-file podcast. The main page's cards show the mode and their pills follow it.
 
 **Single file podcast**: today's flow, unchanged, quick and detailed views included (quick mode starts once the mode is
 picked).
