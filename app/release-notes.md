@@ -1,4 +1,14 @@
-## What's new in 1.1
+## What's new in 1.2 (beta)
+
+This is a **beta**: new features arrive here first and may have rough edges. Back to the regular version any time:
+Settings -> **Version and updates** -> **Updates from: Release**.
+
+- The first beta: everything in 1.1, on the beta update channel.
+- Coming next in the beta: **modes** for a new podcast: a single-file podcast, **lesson prep** (a podcast from 2-4 sources
+  of one lesson, with the course and the lesson's name), and a **summary** to read, with the source page and paragraph
+  after each paragraph.
+
+## What was new in 1.1
 
 - **Beta versions:** Settings -> **Version and updates** -> **Updates from: Beta** gets new features before everyone else
   (they may have rough edges). Back to **Release** installs the latest release.
