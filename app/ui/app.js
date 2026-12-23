@@ -185,6 +185,7 @@ const WORDS = {
     machine_cpu: (n, c, th) => `Processor: ${n} (${c} cores, ${th} threads)`, machine_ram: (x) => `Memory: ${x}`,
     machine_gpu: (x) => `Graphics: ${x}`, machine_note: "Kept on this PC: it tells which local voice tools this PC could run.",
     made_title: "Your podcast is being made", made_time: (m) => `It takes about ${m} min. You can keep using the PC meanwhile.`,
+    eta_left: (s) => (s < 60 ? "less than a minute left" : `about ${Math.round(s / 60)} min left`),
     made_ask: "After you listen, please rate it and say what could be better: every answer helps improve Podcaster.", made_ok: "OK",
     gemini_policy: "Podcaster uses Gemini's free plan, which Google can change at any time. If it does, Podcaster will switch to voice AI that runs on your own PC. Podcaster runs locally, so your PC only handles your own podcasts.",
     coffee: "☕ Buy me a coffee", coffee_sub: "Podcaster is free. If it helps you, you can thank the author with a coffee.",
@@ -310,8 +311,8 @@ const WORDS = {
     rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
     set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
     errors_first: "השמע מחכה לתיקון מה שחייב תיקון בשלב 3, אחרת הוא יקריא טעויות.",
-    set_title: "הגדרות", set_ui: "שפת המסכים של האפליקציה", set_podcast: "שפת הפודקאסטים",
-    set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת המסכים או המסמך.",
+    set_title: "הגדרות", set_ui: "שפת הממשק של האפליקציה", set_podcast: "שפת הפודקאסטים",
+    set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת הממשק או המסמך.",
     ar_untested: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: אף דובר ערבית לא סקר עדיין אף אחד מהם. נשמח שתדרגו כל פודקאסט בערבית ותכתבו בכמה מילים איך נשמעה הערבית (ניסוח, הגייה, קולות). הביקורת שלכם קובעת מה יתוקן.",
     ar_rate_ask: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: נשמח לדירוג ולכמה מילים על איך נשמעה הערבית.",
     set_out: "לאן הפודקאסטים נשמרים", set_keys: "מפתחות Gemini (בשביל הקולות)", keys_none: "עוד אין מפתח.",
@@ -329,7 +330,7 @@ const WORDS = {
     busy: "מחכים שהמשימה הנוכחית תסתיים.", failed: "נעצר עם שגיאה.", finished: "הסתיים.",
     folder_docs: "מסמכים\\Podcaster (מומלץ)", folder_desk: "שולחן העבודה\\Podcaster", folder_other: "תיקייה אחרת:",
     su_title: "ברוכים הבאים ל-Podcaster", su_steps: ["שפות", "מפתח Gemini", "קולות", "תיקייה", "כלים נוספים", "בדיקה"],
-    su_lang_sub: "בוחרים את שפת המסכים ואת שפת הפודקאסטים שתפיקו.",
+    su_lang_sub: "בוחרים את שפת הממשק ואת שפת הפודקאסטים שתפיקו.",
     su_key_sub: "הקולות מגיעים מ-Gemini של Google. כל אחד משתמש במפתח חינמי משלו.",
     su_folder_sub: "הפודקאסטים, התסריטים והשמע נשמרים בתיקייה הזו.",
     su_extras_sub: "רשות, וגדולים. האפליקציה עובדת גם בלעדיהם; הם הופכים את השמע לאחיד יותר ויכולים לבדוק אותו בהאזנה.",
@@ -359,6 +360,7 @@ const WORDS = {
     machine_cpu: (n, c, th) => `מעבד: ${n} (${c} ליבות, ${th} תהליכונים)`, machine_ram: (x) => `זיכרון: ${x}`,
     machine_gpu: (x) => `גרפיקה: ${x}`, machine_note: "נשמר במחשב הזה: לפיו יודעים אילו כלי קול מקומיים המחשב יכול להריץ.",
     made_title: "הפודקאסט שלך בהפקה", made_time: (m) => `זה לוקח בערך ${m} דקות. אפשר להמשיך להשתמש במחשב בינתיים.`,
+    eta_left: (s) => (s < 60 ? "נשארה פחות מדקה" : `נשארו בערך ${Math.round(s / 60)} דקות`),
     made_ask: "אחרי ההאזנה, נשמח לדירוג ולכמה מילים על מה אפשר לשפר: כל תשובה עוזרת לשפר את Podcaster.", made_ok: "הבנתי",
     gemini_policy: "Podcaster משתמש בתוכנית החינמית של Gemini, ו-Google יכולה לשנות אותה בכל עת. אם זה יקרה, Podcaster יעבור לבינה מלאכותית קולית שרצה במחשב שלך. Podcaster רץ אצלך, ולכן המחשב שלך מטפל רק בפודקאסטים שלך.",
     coffee: "☕ קנו לי קפה", coffee_sub: "Podcaster חינמי. אם הוא עוזר לך, אפשר להודות ליוצר בקפה.",
@@ -537,6 +539,7 @@ const WORDS = {
     machine_cpu: (n, c, th) => `المعالج: ${n} (${c} أنوية، ${th} خيوط)`, machine_ram: (x) => `الذاكرة: ${x}`,
     machine_gpu: (x) => `الرسوميات: ${x}`, machine_note: "يُحفظ على هذا الحاسوب: يبيّن أيّ أدوات الصوت المحلية يمكن لهذا الحاسوب تشغيلها.",
     made_title: "يجري إنتاج البودكاست", made_time: (m) => `يستغرق ذلك نحو ${m} دقيقة. يمكنك مواصلة استخدام الحاسوب في هذه الأثناء.`,
+    eta_left: (s) => (s < 60 ? "بقيت أقل من دقيقة" : `بقي نحو ${Math.round(s / 60)} دقيقة`),
     made_ask: "بعد الاستماع، يُرجى تقييمه وكتابة ما يمكن تحسينه: كل إجابة تساعد على تحسين Podcaster.", made_ok: "حسنًا",
     gemini_policy: "يستخدم Podcaster الخطة المجانية من Gemini، ويمكن لـ Google تغييرها في أي وقت. إذا حدث ذلك، سينتقل Podcaster إلى ذكاء اصطناعي صوتي يعمل على حاسوبك. يعمل Podcaster محليًا، لذا يعالج حاسوبك حلقاتك أنت فقط.",
     coffee: "☕ اشترِ لي قهوة", coffee_sub: "Podcaster مجاني. إن كان يساعدك، يمكنك شكر المؤلف بفنجان قهوة.",
@@ -579,6 +582,8 @@ const copyBtn = (d, id) => noPaste(d)
   : `<button class="big" id="${id}" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>`;
 const promptFile = (d, W) => d.has_prompt ? `<a class="fakebtn ${d.prompt_chars > LONG_PROMPT ? "primary" : ""}" id="saveprompt"
   href="/api/work/${W}/prompt.txt?t=${TOKEN}" download>⇩ ${t("save_prompt")}</a>` : "";
+// the prompt's two ways out, in order: a prompt too long to paste goes as a file, so that button comes first
+const promptButtons = (d, W, id) => (noPaste(d) ? `${promptFile(d, W)}${copyBtn(d, id)}` : `${copyBtn(d, id)}${promptFile(d, W)}`);
 const longNote = (d) => !d.has_prompt || d.prompt_chars <= LONG_PROMPT ? ""
   : `<p class="note">${t(noPaste(d) ? "no_paste" : "long_prompt", d.prompt_chars.toLocaleString(LOCALE[LANG]))}</p>`;
 
@@ -684,10 +689,10 @@ function follow(state, done, where = {}) {
 async function poll() {
   if (!JOB.id) return;
   let s; try { s = await api(`/api/job/${JOB.id}?since=${JOB.next}`); } catch { return; }
-  JOB.next = s.next; JOB.seconds = s.seconds; JOB.lines = JOB.lines.concat(s.lines);
+  JOB.next = s.next; JOB.seconds = s.seconds; JOB.eta = s.eta; JOB.lines = JOB.lines.concat(s.lines);
   const log = $("#joblog"); log.textContent += s.lines.map((l) => l + "\n").join(""); log.scrollTop = log.scrollHeight;
-  $("#jobtime").textContent = fmtTime(s.seconds);
-  const live = $("#live"); if (live) { live.querySelector(".t").textContent = fmtTime(s.seconds); live.querySelector(".last").textContent = lastLine(); }
+  $("#jobtime").textContent = fmtTime(s.seconds) + etaText(s.running && s.eta);
+  const live = $("#live"); if (live) { live.querySelector(".t").textContent = fmtTime(s.seconds) + etaText(s.eta); live.querySelector(".last").textContent = lastLine(); }
   if (JOB.onLines) JOB.onLines(JOB.lines);
   if (!s.running) {
     clearInterval(JOB.timer); document.body.classList.remove("busy");
@@ -784,8 +789,9 @@ function wireLoop(W) {
   const a = $("#stuckanyway");
   if (a) a.onclick = () => api(`/api/work/${W}/anyway`, {}).then(() => setTimeout(render, 400)).catch(fail);
 }
+const etaText = (eta) => (eta ? ` · ${t("eta_left", eta)}` : "");   // an audio job's time left (the server's estimate)
 const liveBox = () => `<div class="live" id="live"><span class="spinner"></span><strong>${esc(jt(JOB.title))}</strong>
-  <span class="t muted">${fmtTime(JOB.seconds)}</span><div class="last muted small" dir="auto">${esc(lastLine())}</div></div>`;
+  <span class="t muted">${fmtTime(JOB.seconds)}${etaText(JOB.eta)}</span><div class="last muted small" dir="auto">${esc(lastLine())}</div></div>`;
 
 // ------------------------------------------------------------------ the extra tools' download, in the background
 const DL = { id: null, next: 0, lines: [], timer: null, running: false, progress: "" };
@@ -940,8 +946,8 @@ async function renderWork(v, name) {
     <div class="row" style="margin-top:8px"><button class="primary" id="${id}-save" type="button" ${dis}>${button}</button></div>`;
   const showAnswerBox = !d.has_dialogue || S.open[name + ":answer"];
   const b2 = !d.has_text || runningHere(2) ? "" : `
-    <div class="copyrow">${copyBtn(d, "copyprompt")}
-      ${promptFile(d, W)}<span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
+    <div class="copyrow">${promptButtons(d, W, "copyprompt")}
+      <span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
     <p class="small"><strong>${t("new_chat")}</strong></p>
     <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
       <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
@@ -1071,8 +1077,8 @@ async function renderWork(v, name) {
     try { const s = await api(`/api/work/${W}/another`, {}); await refresh(); S.work = s.work; S.route = "work"; follow(s, null, { step: 2, work: s.work }); }
     catch (e) { fail(e); }
   });
-  on("audioall", async () => { if (await run(`/api/work/${W}/audio`, { listen_check: listen() }, null, { step: 4 })) madeDialog(name, est.minutes); });
-  on("audiofit", async () => { if (await run(`/api/work/${W}/audio`, { fit: true, listen_check: listen() }, null, { step: 4 })) madeDialog(name, plan.part_minutes); });
+  on("audioall", async () => { if (await run(`/api/work/${W}/audio`, { listen_check: listen() }, null, { step: 4 })) madeDialog(name, plan && plan.eta ? plan.eta / 60 : est.minutes); });
+  on("audiofit", async () => { if (await run(`/api/work/${W}/audio`, { fit: true, listen_check: listen() }, null, { step: 4 })) madeDialog(name, plan.part_eta / 60); });
   // delete
   on("delbtn", () => { S.open[name + ":delete"] = !S.open[name + ":delete"]; render(); });
   on("delcancel", () => { S.open[name + ":delete"] = false; render(); });
@@ -1314,7 +1320,7 @@ async function renderQuick(v, d, name) {
     stage = 1;
     if (d.has_prompt) body = `${d.review ? `<p class="small"><button class="linkish" type="button" data-go="review" data-work="${esc(name)}">${t("rv_open", d.review.doubts + d.review.flagged)}</button>
         <span class="muted">${t("rv_open_sub")}</span></p>` : ""}<p>${t("q_turn")}</p>
-      <div class="copyrow">${copyBtn(d, "qcopy")}${promptFile(d, W)}</div>${longNote(d)}
+      <div class="copyrow">${promptButtons(d, W, "qcopy")}</div>${longNote(d)}
       <p class="small"><strong>${t("new_chat")}</strong></p>
       <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
@@ -1342,7 +1348,7 @@ async function renderQuick(v, d, name) {
       const p = d.audio_plan;
       body = `${d.audio_resumed && d.audio_running ? `<p class="note">${t("resumed")}</p>` : ""}<p>${t("q_audio", Math.max(1, Math.round(est.minutes)), est.requests)}</p>
         ${planHtml(d)}${p && !p.fits ? `<p class="small muted">${t("fit_sub")}</p>` : ""}${partHtml(d, W, name)}`;
-      madeDialog(name, canFit(p) ? p.part_minutes : est.minutes);
+      madeDialog(name, canFit(p) ? p.part_eta / 60 : p && p.eta ? p.eta / 60 : est.minutes);
     }
   }
   const strip = `<ol class="dots quick">${t("q_steps").map((x, i) => `<li class="${i === stage ? "now" : i < stage ? "done" : ""}">${x}</li>`).join("")}</ol>`;

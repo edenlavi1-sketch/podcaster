@@ -104,7 +104,7 @@ class Job:
         return {"id": self.id, "title": self.title, "running": self.ended is None, "code": self.code,
                 "where": getattr(self, "where", {}),
                 "cancelled": self.cancelled, "lines": self.lines[since:], "next": len(self.lines),
-                "seconds": round((self.ended or time.time()) - self.started)}
+                "seconds": round((self.ended or time.time()) - self.started), "eta": audio_eta_left(self)}
 
 
 class App:
@@ -188,7 +188,12 @@ class App:
 
     def job_line(self, job: "Job", line: str) -> None:
         """Each printed line of a job. Audio requests are counted as they are sent (Settings, the audio step), so the count
-        holds even when the app is closed in the middle of the audio."""
+        holds even when the app is closed in the middle of the audio. Also when each request started and ended (the timer)."""
+        if job.title == "Making the audio":
+            if REQUEST_LINE.match(line):
+                job.req_started = time.time()
+            elif REQ_DONE.match(line):
+                job.req_done_at = time.time()
         if job.title != "Making the audio" or not (REQUEST_LINE.match(line) or SWITCH_LINE.match(line)
                                                    or "daily request limit is used up" in line):
             return
@@ -207,6 +212,8 @@ class App:
         w = self.output() / w_name
         if not w.is_dir():
             return
+        if job.title == "Making the audio":
+            timing_add([int(m.group(1)) for ln in job.lines if (m := REQ_DONE.match(ln))])
         if job.title == "Making the audio" and not self.stopping:   # ended here, not cut off by closing the app
             set_meta(w, audio_job=None, audio_resumed=None)
         text = "\n".join(job.lines[-30:])
@@ -349,6 +356,9 @@ class App:
         left = requests_left(keys)
         f = audio_plan.fit(reqs, left)
         f.update(left=left, keys=len(keys), minutes=round(f["words"] / 183, 1), part_minutes=round(f["part_words"] / 183, 1))
+        per = req_seconds()
+        f["eta"] = round(f["needed"] * per + after_seconds(f["minutes"]))        # making all of it, in seconds
+        f["part_eta"] = round(f["part_needed"] * per + after_seconds(f["part_minutes"]))
         return f
 
     def detail(self, w: Path) -> dict:
@@ -461,6 +471,59 @@ def key_usage(keys: list[str]) -> list[dict]:
     data = usage_load()["keys"]
     return [{"used": data.get(key_id(k), {}).get("used", 0), "limit": FREE_DAILY,
              "full": data.get(key_id(k), {}).get("full", False)} for k in keys]
+
+
+# ---------------------------------------------------------------- how long the audio takes (the timer, 2026-12-23)
+# A request's time is learned on this PC: render_gemini.py prints "  250 s of audio in 41 s" after each one; the average of
+# the last ones is kept in timing.json (settings). Before any, REQ_SECONDS. After the requests: joining, and the optional
+# per-turn levelling (CrisperWhisper, about half the audio's length) and listening check (as the audio step's notes say).
+REQ_SECONDS = 60
+REQ_DONE = re.compile(r"^\s+\d+ s of audio in (\d+) s")
+
+
+def req_seconds() -> float:
+    try:
+        return float(json.loads((store.settings_dir() / "timing.json").read_text(encoding="utf-8"))["request"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return REQ_SECONDS
+
+
+def timing_add(times: list[int]) -> None:
+    """A moving average of a request's seconds: each new one counts for a tenth."""
+    if not times:
+        return
+    avg = req_seconds() if (store.settings_dir() / "timing.json").is_file() else times[0]
+    for x in times:
+        avg += (x - avg) / 10
+    (store.settings_dir() / "timing.json").write_text(json.dumps({"request": round(avg, 1)}), encoding="utf-8")
+
+
+def after_seconds(audio_minutes: float, listen_check: bool = False) -> float:
+    """Seconds after the last request: joining and mp3, the per-turn levelling, the listening check."""
+    ex = {x["id"]: x["installed"] for x in extras.status()}
+    secs = 20 + audio_minutes * 2
+    if ex.get("audiocpp") and ex.get("crisperwhisper"):
+        secs += audio_minutes * 60 * 0.5
+    if listen_check:
+        secs += audio_minutes * 60 * (0.3 if store.load()["podcast_lang"] == "en" else 1.6)
+    return secs
+
+
+def audio_eta_left(job) -> int | None:
+    """Seconds left of an audio job (an estimate), or None when it can't be told."""
+    info = getattr(job, "eta_info", None)
+    if not info or job.ended is not None:
+        return None
+    times = [int(m.group(1)) for ln in job.lines if (m := REQ_DONE.match(ln))]
+    per = sum(times) / len(times) if times else req_seconds()
+    now = time.time()
+    left = max(0, info["requests"] - len(times))
+    if left:
+        running = now - getattr(job, "req_started", job.started) if getattr(job, "req_started", 0) > getattr(job, "req_done_at", 0) else 0
+        secs = left * per - min(running, per * 0.9) + info["after"]
+    else:
+        secs = info["after"] - (now - getattr(job, "req_done_at", job.started))
+    return max(15, round(secs))
 
 
 def notify(title: str, text: str) -> None:
@@ -1323,13 +1386,28 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
             copy_out(w, final)
             count_podcast(w)
             notify("Podcaster", f"Your podcast is ready: {m.get('title') or w.name}")
+        if b.get("sections"):   # a sample: its own requests
+            plan = None
+            try:
+                reqs = audio_plan.requests(app.dialogue_file(w), s["podcast_lang"], s["voice_a"], s["voice_b"],
+                                           cache=w / "audio_dialogue" / "gemini_parts", sections=b["sections"].split(","))
+                eta = {"requests": sum(not r["cached"] for r in reqs), "minutes": sum(r["words"] for r in reqs) / 183}
+            except (ValueError, OSError):
+                eta = None
+        else:
+            plan = part or app.audio_plan(w)
+            eta = None if not plan else ({"requests": plan["part_needed"], "minutes": plan["part_minutes"]} if part
+                                         else {"requests": plan["needed"], "minutes": plan["minutes"]})
         # marked while it runs: if the app closes before it ends, the next start makes it again from the cache (S5)
         set_meta(w, audio_job={"session": app.session, "body": {k: b[k] for k in ("sections", "listen_check", "fit") if b.get(k)}})
         try:
-            return app.start("Making the audio", tools("run_pipeline.py", *args), w, then=finish)
+            job = app.start("Making the audio", tools("run_pipeline.py", *args), w, then=finish)
         except RuntimeError:
             set_meta(w, audio_job=None)
             raise
+        if eta:
+            job.eta_info = {"requests": eta["requests"], "after": after_seconds(eta["minutes"], bool(b.get("listen_check")))}
+        return job
     raise LookupError(f"unknown action {action}")
 
 

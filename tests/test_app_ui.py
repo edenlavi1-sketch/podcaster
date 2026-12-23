@@ -596,6 +596,26 @@ class Api(unittest.TestCase):
         self.assertIn("issues/new", r["issue_url"])
         self.assertTrue((folder / "dialogue" / "dialogue_he.txt").is_file())
 
+    def test_audio_timer(self):
+        """The time left of an audio job (2026-12-23): requests left x this PC's time per request (learned), the request
+        in flight counted down, then the steps after the requests."""
+        (store.settings_dir() / "timing.json").unlink(missing_ok=True)
+        self.addCleanup(lambda: (store.settings_dir() / "timing.json").unlink(missing_ok=True))
+        self.assertEqual(server.req_seconds(), server.REQ_SECONDS)
+        server.timing_add([40, 40])
+        self.assertEqual(server.req_seconds(), 40)
+        job = server.Job("Making the audio", ["x"], APP, {})
+        self.assertIsNone(server.audio_eta_left(job))                 # no estimate given: none shown
+        job.eta_info = {"requests": 3, "after": 30}
+        self.assertAlmostEqual(server.audio_eta_left(job), 3 * 40 + 30, delta=2)
+        job.lines += ["[B0,B1] 9 turns, 3412 chars -> m", "  250 s of audio in 50 s"]
+        job.req_started, job.req_done_at = time.time() - 60, time.time()
+        self.assertAlmostEqual(server.audio_eta_left(job), 2 * 50 + 30, delta=2)   # this run's own pace
+        job.lines += ["  240 s of audio in 50 s", "  200 s of audio in 50 s"]
+        job.req_done_at = time.time() - 20
+        self.assertAlmostEqual(server.audio_eta_left(job), 15, delta=1)            # the steps after: never under 15 s
+        self.assertGreater(server.after_seconds(10, listen_check=True), server.after_seconds(10))
+
     def test_finding_keys_ignore_the_numbers(self):
         self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),
                          server.finding_key("KEYS: 55 words is 16% of the dialogue"))
