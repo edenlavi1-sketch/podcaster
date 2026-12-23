@@ -68,3 +68,25 @@ class ReadForm(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SaveParts(unittest.TestCase):
+    """--save (2026-12-23): a report's screenshots and article text come in parts (a form cell holds 50,000 characters);
+    they are put back together by report id, screenshot and part number."""
+
+    def test_screenshots_and_text_put_together(self):
+        import base64
+        import tempfile
+        jpeg = b"\xff\xd8\xff" + bytes(range(256)) * 10
+        b64 = base64.b64encode(jpeg).decode()
+        half = len(b64) // 2
+        rows = [{"event": "screenshot", "report": f"Report ab12, screenshot 1 of 1, part 2 of 2\n{b64[half:]}"},
+                {"event": "screenshot", "report": f"Report ab12, screenshot 1 of 1, part 1 of 2\n{b64[:half]}"},
+                {"event": "source", "report": "Report ab12, part 1 of 1\n=== THE ARTICLE ===\n[P1] text"},
+                {"event": "screenshot", "report": "Report cd34, screenshot 1 of 1, part 1 of 2\nAAAA"},   # a part missing
+                {"event": "report", "report": "Report ab12: ..."}]
+        with tempfile.TemporaryDirectory() as d:
+            written = sorted(p.name for p in RF.save_parts(rows, Path(d)))
+            self.assertEqual(written, ["report-ab12-shot1.jpg", "report-ab12-source.txt"])
+            self.assertEqual((Path(d) / "report-ab12-shot1.jpg").read_bytes(), jpeg)
+            self.assertIn("[P1] text", (Path(d) / "report-ab12-source.txt").read_text(encoding="utf-8"))

@@ -5,6 +5,8 @@
     python tools/read_form.py --event report     only problem reports (or rating, request, podcast, test)
     python tools/read_form.py --row 12           one row in full
     python tools/read_form.py --json             the raw rows
+    python tools/read_form.py --save DIR         a report's screenshots (report-<id>-shot<k>.jpg) and article text
+                                                 (report-<id>-source.txt), put together from their rows, into DIR
 
 It calls the form's Apps Script web app (google-form-setup.md, "Reading the responses"): the same address as the README
 badges, with ?rows and a secret key. PODCASTER_FORM_URL (the web app's .../exec address) and PODCASTER_FORM_KEY (made by the
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import sys
 import urllib.error
@@ -44,6 +47,42 @@ def fetch(url: str, key: str, since: int = 0) -> list[dict]:
         raise SystemExit(f"the web app refused: {data.get('error') or data} (an old deployment answers with a badge: deploy "
                          "a new version; a key error: run makeReadKey again and update PODCASTER_FORM_KEY)")
     return data["rows"]
+
+
+PART = re.compile(r"^Report (\w+), (?:screenshot (\d+) of \d+, )?part (\d+) of (\d+)\n", re.S)
+
+
+def save_parts(rows: list[dict], folder: Path) -> list[Path]:
+    """The "source" and "screenshot" rows of each report put together (by report id, screenshot and part number) and
+    written to FOLDER; a screenshot missing a part is skipped. -> the files written."""
+    import base64
+    groups: dict[tuple, dict[int, str]] = {}
+    totals: dict[tuple, int] = {}
+    for r in rows:
+        if r.get("event") not in ("source", "screenshot"):
+            continue
+        m = PART.match(str(r.get("report") or ""))
+        if not m:
+            continue
+        key = (m.group(1), r["event"], int(m.group(2) or 0))
+        groups.setdefault(key, {})[int(m.group(3))] = str(r["report"])[m.end():]
+        totals[key] = int(m.group(4))
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for (rid, event, k), parts in sorted(groups.items()):
+        if len(parts) != totals[(rid, event, k)]:
+            print(f"report {rid}: {event} {k or ''} has {len(parts)} of {totals[(rid, event, k)]} parts, skipped", file=sys.stderr)
+            continue
+        text = "".join(parts[i] for i in sorted(parts))
+        if event == "source":
+            out = folder / f"report-{rid}-source.txt"
+            out.write_text(text, encoding="utf-8")
+        else:
+            raw = base64.b64decode(text)
+            out = folder / f"report-{rid}-shot{k}.{'png' if raw[:4] == b'\x89PNG' else 'jpg'}"
+            out.write_bytes(raw)
+        written.append(out)
+    return written
 
 
 def show(rows: list[dict], full: bool) -> str:
@@ -77,6 +116,7 @@ def main() -> None:
     ap.add_argument("--row", type=int, help="one row, in full")
     ap.add_argument("--all", action="store_true", help="include the counter's 'podcast' rows and 'test' rows")
     ap.add_argument("--json", action="store_true", help="print the rows as JSON")
+    ap.add_argument("--save", metavar="DIR", help="write each report's screenshots and article text, put together, into DIR")
     a = ap.parse_args()
     ENV.load_env()
     url, key = os.environ.get("PODCASTER_FORM_URL", "").strip(), os.environ.get("PODCASTER_FORM_KEY", "").strip()
@@ -90,12 +130,16 @@ def main() -> None:
     except urllib.error.URLError as e:
         sys.exit(f"could not reach the web app: {e}")
     last = max((int(r.get("row", 0)) for r in rows), default=since)
+    if a.save:
+        for f in save_parts(rows, Path(a.save).expanduser()):
+            print(f)
+        return
     if a.row:
         rows = [r for r in rows if int(r.get("row", 0)) == a.row]
     elif a.event:
         rows = [r for r in rows if r.get("event") == a.event]
     elif not a.all:
-        rows = [r for r in rows if r.get("event") not in ("podcast", "test")]
+        rows = [r for r in rows if r.get("event") not in ("podcast", "test", "source", "screenshot")]   # --save for those
     print(json.dumps(rows, ensure_ascii=False, indent=1) if a.json else show(rows, full=bool(a.row)) or "no rows")
     if a.new:
         SEEN.write_text(str(last), encoding="utf-8")

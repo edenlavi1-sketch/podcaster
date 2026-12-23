@@ -1800,23 +1800,56 @@ def report_source(w: Path | None) -> str:
     return "\n\n".join(parts)
 
 
-def send_report(report: str, source: str = "") -> bool:
+SHOT_MAX = 3                 # screenshots per report
+SHOT_MAX_BYTES = 700_000     # each, as a JPEG (the page shrinks a picture to at most 1600 px first: usually 100-300 KB)
+
+
+def clean_shots(images) -> list[str]:
+    """The screenshots a report may carry: base64 JPEG or PNG, at most SHOT_MAX, each at most SHOT_MAX_BYTES."""
+    import base64
+    out = []
+    for x in images if isinstance(images, list) else []:
+        data = str(x).split(",", 1)[-1].strip()          # a data: URL or the bare base64
+        try:
+            raw = base64.b64decode(data, validate=True)
+        except (ValueError, TypeError):
+            continue
+        if raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n":
+            if len(raw) <= SHOT_MAX_BYTES:
+                out.append(data)
+    return out[:SHOT_MAX]
+
+
+def send_report(report: str, source: str = "", images: list[str] | None = None) -> bool:
     """A problem report row: event "report" and the cleaned report the user saw (problem_report), only on their press.
     With SOURCE (the user left "include the article's text and the script" on): more rows, event "source", each starting
-    "Report <id>, part i of n", so tools/read_form.py can put them together. Only to the author's form, never to GitHub."""
+    "Report <id>, part i of n". With IMAGES (screenshots the user added, base64): rows of event "screenshot", "Report <id>,
+    screenshot k of m, part i of n". A form takes text only and a cell at most 50,000 characters, so both are cut into
+    parts; tools/read_form.py --save puts them together. Only to the author's form, never to GitHub."""
     cfg = form_config()
     if not can_send_report():
         return False
-    if not source:
+    shots = clean_shots(images or [])
+    if not source and not shots:
         return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
     rid = secrets.token_hex(4)
     chunks = [source[i:i + SOURCE_CHUNK] for i in range(0, len(source), SOURCE_CHUNK)]
     cut = len(chunks) > SOURCE_MAX_PARTS
     chunks = chunks[:SOURCE_MAX_PARTS]
-    head = f"Report {rid}: the article's text and the script follow in {len(chunks)} 'source' row(s)" + (" (cut)" if cut else "")
-    ok = post_form({cfg["field"]: "report", cfg["report_field"]: (head + "\n\n" + report)[:6000]})
+    said = []
+    if chunks:
+        said.append(f"the article's text and the script in {len(chunks)} 'source' row(s)" + (" (cut)" if cut else ""))
+    if shots:
+        said.append(f"{len(shots)} screenshot(s) in 'screenshot' rows")
+    ok = post_form({cfg["field"]: "report", cfg["report_field"]: (f"Report {rid}: " + " and ".join(said) + " follow"
+                                                                   + "\n\n" + report)[:6000]})
     for i, c in enumerate(chunks, 1):
         post_form({cfg["field"]: "source", cfg["report_field"]: f"Report {rid}, part {i} of {len(chunks)}\n" + c})
+    for k, shot in enumerate(shots, 1):
+        parts = [shot[i:i + SOURCE_CHUNK] for i in range(0, len(shot), SOURCE_CHUNK)]
+        for i, c in enumerate(parts, 1):
+            post_form({cfg["field"]: "screenshot",
+                       cfg["report_field"]: f"Report {rid}, screenshot {k} of {len(shots)}, part {i} of {len(parts)}\n" + c})
     return ok
 
 
@@ -2839,7 +2872,7 @@ def make_handler(app: App):
                     work = (getattr(job, "where", None) or {}).get("work")
                     source = report_source(app.output() / work) if work else ""
                     if m.group(2):
-                        return self.send(200, {"sent": send_report(report, source if b.get("attach") else "")})
+                        return self.send(200, {"sent": send_report(report, source if b.get("attach") else "", b.get("images"))})
                     title = f"Problem: {job.title} (exit {job.code})"
                     url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": title, "labels": "bug", "body": report[:6000]})
                     return self.send(200, {"text": report, "issue_url": url, "can_send": can_send_report(), "attach_chars": len(source)})
@@ -2956,7 +2989,7 @@ def make_handler(app: App):
                 text = check_report(w, app.detail(w))
                 source = report_source(w)
                 if b.get("send"):
-                    return self.send(200, {"sent": send_report(text, source if b.get("attach") else "")})
+                    return self.send(200, {"sent": send_report(text, source if b.get("attach") else "", b.get("images"))})
                 url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": "Script check: not fixed after several rounds",
                                                                    "labels": "bug", "body": text[:6000]})
                 return self.send(200, {"text": text, "issue_url": url, "can_send": can_send_report(), "attach_chars": len(source)})

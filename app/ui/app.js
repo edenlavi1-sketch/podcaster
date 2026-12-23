@@ -134,6 +134,8 @@ const WORDS = {
     err_check: "Run the self-check", err_report: "Report the problem", err_details: "Show what happened", err_close: "Close",
     rep_title: "What the report contains", rep_sub: "Only this is sent: what failed, the Windows version, and this PC's processor, memory and graphics. No lesson text, no script, no keys, no file names. Nothing leaves this PC until you press a button below.",
     rep_attach: (n) => `Also send the article's text and the script (${n} characters), so the author can reproduce the problem. Only to the author, never in a GitHub issue.`,
+    shot_add: "📷 Add a screenshot", shot_bad: "That file isn't a picture.", shot_max: "Up to 3 screenshots.",
+    shot_hint: "Or paste one (Win+Shift+S, then Ctrl+V). Check it shows nothing private, like a key. Only to the author, never in a GitHub issue.",
     rep_send: "Send to the author", rep_sent: "Sent. Thank you!", rep_not_sent: "It couldn't be sent from here: copy the report instead.",
     rep_copy: "Copy the report", rep_github: "Open a GitHub issue with it", rep_copied: "Copied. Paste it into an email or a message to the author.",
     set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
@@ -371,6 +373,8 @@ const WORDS = {
     err_check: "הרצת בדיקה עצמית", err_report: "דיווח על הבעיה", err_details: "מה קרה", err_close: "סגירה",
     rep_title: "מה הדיווח כולל", rep_sub: "רק זה נשלח: מה נכשל, גרסת Windows, והמעבד, הזיכרון והגרפיקה של המחשב. בלי טקסט מהשיעור, בלי התסריט, בלי מפתחות ובלי שמות קבצים. שום דבר לא יוצא מהמחשב עד שלוחצים על כפתור למטה.",
     rep_attach: (n) => `לשלוח גם את טקסט המאמר ואת התסריט (${n} תווים), כדי שאפשר יהיה לשחזר את הבעיה. רק למפתח, אף פעם לא בדיווח ב-GitHub.`,
+    shot_add: "📷 הוספת צילום מסך", shot_bad: "הקובץ הזה אינו תמונה.", shot_max: "עד 3 צילומי מסך.",
+    shot_hint: "או מדביקים (Win+Shift+S ואז Ctrl+V). כדאי לוודא שלא רואים בו משהו פרטי, כמו מפתח. רק למפתח, אף פעם לא בדיווח ב-GitHub.",
     rep_send: "שליחה למפתח", rep_sent: "נשלח. תודה!", rep_not_sent: "אי אפשר לשלוח מכאן: מעתיקים את הדיווח במקום.",
     rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
     set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
@@ -611,6 +615,8 @@ const WORDS = {
     err_check: "تشغيل الفحص الذاتي", err_report: "الإبلاغ عن المشكلة", err_details: "ماذا حدث", err_close: "إغلاق",
     rep_title: "ما يتضمنه البلاغ", rep_sub: "يُرسَل هذا فقط: ما الذي فشل، وإصدار Windows، ومعالج هذا الحاسوب وذاكرته ورسومياته. لا نص من الدرس، ولا النص الحواري، ولا مفاتيح، ولا أسماء ملفات. لا يغادر شيء هذا الحاسوب حتى تضغط زرًا في الأسفل.",
     rep_attach: (n) => `أرسل أيضًا نص المقال والنص الحواري (${n} حرفًا)، ليتمكن المطوّر من إعادة إنتاج المشكلة. إلى المطوّر فقط، ولا يظهر أبدًا في بلاغ GitHub.`,
+    shot_add: "📷 إضافة لقطة شاشة", shot_bad: "هذا الملف ليس صورة.", shot_max: "حتى 3 لقطات شاشة.",
+    shot_hint: "أو الصقها (Win+Shift+S ثم Ctrl+V). تأكد أنها لا تُظهر شيئًا خاصًا، كالمفتاح. إلى المطوّر فقط، ولا تظهر أبدًا في بلاغ GitHub.",
     rep_send: "إرسال إلى المطوّر", rep_sent: "أُرسل. شكرًا!", rep_not_sent: "تعذّر الإرسال من هنا: انسخ البلاغ بدلًا من ذلك.",
     rep_copy: "نسخ البلاغ", rep_github: "فتح بلاغ في GitHub", rep_copied: "تم النسخ. الصقه في رسالة بريد أو رسالة إلى المطوّر.",
     set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
@@ -935,22 +941,74 @@ function wireProblem() {
   $("#errdetails").onclick = () => { $("#jobbar").hidden = false; $("#joblog").hidden = false; };
   $("#errclose").onclick = () => { S.dismissed = f.id; S.failed = null; render(); };
   $("#errreport").onclick = () => showReport($("#reportbox"), () => api(`/api/job/${f.id}/report`, { step: String(f.step) }),
-    (attach) => api(`/api/job/${f.id}/report/send`, { step: String(f.step), attach }));
+    (attach, images) => api(`/api/job/${f.id}/report/send`, { step: String(f.step), attach, images }));
 }
+// Screenshots in a report (2026-12-23): picked or pasted, shrunk here to at most 1600 px as JPEG (so a few form rows carry
+// one), at most 3, shown as thumbnails; they go with "Send to the author" only.
+const SHOTS = { list: [] };
+function shrinkPicture(file) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let scale = Math.min(1, 1600 / Math.max(img.width, img.height)), q = 0.72, data = "";
+      for (let tries = 0; tries < 5; tries++) {
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        data = c.toDataURL("image/jpeg", q);
+        if (data.length < 900000) break;   // about 650 KB: the server takes up to 700 KB
+        q = Math.max(0.45, q - 0.1); scale *= 0.8;
+      }
+      ok(data);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("notimage")); };
+    img.src = url;
+  });
+}
+function shotsHtml() {
+  return `<div class="shots">${SHOTS.list.map((d, i) => `<span class="shot"><img src="${d}" alt=""><button type="button" class="linkish" data-shotdel="${i}" aria-label="×">×</button></span>`).join("")}</div>`;
+}
+function wireShots(box) {
+  const paint = () => { box.querySelector(".shots").outerHTML = shotsHtml(); wireDel(); };
+  const wireDel = () => box.querySelectorAll("[data-shotdel]").forEach((b) => (b.onclick = () => { SHOTS.list.splice(+b.dataset.shotdel, 1); paint(); }));
+  const take = async (files) => {
+    for (const f of files) {
+      if (SHOTS.list.length >= 3) { toast(t("shot_max"), true); break; }
+      if (!f.type.startsWith("image/")) { toast(t("shot_bad"), true); continue; }
+      try { SHOTS.list.push(await shrinkPicture(f)); } catch { toast(t("shot_bad"), true); }
+    }
+    paint();
+  };
+  const input = box.querySelector("#shotfile");
+  box.querySelector("#shotadd").onclick = () => input.click();
+  input.onchange = () => { take([...input.files]); input.value = ""; };
+  document.onpaste = (e) => {   // a pasted picture while a report box is open
+    if (!document.body.contains(box) || box.hidden) return;
+    const files = [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length) { e.preventDefault(); take(files); }
+  };
+  wireDel();
+}
+
 async function showReport(box, get, sendIt) {
   let r; try { r = await get(); } catch (e) { return fail(e); }
   box.innerHTML = `<div class="small" style="margin-top:10px"><strong>${t("rep_title")}</strong><br>${t("rep_sub")}</div>
     <pre class="report" dir="ltr">${esc(r.text)}</pre>
     ${r.can_send && r.attach_chars ? `<label class="row small"><input type="checkbox" id="repattach" checked> ${t("rep_attach", r.attach_chars.toLocaleString(LOCALE[LANG]))}</label>` : ""}
+    ${r.can_send ? `<div class="shotbox"><div class="row"><button type="button" id="shotadd" class="ghost">${t("shot_add")}</button>
+      <input type="file" id="shotfile" accept="image/*" multiple hidden><span class="small muted">${t("shot_hint")}</span></div>${shotsHtml()}</div>` : ""}
     <div class="row">${r.can_send ? `<button id="repsend" type="button" class="primary">${t("rep_send")}</button>` : ""}
       <button id="repcopy" type="button" class="${r.can_send ? "" : "primary"}">${t("rep_copy")}</button>
       <a class="fakebtn" href="${esc(r.issue_url)}" target="_blank" rel="noopener">${t("rep_github")}</a></div>`;
   box.hidden = false;
+  SHOTS.list = [];
+  if (r.can_send) { box.querySelector(".shots").outerHTML = shotsHtml(); wireShots(box); }
   $("#repcopy").onclick = async () => { if (await copyText(r.text)) toast(t("rep_copied")); };
   const send = $("#repsend");
   if (send) send.onclick = async () => {
     send.disabled = true;
-    try { const s = await sendIt(!!$("#repattach")?.checked); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
+    try { const s = await sendIt(!!$("#repattach")?.checked, SHOTS.list.map((d) => d.split(",")[1])); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
     catch (e) { send.disabled = false; fail(e); }
   };
 }
@@ -980,7 +1038,7 @@ function loopNotes(d, T = t) {
 function wireLoop(W) {
   const r = $("#stuckreport");
   if (r) r.onclick = () => showReport($("#stuckbox"), () => api(`/api/work/${W}/check_report`, {}),
-    (attach) => api(`/api/work/${W}/check_report`, { send: true, attach }));
+    (attach, images) => api(`/api/work/${W}/check_report`, { send: true, attach, images }));
   const a = $("#stuckanyway");
   if (a) a.onclick = () => api(`/api/work/${W}/anyway`, {}).then(() => setTimeout(render, 400)).catch(fail);
 }

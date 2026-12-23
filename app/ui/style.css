@@ -344,3 +344,10 @@ table.fixes input { width: 100%; box-sizing: border-box; }
 .world .chips { margin: 6px 0; }
 .pill.tag { display: inline-flex; align-items: center; gap: 4px; }
 .pill.tag .linkish { padding: 0 2px; font-size: 14px; line-height: 1; }
+
+/* screenshots in a report */
+.shotbox { margin: 8px 0; }
+.shots { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.shot { position: relative; }
+.shot img { height: 72px; border-radius: 6px; border: 1px solid var(--line); display: block; }
+.shot button { position: absolute; top: 0; inset-inline-end: 2px; background: var(--panel); border-radius: 99px; padding: 0 5px; }

@@ -19,6 +19,7 @@ Settings -> **Version and updates** -> **Updates from: Release**.
 - **Semesters:** a sidebar on the podcasts page, with the current semester named by date (for example "Fall semester
   2026") and renamable. Courses belong to their semester, and new podcasts go into the semester you're looking at.
   Podcasts made earlier are placed by the date they were made.
+- **Screenshots in problem reports:** add or paste up to 3 (Win+Shift+S, then Ctrl+V). They go only to the author.
 - Everything in 1.1, on the beta update channel.
 
 ## What was new in 1.1

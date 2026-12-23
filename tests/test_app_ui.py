@@ -706,6 +706,15 @@ class Api(unittest.TestCase):
             rows.clear()
             self.api(f"/api/work/{w}/check_report", {"send": True, "attach": True})
             self.assertIn("source", [r["e"] for r in rows])
+            import base64                                                # screenshots: checked, cut into parts
+            jpeg = base64.b64encode(bytes([0xFF, 0xD8, 0xFF]) + b"x" * 50000).decode()
+            self.assertEqual(server.clean_shots([jpeg, "not base64!", base64.b64encode(b"GIF89a").decode(),
+                                                 "data:image/jpeg;base64," + jpeg, jpeg, jpeg]), [jpeg, jpeg, jpeg])
+            rows.clear()
+            self.api(f"/api/work/{w}/check_report", {"send": True, "attach": False, "images": [jpeg]})
+            self.assertEqual([r["e"] for r in rows], ["report", "screenshot", "screenshot"])   # 66,668 characters: 2 parts
+            self.assertIn("1 screenshot(s) in 'screenshot' rows", rows[0]["r"])
+            self.assertTrue(rows[2]["r"].split(chr(10), 1)[0].endswith(", screenshot 1 of 1, part 2 of 2"))
         finally:
             server.post_form, server.form_config = real
 
