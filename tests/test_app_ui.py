@@ -1404,7 +1404,17 @@ class Api(unittest.TestCase):
         d = self.upload_to("youth.txt", doc2, d["name"])
         name, w = d["name"], urllib.parse.quote(d["name"])
         folder = self.out / name
-        d = self.api(f"/api/work/{w}/kind", {"kind": "find"})
+        real = server.build_channel
+        try:   # still in beta: a release app doesn't offer it
+            server.build_channel = lambda: ""
+            store.save({"update_channel": "release"})
+            if os.environ.get("PODCASTER_BETA") != "1":
+                self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "find"}), "beta")
+            store.save({"update_channel": "beta"})
+            d = self.api(f"/api/work/{w}/kind", {"kind": "find"})
+        finally:
+            server.build_channel = real
+            store.save({"update_channel": ""})
         self.assertEqual((d["kind"], d["find"]["read"], d["has_prompt"]), ("find", False, False))
         self.assertEqual(self.refused(f"/api/work/{w}/import", {}), "find")                      # read with find_read
         self.assertEqual(self.refused(f"/api/work/{w}/find_read", {"question": "  "}), "question")

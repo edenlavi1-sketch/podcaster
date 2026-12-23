@@ -115,6 +115,20 @@ class Parse(unittest.TestCase):
         self.assertFalse(FD.quote_found("masculinity makes men lonely", par))
         self.assertTrue(FD.quote_found("גברים אלמנים", ["מחקר על גְּבָרִים אלמנים."]))   # niqqud ignored
 
+    def test_quote_may_start_inside_a_joined_prefix(self):
+        """Hebrew and Arabic join one-letter words to the next: a quote that starts after them is still word for word (a
+        real chat's answer, 2026-12-23), but only at the quote's start, and only those letters."""
+        par = ["כמחצית מהם אמרו שאין להם אדם אחד שהם יכולים לשתף בקשיים."]
+        self.assertTrue(FD.quote_found("אין להם אדם אחד", par))
+        self.assertTrue(FD.quote_found("כמחצית ... אין להם אדם", par))
+        self.assertFalse(FD.quote_found("אמרו אין להם", par))        # inside the quote: word for word
+        self.assertFalse(FD.quote_found("צית מהם", par))              # "כמח" left off: ח is not a joined word
+        self.assertTrue(FD.quote_found("الرجال يشعرون", ["وقال إن والرجال يشعرون بالوحدة"]))
+        self.assertFalse(FD.quote_found("men feel", ["Women feel lonely."]))   # only Hebrew / Arabic prefixes
+
+    def test_document_tags_are_not_numbers(self):
+        self.assertEqual(FD.numbers("All three (D1, D2, D3) and D1-P7, D2-P3-P5 say 41 percent"), {"41"})
+
 
 class Check(unittest.TestCase):
     def test_good_answer_passes(self):

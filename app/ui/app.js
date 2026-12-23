@@ -15,7 +15,8 @@ const COFFEE_URL = "";
 const WORDS = {
   en: {
     nav_home: "Podcasts", nav_settings: "Settings", save: "Save", cancel: "Cancel", job_log: "Details", back: "Back", next: "Next", skip: "Skip",
-    home_title: "Your podcasts", home_sub: "Turn 1-4 lesson files into a checked podcast, a lesson prep, a summary to read, or everything they say on one question.",
+    home_title: "Your podcasts", home_sub: "Turn 1-4 lesson files into a checked podcast, a lesson prep or a summary to read.",
+    home_sub_beta: "Turn 1-4 lesson files into a checked podcast, a lesson prep, a summary to read, or everything they say on one question.",
     no_works: "No podcasts yet. Start with a file above.",
     pill_text: "Text", pill_script: "Script", pill_ready: "Checked", pill_audio: "Audio",
     s1: "Text in", s2: "Write the script", s3: "Improve the script", s4: "Audio",
@@ -214,7 +215,7 @@ const WORDS = {
     md_single: "Single file podcast", md_single_sub: "Two hosts talk one file through: the usual podcast.",
     md_lesson: "Lesson prep", md_lesson_sub: "One podcast from 2-4 files for one class: every idea of every file, and what ties them together.",
     md_summary: "Summary", md_summary_sub: "A short written summary of one file, to read: its main ideas, each with where it came from.",
-    md_suggested: "Suggested", md_lesson_why: "Lesson prep needs 2-4 files: add another file to use it.",
+    md_suggested: "Suggested", md_beta: "Beta", md_lesson_why: "Lesson prep needs 2-4 files: add another file to use it.",
     md_single_why: "With several files, use Lesson prep: one podcast from all of them.",
     md_summary_why: "A summary is made from one file: remove the others to use it.",
     md_kind_new: "Mode not picked yet", md_pill_summary: "Summary", md_pill_ready: "Ready",
@@ -253,7 +254,7 @@ const WORDS = {
     md_s_nosections: "That answer has no [B0], [B1]... sections: paste the chat's whole answer.", md_speech: "for listening only",
     // Find in sources (beta, design-find-mode.md)
     md_find: "Find in sources", md_find_sub: "Ask one question of 1-4 files: every paragraph is read for it, by meaning, not by keyword. You get the key points, each with where it came from.",
-    md_pill_find: "Findings", md_f_s1: "Your question and files", md_f_s2: "Find it", md_f_s3: "Check the findings",
+    md_pill_find: "Findings", md_f_beta: "Find in sources is in the beta: to use it, pick Beta in Settings -> Version and updates -> Updates from.", md_f_s1: "Your question and files", md_f_s2: "Find it", md_f_s3: "Check the findings",
     md_f_question: "What should Podcaster find?", md_f_question_ph: "For example: what do these say about loneliness in men?",
     md_f_question_sub: "Ask about meaning, not words: “loneliness in men” also finds widowers, fathers and masculine norms. One question per search.",
     md_f_names: "A short name for each file (shown next to every finding)", md_f_read: "Read the files and make the prompt",
@@ -277,7 +278,8 @@ const WORDS = {
   },
   he: {
     nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
-    home_title: "הפודקאסטים שלך", home_sub: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור, לסיכום לקריאה, או לכל מה שהם אומרים על שאלה אחת.",
+    home_title: "הפודקאסטים שלך", home_sub: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור או לסיכום לקריאה.",
+    home_sub_beta: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור, לסיכום לקריאה, או לכל מה שהם אומרים על שאלה אחת.",
     no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
     pill_text: "טקסט", pill_script: "תסריט", pill_ready: "נבדק", pill_audio: "שמע",
     s1: "הכנסת הטקסט", s2: "כתיבת התסריט", s3: "שיפור התסריט", s4: "שמע",
@@ -480,7 +482,7 @@ const WORDS = {
     md_single: "פודקאסט מקובץ אחד", md_single_sub: "שני מנחים משוחחים על קובץ אחד: הפודקאסט הרגיל.",
     md_lesson: "הכנה לשיעור", md_lesson_sub: "פודקאסט אחד מ-2 עד 4 קבצים לשיעור אחד: כל רעיון מכל קובץ, ומה שמחבר ביניהם.",
     md_summary: "סיכום", md_summary_sub: "סיכום כתוב וקצר של קובץ אחד, לקריאה: הרעיונות המרכזיים, ולצד כל אחד מאיפה הוא לקוח.",
-    md_suggested: "מומלץ", md_lesson_why: "הכנה לשיעור צריכה 2 עד 4 קבצים: הוסיפו עוד קובץ כדי להשתמש בה.",
+    md_suggested: "מומלץ", md_beta: "בטא", md_lesson_why: "הכנה לשיעור צריכה 2 עד 4 קבצים: הוסיפו עוד קובץ כדי להשתמש בה.",
     md_single_why: "כשיש כמה קבצים, השתמשו בהכנה לשיעור: פודקאסט אחד מכולם.",
     md_summary_why: "סיכום נעשה מקובץ אחד: הסירו את האחרים כדי להשתמש בו.",
     md_kind_new: "עוד לא נבחר סוג", md_pill_summary: "סיכום", md_pill_ready: "מוכן",
@@ -518,7 +520,7 @@ const WORDS = {
     md_s_places: "כל פסקה מסתיימת במקום שממנו היא לקוחה במקור. בסריקה, העמוד הוא העמוד בקובץ ה-PDF, שיכול להיות שונה מהמספר המודפס עליו.",
     md_s_nosections: "אין בתשובה הזו קטעי ‎[B0], [B1]...‎: הדביקו את כל תשובת הצ'אט.", md_speech: "רלוונטי רק להאזנה",
     md_find: "חיפוש במקורות", md_find_sub: "שאלה אחת על 1 עד 4 קבצים: כל פסקה נקראת בשבילה, לפי המשמעות ולא לפי מילות מפתח. מקבלים את הנקודות המרכזיות, ולצד כל אחת מאיפה היא לקוחה.",
-    md_pill_find: "ממצאים", md_f_s1: "השאלה והקבצים", md_f_s2: "החיפוש", md_f_s3: "בדיקת הממצאים",
+    md_pill_find: "ממצאים", md_f_beta: "חיפוש במקורות נמצא בבטא: כדי להשתמש בו, בהגדרות -> גרסה ועדכונים -> עדכונים מ־ בחרו בטא.", md_f_s1: "השאלה והקבצים", md_f_s2: "החיפוש", md_f_s3: "בדיקת הממצאים",
     md_f_question: "מה Podcaster צריך למצוא?", md_f_question_ph: "למשל: מה כתוב כאן על בדידות אצל גברים?",
     md_f_question_sub: "שאלו על משמעות, לא על מילים: „בדידות אצל גברים” מוצאת גם אלמנים, אבות ונורמות של גבריות. שאלה אחת בכל חיפוש.",
     md_f_names: "שם קצר לכל קובץ (מופיע ליד כל ממצא)", md_f_read: "קריאת הקבצים והכנת הפרומפט",
@@ -542,7 +544,8 @@ const WORDS = {
   },
   ar: {
     nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
-    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة، أو كل ما تقوله عن سؤال واحد.",
+    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة.",
+    home_sub_beta: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة، أو كل ما تقوله عن سؤال واحد.",
     no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
     pill_text: "النص", pill_script: "النص الحواري", pill_ready: "مُدقَّق", pill_audio: "الصوت",
     s1: "إدخال النص", s2: "كتابة النص الحواري", s3: "تحسين النص الحواري", s4: "الصوت",
@@ -745,7 +748,7 @@ const WORDS = {
     md_single: "بودكاست من ملف واحد", md_single_sub: "مقدّمان يتحاوران حول ملف واحد: البودكاست المعتاد.",
     md_lesson: "التحضير للدرس", md_lesson_sub: "بودكاست واحد من 2 إلى 4 ملفات لدرس واحد: كل فكرة من كل ملف، وما يربط بينها.",
     md_summary: "ملخّص", md_summary_sub: "ملخّص مكتوب وقصير لملف واحد، للقراءة: أفكاره الرئيسية، ومع كل منها موضعها في المصدر.",
-    md_suggested: "مُقترَح", md_lesson_why: "التحضير للدرس يحتاج إلى 2 إلى 4 ملفات: أضف ملفًا آخر لاستخدامه.",
+    md_suggested: "مُقترَح", md_beta: "تجريبي", md_lesson_why: "التحضير للدرس يحتاج إلى 2 إلى 4 ملفات: أضف ملفًا آخر لاستخدامه.",
     md_single_why: "مع عدة ملفات، استخدم التحضير للدرس: بودكاست واحد منها كلها.",
     md_summary_why: "الملخّص يُعَدّ من ملف واحد: أزل الملفات الأخرى لاستخدامه.",
     md_kind_new: "لم يُختَر النوع بعد", md_pill_summary: "الملخّص", md_pill_ready: "جاهز",
@@ -783,7 +786,7 @@ const WORDS = {
     md_s_places: "تنتهي كل فقرة بموضعها في المصدر. في الملف الممسوح ضوئيًا، الصفحة هي صفحة ملف PDF، وقد تختلف عن الرقم المطبوع عليها.",
     md_s_nosections: "لا توجد في هذه الإجابة أقسام ‎[B0], [B1]...‎: الصق إجابة المحادثة كاملة.", md_speech: "يخصّ الاستماع فقط",
     md_find: "البحث في المصادر", md_find_sub: "سؤال واحد عن 1 إلى 4 ملفات: تُقرأ كل فقرة من أجله، بحسب المعنى لا الكلمات المفتاحية. تحصل على النقاط الرئيسية، ومع كل منها موضعها في المصدر.",
-    md_pill_find: "النتائج", md_f_s1: "سؤالك والملفات", md_f_s2: "البحث", md_f_s3: "تدقيق النتائج",
+    md_pill_find: "النتائج", md_f_beta: "البحث في المصادر في النسخة التجريبية: لاستخدامه اختر في الإعدادات -> الإصدار والتحديثات -> التحديثات من: تجريبي.", md_f_s1: "سؤالك والملفات", md_f_s2: "البحث", md_f_s3: "تدقيق النتائج",
     md_f_question: "ماذا يجب أن يجد Podcaster؟", md_f_question_ph: "مثلًا: ماذا تقول هذه الملفات عن الوحدة لدى الرجال؟",
     md_f_question_sub: "اسأل عن المعنى لا عن الكلمات: «الوحدة لدى الرجال» تجد أيضًا الأرامل والآباء ومعايير الرجولة. سؤال واحد في كل بحث.",
     md_f_names: "اسم قصير لكل ملف (يظهر بجانب كل نتيجة)", md_f_read: "قراءة الملفات وإعداد الموجِّه",
@@ -992,7 +995,7 @@ async function run(path, body, done, where) {
     else if (e.data && e.data.error === "terms") { toast(t("terms_first"), true); render(); }
     else if (e.data && MODE_ERRORS[e.data.error]) toast(t(MODE_ERRORS[e.data.error]), true); else fail(e); }
 }
-const MODE_ERRORS = { nosections: "md_s_nosections", noideas: "md_l_no_ideas", locked: "md_l_locked", count: "md_l_count",
+const MODE_ERRORS = { beta: "md_f_beta", nosections: "md_s_nosections", noideas: "md_l_no_ideas", locked: "md_l_locked", count: "md_l_count",
   noverdicts: "md_f_noverdicts", question: "md_f_question_err" };   // the modes
 const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
 const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
@@ -1214,7 +1217,7 @@ function renderHome(v) {
           : `<span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>`}`}
         ${w.sample && !w.final ? `<span class="pill sample">▶ ${t("pill_sample")}</span>` : ""}${w.rating ? starsHtml(w.rating, false) : ""}
       </div></button>${w.final ? "" : `<button class="dangerbtn small carddel" type="button" data-del="${esc(w.name)}" data-title="${esc(w.title || w.name)}">🗑 ${t("del_card")}</button>`}</div>`).join("");
-  const main = `<h1>${act ? esc(semName(semById(act))) : t("home_title")}</h1><div class="muted">${t("home_sub")}</div>
+  const main = `<h1>${act ? esc(semName(semById(act))) : t("home_title")}</h1><div class="muted">${t(S.beta ? "home_sub_beta" : "home_sub")}</div>
     <label class="drop" id="drop"><div>${t("md_drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t("md_choose")}</span></div>
       <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>
     ${S.works.length ? `<div class="filters"><input id="search" type="search" dir="auto" placeholder="${t("search_ph")}" value="${esc(F.q)}">
@@ -1535,12 +1538,12 @@ async function renderWork(v, name) {
 }
 
 // ------------------------------------------------------------------ the modes (beta, design-ui.md section 11)
-// A new podcast: its 1-4 files, then four tiles (Find in sources takes 1-4 files, so it is always open). One file: Single file podcast or Summary (Lesson prep grey: it needs 2-4).
+// A new podcast: its 1-4 files, then the tiles; on beta a fourth, Find in sources (1-4 files, so always open; marked Beta). One file: Single file podcast or Summary (Lesson prep grey: it needs 2-4).
 // Two or more: Lesson prep green (suggested); Single file podcast and Summary grey, each saying why when pointed at.
 function renderNew(v, d, name) {
   const W = encodeURIComponent(name), files = d.files || [], n = files.length, one = n === 1;
-  const tile = (k, ok, suggest, why) => `<button type="button" class="tile ${ok ? "" : "off"} ${suggest ? "suggest" : ""}" data-kind="${k}"
-      ${ok ? "" : 'aria-disabled="true"'} title="${esc(why)}"><span class="tilehead"><strong>${t("md_" + k)}</strong>${suggest ? `<span class="pill done">${t("md_suggested")}</span>` : ""}</span>
+  const tile = (k, ok, suggest, why, beta) => `<button type="button" class="tile ${ok ? "" : "off"} ${suggest ? "suggest" : ""}" data-kind="${k}"
+      ${ok ? "" : 'aria-disabled="true"'} title="${esc(why)}"><span class="tilehead"><strong>${t("md_" + k)}</strong>${suggest ? `<span class="pill done">${t("md_suggested")}</span>` : ""}${beta ? `<span class="pill">${t("md_beta")}</span>` : ""}</span>
       <span class="small">${t("md_" + k + "_sub")}</span>${why ? `<span class="why small">${esc(why)}</span>` : ""}</button>`;
   v.innerHTML = `<div class="row"><h1 dir="auto">${esc(d.title || name)}</h1>
       <button class="dangerbtn small" id="delnew" type="button">🗑 ${t("del_card")}</button><span class="spacer"></span>
@@ -1550,7 +1553,7 @@ function renderNew(v, d, name) {
       ${n < 4 ? `<label class="fakebtn">${t("md_add")}<input type="file" id="addfile" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>` : ""}
       <p class="small muted">${t("md_files_note")}</p></section>
     <h2>${t("md_new_title")}</h2>
-    <div class="tiles">${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("summary", one, false, one ? "" : t("md_summary_why"))}${tile("find", true, false, "")}</div>`;
+    <div class="tiles">${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("summary", one, false, one ? "" : t("md_summary_why"))}${S.beta ? tile("find", true, false, "", true) : ""}</div>`;
   document.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = async () => {
     if (b.getAttribute("aria-disabled") === "true") return toast(b.title);
     try { await api(`/api/work/${W}/kind`, { kind: b.dataset.kind }); await refresh(); render(); } catch (e) { fail(e); }

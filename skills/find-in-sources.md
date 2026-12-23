@@ -22,8 +22,11 @@ INPUT: the question, and the documents at the end of the prompt, every paragraph
    - **PARTLY**: it touches the question but is mostly about something else, or it is about the question's wider subject and
      the link has to be inferred (loneliness in older adults, with men named once; a gender difference stated without
      detail). The reader decides about these, so say in a few words why it is only partly.
-   - **NO**: nothing about the question.
-   When unsure between YES and PARTLY, choose PARTLY. When unsure between PARTLY and NO, choose PARTLY.
+   - **NO**: nothing about the question. A paragraph about the wider subject only (loneliness in general, all adults, all
+     students) that says nothing about the question's own part (men) is NO, however good as background: the reader asked
+     for the question, not for the subject.
+   When unsure between YES and PARTLY, choose PARTLY. Choose PARTLY over NO only when the paragraph itself points to the
+   question's part (it names it, or a group, cause or example that belongs to it), not because the subject is the same.
 3. Then write the key points: what the YES paragraphs say about the question, grouped by theme, not by document. Where two
    documents meet (agree, disagree, measure the same thing differently), say so in one point. Every YES paragraph is used
    in at least one point. PARTLY paragraphs may be used.
@@ -36,6 +39,8 @@ INPUT: the question, and the documents at the end of the prompt, every paragraph
   translate it, do not fix its spelling), at most about 30 words: the sentence that shows why it answers the question.
   Use `...` to leave words out inside a quote.
 - The descriptions, the points and the short answer are in the OUTPUT LANGUAGE given at the top of the prompt.
+- In the points and the short answer, name a document by its name from THE DOCUMENTS list ("the Students study"), never by
+  its tag: D1 and D1-P7 mean nothing to the reader. The tags go only in the verdicts and in `[src: ...]`.
 - Keep the documents apart in the verdicts, each in its own order. Use the paragraph tags exactly as given.
 
 ## Format of the answer (nothing else, no markdown fences)
@@ -53,7 +58,7 @@ INPUT: the question, and the documents at the end of the prompt, every paragraph
 - <another point> [src: D1-P12-P13]
 ...
 [ANSWER]
-<2-4 sentences: the short answer, naming which documents say what; a document with nothing on the question is named too>
+<2-4 sentences: the short answer, naming which documents say what (by name); a document with nothing on the question is named too>
 ```
 
 - `[VERDICTS]`: every paragraph of every document exactly once. A run of NO paragraphs may be one line (`[D1-P9-P30] NO`).

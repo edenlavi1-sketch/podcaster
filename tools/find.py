@@ -197,13 +197,19 @@ def words(s: str) -> list[str]:
     return WORD.findall(s)
 
 
+# Hebrew and Arabic join one-letter words to the next word (שאין, ובבית, والبيت): a quote that starts inside such a word
+# leaves them off, so the first word of a quote (or of a piece after "...") may lack up to 3 of them.
+PREFIX = re.compile(r"[ושהבכלמ]{1,3}|(?:[وفبكل]{0,2}ال|[وفبكل]{1,2})")
+
+
 def contains(hay: list[str], needle: list[str]) -> int:
-    """Where NEEDLE starts in HAY as a run of words, or -1."""
+    """Where NEEDLE starts in HAY as a run of words, or -1. Its first word may lack a joined prefix (PREFIX)."""
     if not needle:
         return 0
-    n = len(needle)
+    n, first = len(needle), needle[0]
     for i in range(len(hay) - n + 1):
-        if hay[i:i + n] == needle:
+        h = hay[i]
+        if hay[i + 1:i + n] == needle[1:] and (h == first or (h.endswith(first) and PREFIX.fullmatch(h[:-len(first)]))):
             return i
     return -1
 
@@ -227,8 +233,12 @@ def quote_found(quote: str, paragraphs: list[str]) -> bool:
     return False
 
 
+DOC_REF = re.compile(r"\bD\d+(?:-P\d+(?:\s*(?:-|–|\.\.)\s*P?\d+)?)?\b|\bP\d+\b")
+
+
 def numbers(s: str) -> set[str]:
-    return {x.replace(",", "") for x in NUMBER.findall(s)}
+    """The numbers in a text, without the document and paragraph tags ("D2", "D1-P7"): those are not facts."""
+    return {x.replace(",", "") for x in NUMBER.findall(DOC_REF.sub(" ", s))}
 
 
 def short(s: str, n: int = 70) -> str:
@@ -344,7 +354,8 @@ def check(work: Path, file: Path | None = None) -> int:
     total = sum(len(d["ids"]) for d in docs)
     if total >= BROAD_MIN_PARAGRAPHS and len(found) > BROAD_SHARE * total:
         warns.append(f"{len(found)} of {total} paragraphs are YES or PARTLY: is every one really about the question? Mark "
-                     "a paragraph YES only when it says something about the question itself")
+                     "a paragraph YES only when it says something about the question itself, and PARTLY only when it points to "
+                     "the question's own part; one about the wider subject only is NO")
 
     for x in errors:
         print("ERROR", x)
@@ -362,7 +373,12 @@ def check(work: Path, file: Path | None = None) -> int:
 
 # ------------------------------------------------------------------------------------------------ CLI
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for stream in (sys.stdout, sys.stderr):      # Hebrew quotes and names on a Windows console (cp1252)
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prompt", help="the prompt for the AI chat -> FOLDER/find/prompt.md")
     p.add_argument("work")

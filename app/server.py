@@ -1519,6 +1519,9 @@ def find_reading(w: Path, text: str, lang: str, title: str | None = None) -> str
     places = {k: paragraph_places(w / "docs" / f"D{k}", str(d.get("file") or "").lower().endswith(".pptx"))
               for k, d in enumerate(docs, 1)}
 
+    def named(t: str) -> str:   # a chat that wrote "(D1, D2)" anyway: the reader knows the documents by their names
+        return re.sub(r"\bD(\d)\b(?!-P)", lambda x: names.get(int(x.group(1)), x.group(0)), t)
+
     def where(ids: list[tuple[int, int]]) -> str:
         by: dict[int, list[int]] = {}
         for k, i in ids:
@@ -1526,20 +1529,21 @@ def find_reading(w: Path, text: str, lang: str, title: str | None = None) -> str
         parts = [(names.get(k, f"D{k}"), place_text(sorted(v), places.get(k, {}), lang)) for k, v in sorted(by.items())]
         if len(docs) == 1:
             return "; ".join(x for _, x in parts if x)
-        return "; ".join(f"{n}: {x}" if x else n for n, x in parts)
+        # "; " parts the documents, so one document's own places are parted by ", " ("Cohen: paragraph 4, paragraph 7")
+        return "; ".join(f"{n}: {x.replace('; ', ', ')}" if x else n for n, x in parts)
 
     out = [title, ""] if title else []
     q = meta(w).get("question")
     if q:
         out += [f"{W['q']}: {q}", ""]
     if a["answer"]:
-        out += [a["answer"], ""]
+        out += [named(a["answer"]), ""]
     points = [p for p in a["points"] if not p["none"]]
     if points:
         out.append(W["points"])
         for p in points:
             at = where(p["ids"])
-            out.append(f"• {p['plain']}" + (f" ({at})" if at else ""))
+            out.append(f"• {named(p['plain'])}" + (f" ({at})" if at else ""))
         out.append("")
     found = [v for v in a["verdicts"] if v["verdict"] in ("YES", "PARTLY")]
     if not found and a["verdicts"]:
@@ -1681,8 +1685,8 @@ def update_channel() -> str:
 
 
 def beta_features() -> bool:
-    """Features still in beta show on the beta channel; PODCASTER_BETA=1 shows them in a dev copy. None right now: the
-    modes, semesters and "My world" were released in 1.2 (2026-12-23)."""
+    """Features still in beta show on the beta channel; PODCASTER_BETA=1 shows them in a dev copy. Now: Find in sources
+    (a new podcast of kind "find"; one made on beta stays usable). The modes, semesters and "My world" were released in 1.2."""
     return update_channel() == "beta" or os.environ.get("PODCASTER_BETA") == "1"
 
 
@@ -3192,6 +3196,8 @@ def make_handler(app: App):
                 k, n = b.get("kind"), len(uploads(w))
                 if meta(w).get("kind") != "new" or k not in KINDS:
                     return self.send(400, {"error": "kind"})
+                if k == "find" and not beta_features():   # Find in sources is still in beta (design-find-mode.md)
+                    return self.send(400, {"error": "beta"})
                 if (k == "lesson" and not 2 <= n <= MAX_FILES) or (k == "find" and not 1 <= n <= MAX_FILES) \
                         or (k in ("single", "summary") and n != 1):
                     return self.send(400, {"error": "count"})

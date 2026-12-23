@@ -168,6 +168,7 @@ Kept because it works and is tested, but not used since 2026-12-09:
 - Local dialogue rendering: `tools/render_dialogue.py` (Kokoro, or Qwen3-TTS through audio.cpp, whose model was deleted; about 2.8 GB to get it back).
   `tools/dialogue_to_engine.py` writes scripts for other dialogue engines.
 ## Find in sources (beta)
+In the app, on the beta channel only (Settings -> Version and updates -> Updates from: Beta).
 1-4 documents and one question: every paragraph is judged YES / PARTLY / NO by meaning (the AI chat reads them), then the key
 points with where each came from. Code checks that every paragraph got a verdict and every quote is word for word
 (design: `design-find-mode.md`).
