@@ -157,6 +157,9 @@ class App:
             return ("check", {})
         if ((d["check"]["errors"] or d["check"].get("short")) and not m.get("anyway")) or d["final"] or not store.keys():
             return None
+        pair = term_pair(w)
+        if pair and pair not in store.load()["term_pairs"]:
+            return None   # the user's choice for translated terms comes first (the page asks for it)
         if (m.get("quota_until") or 0) > time.time():   # the notes hold null once a wait is over (a crash on "Try again", 2026-12-23)
             return None
         return ("audio", {"fit": True})   # more than today's requests left: the whole sections that fit, the rest later
@@ -351,7 +354,7 @@ class App:
         s = store.load()
         lang = s["podcast_lang"]
         try:
-            reqs = audio_plan.requests(dlg, lang, s["voice_a"], s["voice_b"],
+            reqs = audio_plan.requests(audio_text(self, w), lang, s["voice_a"], s["voice_b"],
                                        w / "pronunciations.tsv" if lang == "en" else None, w / "audio_dialogue" / "gemini_parts")
         except (ValueError, OSError):
             return None
@@ -377,6 +380,9 @@ class App:
                          "requests": max(1, -(-len(d["dialogue"]) // 3500)) if d["dialogue"] else 0}   # render_gemini --chunk-chars 3500
         job = self.current   # a step of this podcast the server started by itself (quick mode, a resume): the page follows it
         d["job_running"] = bool(job and job.ended is None and (getattr(job, "where", None) or {}).get("work") == w.name)
+        pair = term_pair(w) if d["has_text"] else None   # translated terms: the language pair and the user's choice
+        d["terms"] = {"pair": pair, "choice": store.load()["term_pairs"].get(pair) if pair else None,
+                      "count": len(meta(w).get("terms") or [])}
         d["audio_plan"] = self.audio_plan(w) if d["has_dialogue"] else None
         if d["audio_plan"]:
             d["estimate"]["requests"] = d["audio_plan"]["total"]
@@ -780,7 +786,9 @@ def full_prompt(w: Path) -> str:
     if not text:
         return ""
     s = store.load()
-    return text + (voice_request() if s["author_voice"] else "") + title_request(s["podcast_lang"])
+    src = source_language(w)
+    terms = terms_request(src, s["podcast_lang"]) if src and src != s["podcast_lang"] else ""
+    return text + (voice_request() if s["author_voice"] else "") + title_request(s["podcast_lang"]) + terms
 
 
 def title_request(lang: str) -> str:
@@ -789,6 +797,99 @@ def title_request(lang: str) -> str:
             f"podcast in {LANG_NAME.get(lang, 'Hebrew')}: at most 6 words, without the characters / \\ : * ? \" < > |, "
             f"in exactly this form:\nTITLE: <the name>\nThen the script, as asked above, all of it in "
             f"{LANG_NAME.get(lang, 'Hebrew')} (whatever language the source is in).\n")
+
+
+# ---------------------------------------------------------------- translated terms (2026-12-23)
+# Students reported that a term translated word by word into the podcast's language misses the point (בידוד חברתי in an
+# Arabic podcast). So when the podcast's language isn't the article's, the chat lists, after the script, each term it
+# translated with the article's own term. Per language pair (Settings, "term_pairs") the user decides once, before the first
+# audio for that pair, whether the podcast says the terms translated, or the article's own term (with the translation in
+# brackets the first time). The script and its check stay as written; only the text sent to the voices changes.
+TERMS_HEAD = re.compile(r"^\s*(?:\*\*|#+\s*)?\s*TERMS\s*[:：]?\s*(?:\*\*)?\s*$")
+TERM_LINE = re.compile(r"^\s*[-*•]?\s*(.+?)\s+=\s+(.+?)\s*$")
+SCRIPT_LETTERS = (("he", re.compile(r"[\u05d0-\u05ea]")), ("ar", re.compile(r"[\u0621-\u064a]")), ("en", re.compile(r"[A-Za-z]")))
+
+
+def text_language(text: str) -> str:
+    """he, ar or en by the letters most used (other Latin-alphabet languages count as en here)."""
+    counts = {k: len(p.findall(text)) for k, p in SCRIPT_LETTERS}
+    return max(counts, key=counts.get) if any(counts.values()) else "en"
+
+
+def source_language(w: Path) -> str | None:
+    """The article's language, from its read paragraphs (or source text); None before any is read (unknown)."""
+    para = w / "clean" / "paragraphs.json"
+    try:
+        text = " ".join(p.get("text", "") for p in json.loads(para.read_text(encoding="utf-8"))[:200])
+    except (OSError, ValueError, AttributeError):
+        text = next((f.read_text(encoding="utf-8", errors="replace")[:50000] for f in (w / "source_he.txt", w / "source.txt")
+                     if f.is_file()), "")
+    return text_language(text) if text.strip() else None
+
+
+def term_pair(w: Path) -> str | None:
+    """"he>ar" when the podcast's language isn't the article's, else None (nothing to translate)."""
+    src, out = source_language(w), store.load()["podcast_lang"]
+    return f"{src}>{out}" if src and src != out else None
+
+
+def terms_request(src: str, out: str) -> str:
+    return (f"\n\nAnd at the very end, after the whole script: the technical terms you translated from the article's "
+            f"{LANG_NAME.get(src, src)} into {LANG_NAME.get(out, out)}, one per line, under a line that says only TERMS, in "
+            f"exactly this form:\nTERMS\n<the term as written in your script> = <the article's own term>\nOnly real terms "
+            f"of the field (concepts, theories, methods), as many as the script has; no names of people. This list is for "
+            f"the app and is never read aloud.\n")
+
+
+def split_terms(text: str) -> tuple[list[list[str]], str]:
+    """(the [script term, article term] pairs of a closing TERMS list, the script without it)."""
+    lines = text.split("\n")
+    for i in range(len(lines) - 1, -1, -1):
+        if TERMS_HEAD.match(lines[i]):
+            pairs = [[m.group(1).strip(), m.group(2).strip()] for ln in lines[i + 1:] if (m := TERM_LINE.match(ln))
+                     and m.group(1).strip() != m.group(2).strip()]
+            return pairs[:200], "\n".join(lines[:i]).rstrip("\n") + "\n"
+    return [], text
+
+
+MARKUP = re.compile(r"(\{[^}]*\}|\[[^\]]*\]|<[^<>]{1,40}>)")   # {T:..} {S:..} marks, [B1] tags, <pause> audio tags
+
+
+def swap_terms(script: str, pairs: list[list[str]]) -> str:
+    """The script as the voices get it when the pair keeps the article's terms: each translated term becomes the article's
+    own term, with the translation in brackets the first time it is heard. Marks, tags and the speaker letters stay."""
+    pairs = sorted((p for p in pairs if p[0] and p[1]), key=lambda p: -len(p[0]))
+    seen: set[str] = set()
+    out = []
+    for line in script.split("\n"):
+        m = re.match(r"^(\s*[AB]\s*:\s*)(.*)$", line)
+        if not m:
+            out.append(line)
+            continue
+        parts = MARKUP.split(m.group(2))
+        for i in range(0, len(parts), 2):   # the spoken text only, never inside a mark
+            for said, own in pairs:
+                if said in parts[i]:
+                    first = said not in seen
+                    seen.add(said)
+                    head, _, rest = parts[i].partition(said)
+                    parts[i] = head + (f"{own} ({said})" if first else own) + rest.replace(said, own)
+        out.append(m.group(1) + "".join(parts))
+    return "\n".join(out)
+
+
+def audio_text(app: "App", w: Path) -> Path:
+    """The dialogue the voices get: the script itself, or with the pair set to keep the article's terms and a TERMS list
+    saved, a copy with them swapped in (dialogue/<name>.terms.txt)."""
+    dlg = app.dialogue_file(w)
+    pair, m = term_pair(w), meta(w)
+    if not pair or store.load()["term_pairs"].get(pair, True) or not m.get("terms") or not dlg.is_file():
+        return dlg
+    copy = dlg.with_name(dlg.stem + ".terms.txt")
+    text = swap_terms(dlg.read_text(encoding="utf-8-sig"), m["terms"])
+    if not copy.is_file() or copy.read_text(encoding="utf-8") != text:   # written only when it changes (the page asks often)
+        copy.write_text(text, encoding="utf-8")
+    return copy
 
 
 VOICE_FILE = appenv.ROOT / "skills" / "author-voice.md"
@@ -1403,6 +1504,7 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         f = app.dialogue_file(w)
         f.parent.mkdir(parents=True, exist_ok=True)
         title, text = split_title(b.get("text") or "")
+        terms, text = split_terms(text)
         if len(text.strip()) < 20:
             raise ValueError("empty")
         m = meta(w)
@@ -1418,6 +1520,8 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
             shutil.copy2(f, f.with_suffix(".txt.bak"))
         f.write_text(text, encoding="utf-8")
         set_meta(w, anyway=None, rounds=rounds)   # a new script is checked afresh
+        if terms or not meta(w).get("terms"):
+            set_meta(w, terms=terms or None)   # an improved script without the list keeps the one it had
         if meta(w).get("sample"):   # a new script: the old sample doesn't fit it any more
             (w / "audio_dialogue" / "sample.mp3").unlink(missing_ok=True)
             set_meta(w, sample=None, sample_script=None)
@@ -1427,6 +1531,9 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
     if action == "audio":
         if not store.keys():
             raise ValueError("nokey")
+        pair = term_pair(w)
+        if pair and pair not in s["term_pairs"]:
+            raise ValueError("terms")   # the user decides once per language pair, before its first audio (2026-12-23)
         args = ["dialogue", "--work", w, "--language", s["podcast_lang"], "--voice-a", s["voice_a"], "--voice-b", s["voice_b"]]
         part = None
         if b.get("sections"):
@@ -1466,7 +1573,7 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         if b.get("sections"):   # a sample: its own requests
             plan = None
             try:
-                reqs = audio_plan.requests(app.dialogue_file(w), s["podcast_lang"], s["voice_a"], s["voice_b"],
+                reqs = audio_plan.requests(audio_text(app, w), s["podcast_lang"], s["voice_a"], s["voice_b"],
                                            cache=w / "audio_dialogue" / "gemini_parts", sections=b["sections"].split(","))
                 eta = {"requests": sum(not r["cached"] for r in reqs), "minutes": sum(r["words"] for r in reqs) / 183}
             except (ValueError, OSError):
@@ -1478,7 +1585,7 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         # marked while it runs: if the app closes before it ends, the next start makes it again from the cache (S5)
         set_meta(w, audio_job={"session": app.session, "body": {k: b[k] for k in ("sections", "listen_check", "fit") if b.get(k)}})
         try:
-            job = app.start("Making the audio", tools("run_pipeline.py", *args), w, then=finish)
+            job = app.start("Making the audio", audio_command(app, w, args), w, then=finish)
         except RuntimeError:
             set_meta(w, audio_job=None)
             raise
@@ -1486,6 +1593,35 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
             job.eta_info = {"requests": eta["requests"], "after": after_seconds(eta["minutes"], bool(b.get("listen_check")))}
         return job
     raise LookupError(f"unknown action {action}")
+
+
+def audio_command(app: "App", w: Path, args: list) -> list[str]:
+    """The audio step's command: `run_pipeline.py dialogue` as always, or, when the voices get the copy with the article's
+    terms (audio_text), render_gemini.py on that copy with the same options run_pipeline.py would give it (a class
+    podcast's copy first goes through multi.py's render copy, as run_pipeline.py does)."""
+    text = audio_text(app, w)
+    dlg = app.dialogue_file(w)
+    if text == dlg:
+        return tools("run_pipeline.py", *args)
+    opt = {a: args[i + 1] for i, a in enumerate(args) if isinstance(a, str) and a.startswith("--") and i + 1 < len(args)}
+    sections = opt.get("--sections")
+    if (w / "multi.json").exists():
+        M = audio_plan._load("multi")
+        try:
+            text, parsed = M.write_render_copy(text)
+        except SystemExit as e:   # the class script doesn't parse: the check says why
+            raise ValueError(f"multi: {e}") from None
+        sections = M.render_sections(sections, parsed) if sections else None
+    lang = opt["--language"]
+    cmd = [text, "--language", lang, "--out", w / "audio_dialogue" / f"{dlg.stem}_gemini.mp3",
+           "--voice-a", opt["--voice-a"], "--voice-b", opt["--voice-b"]]
+    if lang == "en" and (w / "pronunciations.tsv").exists():
+        cmd += ["--pronunciations", w / "pronunciations.tsv"]
+    if sections:
+        cmd += ["--sections", sections]
+    if "--check" in args:
+        cmd.append("--check")
+    return tools("render_gemini.py", *cmd)
 
 
 def copy_out(w: Path, final: str) -> None:

@@ -13,7 +13,8 @@ from pathlib import Path
 
 DEFAULTS = {"output_dir": "", "ui_lang": "en", "podcast_lang": "he", "report_consent": "ask", "setup_done": False, "theme": "system",
             "count_podcasts": True, "quick_mode": True, "voice_a": "Sulafat", "voice_b": "Achird", "copy_to": "",
-            "author_voice": True, "update_channel": ""}   # update_channel: "" = this build's own (release or beta)
+            "author_voice": True, "update_channel": "",
+            "term_pairs": {}}   # "he>ar": False = say the source's own terms in the podcast, True = translate them   # update_channel: "" = this build's own (release or beta)
 KEY_PREFIX = "Podcaster/gemini/"
 
 
@@ -75,6 +76,8 @@ def save(changes: dict) -> dict:
     data["count_podcasts"] = bool(data["count_podcasts"])
     data["quick_mode"] = bool(data["quick_mode"])
     data["author_voice"] = bool(data["author_voice"])
+    pairs = data["term_pairs"] if isinstance(data["term_pairs"], dict) else {}
+    data["term_pairs"] = {k: bool(v) for k, v in pairs.items() if isinstance(k, str) and len(k) <= 12 and ">" in k}
     if data["update_channel"] not in ("", "release", "beta"):
         data["update_channel"] = ""
     if data["theme"] not in ("system", "light", "dark"):

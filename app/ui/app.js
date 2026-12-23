@@ -138,6 +138,11 @@ const WORDS = {
     rep_copy: "Copy the report", rep_github: "Open a GitHub issue with it", rep_copied: "Copied. Paste it into an email or a message to the author.",
     set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
     errors_first: "The audio waits for the must-fix items in step 3, or the audio would read mistakes.",
+    terms_title: (pair) => `Translate terms? (${pair})`, terms_switch: "Translate terms", terms_save: "Save and go on",
+    terms_sub: "A term translated word by word can miss what it means. Off: the podcast says the article's own term, with the translation in brackets the first time. On: terms are translated. Chosen once for this language pair; change it any time in Settings.",
+    terms_first: "First choose whether to translate terms (step 4).", set_terms: "Terms in translated podcasts",
+    terms_none: "This script has no list of its terms (it was written before this option), so its terms stay as written.",
+    set_terms_none: "No language pair chosen yet: you'll be asked before the first audio.",
     // settings
     set_title: "Settings", set_ui: "Language of the app's screens", set_podcast: "Language of the podcasts",
     set_podcast_note: "The podcasts stay in this language whatever the screens or the document are in.",
@@ -324,6 +329,11 @@ const WORDS = {
     rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
     set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
     errors_first: "השמע מחכה לתיקון מה שחייב תיקון בשלב 3, אחרת הוא יקריא טעויות.",
+    terms_title: (pair) => `לתרגם מונחים? (${pair})`, terms_switch: "תרגום מונחים", terms_save: "שמירה והמשך",
+    terms_sub: "מונח שמתורגם מילה במילה עלול לפספס את המשמעות שלו. כבוי: הפודקאסט אומר את המונח כפי שהוא במאמר, עם התרגום בסוגריים בפעם הראשונה. דלוק: המונחים מתורגמים. בוחרים פעם אחת לכל צמד שפות; אפשר לשנות בכל זמן בהגדרות.",
+    terms_first: "קודם בוחרים אם לתרגם מונחים (שלב 4).", set_terms: "מונחים בפודקאסטים מתורגמים",
+    terms_none: "לתסריט הזה אין רשימת מונחים (הוא נכתב לפני האפשרות הזו), ולכן המונחים נשארים כפי שנכתבו.",
+    set_terms_none: "עוד לא נבחר צמד שפות: השאלה תופיע לפני השמע הראשון.",
     set_title: "הגדרות", set_ui: "שפת הממשק של האפליקציה", set_podcast: "שפת הפודקאסטים",
     set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת הממשק או המסמך.",
     ar_untested: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: אף דובר ערבית לא סקר עדיין אף אחד מהם. נשמח שתדרגו כל פודקאסט בערבית ותכתבו בכמה מילים איך נשמעה הערבית (ניסוח, הגייה, קולות). הביקורת שלכם קובעת מה יתוקן.",
@@ -512,6 +522,11 @@ const WORDS = {
     rep_copy: "نسخ البلاغ", rep_github: "فتح بلاغ في GitHub", rep_copied: "تم النسخ. الصقه في رسالة بريد أو رسالة إلى المطوّر.",
     set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
     errors_first: "ينتظر الصوت إصلاح ما يجب إصلاحه في الخطوة 3، وإلا فسيقرأ أخطاء.",
+    terms_title: (pair) => `ترجمة المصطلحات؟ (${pair})`, terms_switch: "ترجمة المصطلحات", terms_save: "حفظ ومتابعة",
+    terms_sub: "قد تُفقِد ترجمةُ المصطلح كلمةً بكلمة معناه. مُطفأ: يقول البودكاست المصطلح كما ورد في المقال، مع الترجمة بين قوسين في المرة الأولى. مُشغَّل: تُترجَم المصطلحات. يُختار مرة واحدة لكل زوج لغات، ويمكن تغييره في أي وقت من الإعدادات.",
+    terms_first: "اختر أولًا هل تُترجَم المصطلحات (الخطوة 4).", set_terms: "المصطلحات في البودكاست المترجم",
+    terms_none: "ليس لهذا النص قائمة بمصطلحاته (كُتب قبل هذا الخيار)، لذا تبقى المصطلحات كما كُتبت.",
+    set_terms_none: "لم يُختر زوج لغات بعد: سيُطرح السؤال قبل أول صوت.",
     set_title: "الإعدادات", set_ui: "لغة شاشات التطبيق", set_podcast: "لغة البودكاست",
     set_podcast_note: "تبقى الحلقات بهذه اللغة مهما كانت لغة الشاشات أو المستند.",
     ar_untested: "الحلقات بالعربية جديدة ولم تُختبر بعد: لم يراجع أيّ متحدث بالعربية أيًّا منها حتى الآن. يُرجى تقييم كل حلقة بالعربية وكتابة بضع كلمات عن العربية فيها (الصياغة والنطق والأصوات). مراجعتك تحدّد ما سيُصلَح.",
@@ -758,7 +773,8 @@ $("#jobcancel").onclick = () => JOB.id && api(`/api/job/${JOB.id}/cancel`, {});
 async function run(path, body, done, where) {
   try { const s = await api(path, body); follow(s, done, where); return s; }
   catch (e) { if (e.data && e.data.error === "nokey") toast(t("nokey"), true); else if (e.data && e.data.error === "empty") toast(t("empty_answer"), true);
-    else if (e.data && e.data.error === "same") { toast(t("same_script"), true); render(); } else fail(e); }
+    else if (e.data && e.data.error === "same") { toast(t("same_script"), true); render(); }
+    else if (e.data && e.data.error === "terms") { toast(t("terms_first"), true); render(); } else fail(e); }
 }
 const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
 const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
@@ -1052,10 +1068,11 @@ async function renderWork(v, name) {
   const canListen = ex.audiocpp && (lang === "en" ? ex.canary : ex.crisperwhisper);
   const finalSrc = d.final ? `/api/audio/${W}/${encodeURIComponent(d.final)}?t=${TOKEN}` : null;
   const plan = d.audio_plan, fitOk = canFit(plan), over = !!(plan && !plan.fits);
-  const held = !!(check && check.errors && !d.anyway);   // must-fix items left: no audio yet (until "make it as it is")
+  const held = !!(check && check.errors && !d.anyway) || termsUnset(d);   // must-fix items left, or no choice on terms yet
   const resumedNote = d.audio_resumed && d.audio_running ? `<p class="note">${t("resumed")}</p>` : "";
   const b4 = !d.has_dialogue ? "" : runningHere(4) ? resumedNote : `${resumedNote}${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
-    ${held ? `<p class="small warn">${t("errors_first")}</p>` : ""}
+    ${termsBox(d)}
+    ${check && check.errors && !d.anyway ? `<p class="small warn">${t("errors_first")}</p>` : ""}
     ${check && check.short ? `<p class="small warn">${t("short_note", check.short.minutes, check.short.min)}</p>` : ""}
     <p class="small">${t("est", Math.max(1, Math.round(est.minutes)), est.requests)} <span class="muted">${t("free_note")}</span></p>
     ${planHtml(d)}
@@ -1112,7 +1129,7 @@ async function renderWork(v, name) {
   v.innerHTML = quickDone ? `${head}${finalCard}<div class="row">${modeLink}</div>` : `${head}${finished ? finalCard : ""}
     ${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}${finished ? "" : finalCard}
     <div class="row">${modeLink}</div>`;
-  wireProblem(); wireOrganise(W, name); wireLoop(W);
+  wireProblem(); wireOrganise(W, name); wireLoop(W); wireTerms(d);
   wirePlayers(() => api(`/api/work/${W}/listened`, { value: true }).catch(() => null));
 
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
@@ -1429,6 +1446,7 @@ async function renderQuick(v, d, name) {
     stage = 3;
     const est = d.estimate || { minutes: 0, requests: 0 };
     if (!S.keys.length) body = `<p><strong>${t("q_key")}</strong></p>${keyPanel(false)}`;
+    else if (termsUnset(d)) body = termsBox(d);
     else if (d.quota_until) body = d.part ? partHtml(d, W, name) : `<p class="note">${t("quota_wait", untilText(d.quota_until))}</p>`;
     else {
       const p = d.audio_plan;
@@ -1445,7 +1463,7 @@ async function renderQuick(v, d, name) {
       ${mine ? liveBox() : ""}${failedStep ? problemBox() : ""}
       ${d.quick_failed && !mine ? `<p class="small warn">${t("q_failed")} <button type="button" id="qretry">${t("q_retry")}</button></p>` : ""}${body}</div>
     <div class="row"><button class="linkish small" id="tosteps" type="button">${t("show_steps")}</button></div>`;
-  wireProblem(); wireLoop(W);
+  wireProblem(); wireLoop(W); wireTerms(d);
   if (!S.keys.length && stage === 3) wireKeyPanel(async () => { await api(`/api/work/${W}/retry`, {}).catch(() => null); render(); });
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
   on("qcopy", async () => { try { const p = await api(`/api/work/${W}/prompt`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); } });
@@ -1573,6 +1591,31 @@ function machineBox() {
 // ------------------------------------------------------------------ "Buy me a coffee" (COFFEE_URL)
 const coffeeBox = () => (COFFEE_URL ? `<div class="coffee row"><a class="fakebtn" href="${esc(COFFEE_URL)}" target="_blank" rel="noopener">${t("coffee")}</a>
   <span class="small muted">${t("coffee_sub")}</span></div>` : "");
+
+// ------------------------------------------------------------------ translated terms (2026-12-23)
+// A podcast in another language than its article: per language pair, the user chooses once, before its first audio, whether
+// terms are translated (on) or said as the article has them, with the translation in brackets the first time (off, the
+// default). The server swaps them in the text the voices get (server.py, audio_text).
+const pairLabel = (pair) => { const [a, b] = pair.split(">"); return `${t("lang_" + a)} ${RTL.has(LANG) ? "←" : "→"} ${t("lang_" + b)}`; };
+const termsUnset = (d) => !!(d.terms && d.terms.pair && (d.terms.choice === null || d.terms.choice === undefined));
+async function setTermPair(pair, value) {
+  try { await api("/api/settings", { term_pairs: { ...(S.settings.term_pairs || {}), [pair]: value } }); await refresh(); render(); }
+  catch (e) { fail(e); }
+}
+function termsBox(d) {
+  const T = d.terms;
+  if (!T || !T.pair) return "";
+  if (termsUnset(d)) return `<div class="note termsbox"><strong>${t("terms_title", pairLabel(T.pair))}</strong><p class="small">${t("terms_sub")}</p>
+      <label class="row small"><input type="checkbox" id="termson"> ${t("terms_switch")}</label>
+      <div class="row"><button class="primary" id="termssave" type="button">${t("terms_save")}</button></div></div>`;
+  return `<label class="row small"><input type="checkbox" id="termstoggle" ${T.choice ? "checked" : ""}> ${t("terms_switch")} (${pairLabel(T.pair)})</label>
+    ${!T.choice && !T.count && d.has_dialogue ? `<p class="small muted">${t("terms_none")}</p>` : ""}`;
+}
+function wireTerms(d) {
+  const T = d.terms; if (!T || !T.pair) return;
+  const save = $("#termssave"); if (save) save.onclick = () => setTermPair(T.pair, !!$("#termson").checked);
+  const tog = $("#termstoggle"); if (tog) tog.onchange = () => setTermPair(T.pair, tog.checked);
+}
 
 // ------------------------------------------------------------------ requests before the audio (tbd.md M11)
 // The server counts the requests the audio needs (app/audio_plan.py: the renderer's own packing, minus what its cache has)
@@ -1702,6 +1745,9 @@ function renderSettings(v) {
         <option value="release" ${ch === "release" ? "selected" : ""}>${t("ch_release")}</option>
         <option value="beta" ${ch === "beta" ? "selected" : ""}>${t("ch_beta")}</option></select>
         <span class="small muted">${t("ch_note")}</span></div></div>
+    <div class="panel"><h2>${t("set_terms")}</h2>${Object.keys(s.term_pairs || {}).length
+      ? Object.entries(s.term_pairs).map(([pair, on]) => `<label class="row small"><input type="checkbox" data-termpair="${esc(pair)}" ${on ? "checked" : ""}> ${t("terms_switch")} (${pairLabel(pair)})</label>`).join("")
+      : `<p class="small muted">${t("set_terms_none")}</p>`}</div>
     <div class="panel"><div class="field"><label>${t("set_ui")}</label><select id="uilang"><option value="en">English</option><option value="he">עברית</option><option value="ar">العربية</option></select></div>
       <div class="field"><label>${t("set_podcast")}</label><select id="podlang"><option value="en">${t("lang_en")}</option><option value="he">${t("lang_he")}</option><option value="ar">${t("lang_ar")}</option></select>
         <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>
@@ -1764,6 +1810,7 @@ function renderSettings(v) {
   $("#doctor").onclick = () => { S.checkView = {}; run("/api/doctor", {}, (ok, lines) => { S.checkView = parseChecks(lines); }, { step: "check" }); };
   wireProblem();
   const un = $("#updnow"); if (un) un.onclick = applyUpdate;
+  document.querySelectorAll("[data-termpair]").forEach((c) => (c.onchange = () => setTermPair(c.dataset.termpair, c.checked)));
   $("#updchannel").onchange = async (e) => {   // the server looks for that channel's newest version at once
     try { await api("/api/settings", { update_channel: e.target.value }); await refresh(); toast(t("saved_settings")); }
     catch (err) { return fail(err); }

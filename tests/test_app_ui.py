@@ -743,6 +743,60 @@ class Api(unittest.TestCase):
                 os.environ["PODCASTER_BETA"] = real
             (self.out / semesters.FILE).unlink(missing_ok=True)
 
+    def test_translated_terms(self):
+        """2026-12-23: students said terms translated word by word miss the point. When the podcast's language isn't the
+        article's, the chat lists its translated terms after the script (kept in the notes, not in the script); per
+        language pair the user chooses once, before its first audio, to translate them or say the article's own term
+        (with the translation in brackets the first time). Only the text the voices get changes."""
+        answer = ("TITLE: בדידות\n[B0]\nA: {T:العزلة الاجتماعية} العزلة الاجتماعية تؤذي القلب.\nB: نعم، والعزلة الاجتماعية خطيرة.\n"
+                  "\nTERMS\nالعزلة الاجتماعية = בידוד חברתי\n- الدعم = תמיכה\n")
+        title, text = server.split_title(answer)
+        pairs, script = server.split_terms(text)
+        self.assertEqual(pairs, [["العزلة الاجتماعية", "בידוד חברתי"], ["الدعم", "תמיכה"]])
+        self.assertNotIn("TERMS", script)
+        said = server.swap_terms(script, pairs)
+        self.assertIn("A: {T:العزلة الاجتماعية} בידוד חברתי (العزلة الاجتماعية) تؤذي", said)   # first time: both, the mark kept
+        self.assertIn("B: نعم، وבידוד חברתי خطيرة.", said)                                      # then the article's own
+        self.assertIn("[B0]", said)
+        self.assertEqual(server.split_terms("[B0]\nA: hi\n"), ([], "[B0]\nA: hi\n"))
+        self.assertEqual(server.text_language("בדידות חברתית אצל גברים, Smith 2020"), "he")
+
+        name = self.lesson("terms.txt", "## אחת\nבידוד חברתי פוגע בלב, כך לפי המחקר.\n\nפסקה שנייה על תמיכה.\n")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        store.save({"podcast_lang": "ar", "term_pairs": {}})
+        try:
+            self.assertIn("TERMS", server.full_prompt(folder))           # Hebrew article, Arabic podcast: the list is asked for
+            self.wait(self.api(f"/api/work/{w}/save", {"text": answer}))
+            d = self.api(f"/api/work/{w}")
+            self.assertEqual(d["terms"], {"pair": "he>ar", "choice": None, "count": 2})
+            self.assertNotIn("TERMS", d["dialogue"])
+            real = store.keys
+            store.keys = lambda: ["AIzaFAKE-test-key"]
+            try:
+                with self.assertRaises(ValueError) as e:                 # no audio before the choice
+                    self.app.run_action(folder, "audio", {})
+                self.assertEqual(str(e.exception), "terms")
+                self.assertIsNone(self.app.quick_next(folder))           # quick mode waits too
+                store.save({"term_pairs": {"he>ar": False}})             # off: the article's own terms
+                cmd = server.audio_command(self.app, folder, ["dialogue", "--work", folder, "--language", "ar",
+                                                              "--voice-a", "Sulafat", "--voice-b", "Achird", "--sections", "B0"])
+                self.assertEqual(Path(cmd[1]).name, "render_gemini.py")
+                self.assertTrue(cmd[2].endswith("dialogue_ar.terms.txt"))
+                self.assertIn("בידוד חברתי (العزلة الاجتماعية)", Path(cmd[2]).read_text(encoding="utf-8"))
+                self.assertEqual(cmd[cmd.index("--sections") + 1], "B0")
+                self.assertTrue(cmd[cmd.index("--out") + 1].endswith("dialogue_ar_gemini.mp3"))
+                store.save({"term_pairs": {"he>ar": True}})              # on: translated, the script as written
+                cmd = server.audio_command(self.app, folder, ["dialogue", "--work", folder, "--language", "ar",
+                                                              "--voice-a", "Sulafat", "--voice-b", "Achird"])
+                self.assertEqual(Path(cmd[1]).name, "run_pipeline.py")
+            finally:
+                store.keys = real
+            self.assertEqual(store.save({"term_pairs": {"he>ar": 0, 5: True, "x" * 20: True}})["term_pairs"], {"he>ar": False})
+        finally:
+            store.save({"podcast_lang": "he", "term_pairs": {}})
+
     def test_finding_keys_ignore_the_numbers(self):
         self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),
                          server.finding_key("KEYS: 55 words is 16% of the dialogue"))
