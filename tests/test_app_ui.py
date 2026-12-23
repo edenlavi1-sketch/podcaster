@@ -1149,7 +1149,8 @@ class Api(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--pages") + 1], "2-3")   # only the pages in the cache: none is read by OCR again
         self.assertEqual(cmd[cmd.index("--lang") + 1], "heb+eng")
         self.assertIn("--repair", cmd)   # as the first reading (its review list is there)
-        self.assertEqual(Path(cmd[cmd.index("--fixes") + 1]), w / "fixes.tsv")
+        # resolved on both sides: GitHub's temp folder is a short 8.3 name (RUNNER~1), the server's paths are resolved
+        self.assertEqual(Path(cmd[cmd.index("--fixes") + 1]).resolve(), (w / "fixes.tsv").resolve())
         self.assertEqual([Path(c[1]).name for c in extra], ["run_pipeline.py", "run_pipeline.py"])   # import, prompt
         self.assertEqual((w / "fixes.tsv").read_text(encoding="utf-8").splitlines()[1:],
                          ["# the author's own rows stay", "DROP\tהפרק נגמר", "pa שלו\tבין שלו"])
