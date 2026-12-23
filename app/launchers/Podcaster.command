@@ -30,7 +30,8 @@ if ! command -v tesseract >/dev/null 2>&1; then
   echo "  brew install tesseract   (and the Hebrew model: README, \"Run it on a Mac\")"
 fi
 
-echo "Starting Podcaster. Keep this window open; close it or press Ctrl-C to quit."
+# (Podcaster.app runs this file too, with no Terminal: then the words about the window don't apply)
+[ -t 1 ] && echo "Starting Podcaster. Keep this window open; close it or press Ctrl-C to quit."
 uv run --no-project --python ">=3.10" python app/main.py "$@"
 code=$?
 [ $code -ne 0 ] && pause

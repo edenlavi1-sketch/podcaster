@@ -18,6 +18,7 @@ Every download on this machine (sizes, paths, what to remove and why) is in `dow
 | uv | 0.13.9 | `brew install uv` | the launcher (it also brings a Python 3.10+ if none is installed) and every tool, as above |
 | Tesseract | 5.5 with `eng` (Homebrew) and `heb` (tessdata_fast, the Windows app's file) | `brew install tesseract`, `heb.traineddata` into `$(brew --prefix)/share/tessdata` | OCR, as above |
 | `/usr/bin/security`, `osascript`, `open`, `say`, `sysctl`, `system_profiler` | part of macOS | - | `app/store.py` (keys in the Keychain), `app/server.py` (notifications, Trash, Finder, this Mac's processor and graphics), `app/main.py --doctor` (the test sentence) |
+| `osacompile`, `codesign`, `iconutil` | part of macOS | - | `app/make_mac_app.py`: Podcaster.app (an AppleScript applet with `app/launchers/podcaster.icns`, signed ad hoc). The icon itself is remade only with `--icns` (pymupdf, through `uv run --with pymupdf`) |
 
 ## Optional: Qwen3-TTS dialogue engine (`render_dialogue.py --engine qwen`, added 2026-11-27)
 | What | Version used | Install | Used by |

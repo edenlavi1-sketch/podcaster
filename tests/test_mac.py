@@ -239,13 +239,55 @@ class PageWords(unittest.TestCase):
         self.assertNotIn("Windows", " ".join(re.findall(r"\w+_mac: (\"[^\"]*\")", js)))
 
 
+class MacApp(unittest.TestCase):
+    """app/make_mac_app.py: Podcaster.app, a stay-open AppleScript applet that runs Podcaster.command."""
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("make_mac_app", APP / "make_mac_app.py")
+        self.mk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mk)
+
+    def test_folder_names_are_safe_in_the_applet(self):
+        src = self.mk.applet_source(Path('/Users/x/My "odd" folder\\podcaster'))
+        self.assertIn('property repo : "/Users/x/My \\"odd\\" folder\\\\podcaster"', src)
+        self.assertNotIn("@REPO@", src)
+        self.assertNotIn("@LOG@", src)
+        # every shell command gets the folder through `quoted form of`, never pasted in
+        self.assertNotRegex(src, r'do shell script "[^"]*" & repo')
+
+    def test_the_icon_is_in_the_repo(self):
+        icns = APP / "launchers" / "podcaster.icns"
+        self.assertEqual(icns.read_bytes()[:4], b"icns")
+
+    @unittest.skipUnless(MAC and Path("/usr/bin/osacompile").exists(), "osacompile is part of macOS")
+    def test_build_makes_a_signed_app_with_our_icon(self):
+        import plistlib
+        with tempfile.TemporaryDirectory() as d:
+            app = self.mk.build(Path(d))
+            plist = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+            self.assertEqual((plist["CFBundleName"], plist["CFBundleIdentifier"]), ("Podcaster", "org.podcaster.mac"))
+            self.assertTrue(plist["OSAAppletStayOpen"])
+            self.assertNotIn("CFBundleIconName", plist)
+            self.assertFalse([k for k in plist if k.endswith("UsageDescription")])
+            res = app / "Contents" / "Resources"
+            self.assertEqual((res / "applet.icns").read_bytes(), (APP / "launchers" / "podcaster.icns").read_bytes())
+            self.assertFalse((res / "Assets.car").exists())
+            r = subprocess.run(["/usr/bin/codesign", "--verify", "--deep", str(app)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.mk.build(Path(d))   # again: replaces its own app
+            (Path(d) / "other").mkdir()
+            (Path(d) / "other" / "Podcaster.app").mkdir()
+            with self.assertRaises(SystemExit):   # never replaces an app it didn't make
+                self.mk.build(Path(d) / "other")
+
+
 @unittest.skipUnless(MAC, "the launcher is for a Mac")
 class Launcher(unittest.TestCase):
     def test_command_file_is_executable_bash(self):
-        cmd = APP / "launchers" / "Podcaster.command"
-        self.assertTrue(os.access(cmd, os.X_OK), "Podcaster.command must be executable (git keeps the bit)")
-        r = subprocess.run(["/bin/bash", "-n", str(cmd)], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        for name in ("Podcaster.command", "Make Podcaster App.command"):
+            cmd = APP / "launchers" / name
+            self.assertTrue(os.access(cmd, os.X_OK), f"{name} must be executable (git keeps the bit)")
+            r = subprocess.run(["/bin/bash", "-n", str(cmd)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
 
 
 if __name__ == "__main__":

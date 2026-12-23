@@ -3212,6 +3212,8 @@ def serve(port: int = 0, open_browser: bool = True) -> None:
         import signal
 
         def stop(signum, frame):
+            for s in (signal.SIGHUP, signal.SIGTERM):   # a second signal (uv passes it on too) must not cut app.close short
+                signal.signal(s, signal.SIG_IGN)
             raise SystemExit(0)
         for sig in (signal.SIGHUP, signal.SIGTERM):
             signal.signal(sig, stop)
