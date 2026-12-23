@@ -1,22 +1,32 @@
-# Changes needed in the tools' code (listed, not done)
+# Changes needed in the tools' code
 
 The author's rule (2026-12-21): the app runs the repo's tools unchanged (`design-ui.md` section 2). Some wanted features
 can't be built that way. This file lists, per feature, exactly which tool code would change and how, so each can be
-approved, or skipped, on its own. **None of it is done.** Line numbers are from commit `3eb51e2` (2026-12-21) and
+approved, or skipped, on its own. Each item says what is done. Line numbers are from commit `3eb51e2` (2026-12-21) and
 drift as files change: search for the quoted code.
 
 Features that need **no** tool change are at the end; they are app work only (`app/`).
 
-| Feature | Tool files touched | Size | Blocked on |
-|---|---|---|---|
-| A. Podcasts in Arabic (output language) | `run_pipeline.py`, `flow.py`, `multi.py`, `render_gemini.py`, `podcaster_env.py`, `skills/flow-step7-dialogue.md`, `skills/multi-source-dialogue.md`; Arabic OCR model | large (about a day, with tests) | the author's go; the questions in A9 |
-| B. Check results as data (`--json`) | `flow.py`, `multi.py` | small | only if reading the printed check breaks |
-| C. MP3 chapters, jump to a section | `render_gemini.py` | small | the author's go |
-| D. OCR review with the doubtful words marked on the page image | `ocr_pdf.py` (English scans); `pdf_text_layer.py` for Hebrew (bigger) | small / medium | the author's go |
+Sorted by urgency, then difficulty (2026-12-23). Done today: most of A (Arabic podcasts, marked "untested" in the app)
+and .pptx import (`tools/import_text.py`, at the author's request).
+
+| # | Change | Urgency | Difficulty | Tool files touched | Blocked on |
+|---|---|---|---|---|---|
+| 1 | A-rest: the Arabic leftovers that need no sample: the language note in `skills/multi-source-dialogue.md` (A6), Arabic spellings evened out in the listening check (A4), the Hebrew-only names rule in `multi.py` (A3), the missing tests (A9) | high: Arabic is offered in the app now | small (1-2 h) | `multi.py`, `render_gemini.py`, `skills/multi-source-dialogue.md`, tests | the author's go |
+| 2 | A-measure: Arabic by ear and by clock: words a minute (A2), Gemini's Arabic voices, CrisperWhisper in Arabic (A4), Modern Standard Arabic or a dialect (A9) | high: decides whether Arabic stays "untested" | small code; needs one Arabic sample (2-3 Gemini requests) and an Arabic speaker's review | `flow.py` (a per-language rate) | a sample; reviews |
+| 3 | A7: Arabic documents in (OCR) | medium: Arabic users will bring Arabic PDFs | medium (half a day) | `app/build_app.py`, `.github/workflows/app-build.yml`, `app/main.py`; `pdf_text_layer.py` unchanged | `ara.traineddata` (about 1.4 MB, queued in `downloads.md` first) |
+| 4 | C: MP3 chapters, jump to a section | medium: long podcasts are hard to move around in | small in the tool, medium in the app (ID3 chapter writer, player list) | `render_gemini.py` | the author's go |
+| 5 | D: OCR review with the doubtful words marked on the page | low | small for English scans, medium for Hebrew (a second OCR pass) | `ocr_pdf.py`; `pdf_text_layer.py` for Hebrew | the author's go |
+| 6 | B: check results as data (`--json`) | low: only if reading the printed check breaks | small | `flow.py`, `multi.py` | nothing broken yet |
 
 ---
 
 ## A. Podcasts in Arabic (the output language)
+**Status 2026-12-23:** A1, A2 (all but the words-a-minute rate), A3 (all but the names rule at ~620), A4 (all but the Arabic
+word evening-out and the one-sample test), A5, A6 (step 7's ARABIC DIALOGUE section; not yet `multi-source-dialogue.md`) and
+A8 are done, with tests. The app marks Arabic podcasts as new and untested and asks for a review. Left: rows 1-3 of the table
+above. The text below is the original plan, kept for the details.
+
 The Arabic **interface** is done (app only). Arabic **podcasts** are not: every tool knows two output languages, Hebrew
 (`dialogue_he.txt`) and English (`dialogue.txt`), and decides "Hebrew or not" from Hebrew letters, so Arabic text would be
 treated as English.

@@ -7,6 +7,7 @@ Until `app/counter.json` is filled, the app sends nothing: the counter and the r
 |---|---|---|---|
 | Public counter | a podcast is finished for the first time, if the user left "count my podcasts" on (setup, Settings) | `event` = `podcast` | built |
 | Rating | the user rates a finished podcast (0.5-5 stars; under 4 the app asks for a few words) | `event` = `rating`, `rating`, `comment` (optional, the user's own words) | built |
+| Request | the user writes in the home page's "An idea or a request?" box and presses "Send to the author" | `event` = `request`, `comment` (the user's own words; the existing comment question, so the form needs no change) | built 2026-12-23; without a form the words are kept on the PC (`requests.jsonl` beside the settings) |
 | Problem report | the user presses "Report the problem", reads the report, then "Send to the author" | `event` = `report`, `report` (the cleaned report the user saw: the failed step, the last log lines with names, paths, keys and text removed, the Windows version, and the PC's processor, memory and graphics) | built; the send button shows only when `report_field` is set |
 
 Never sent: names, file names, the lesson's text, the script, keys, the user's email. Google sees the sender's IP address, as with
@@ -24,6 +25,7 @@ any web request.
 
 ```js
 // Podcaster's Google Form (google-form-setup.md). Run setup() once; then deploy as a web app for the README badges (doGet).
+// makeReadKey() (once) lets tools/read_form.py read the rows with a secret key (google-form-setup.md, "Reading the responses").
 function setup() {
   const form = FormApp.create("Podcaster");
   form.setDescription("Rows sent by the Podcaster app: counter, ratings, problem reports. See google-form-setup.md.");
@@ -59,8 +61,36 @@ function setup() {
                                                          comment_field: ids[2], report_field: ids[3]}, null, 1));
 }
 
+// A new secret key for reading the rows; it replaces the old one. Copy it from the log into the repo's .env.
+function makeReadKey() {
+  const key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+  PropertiesService.getScriptProperties().setProperty("READ_KEY", key);
+  Logger.log("For .env (never commit it):\nPODCASTER_FORM_KEY=" + key);
+}
+
+// ?rows&key=KEY[&since=N]: every row after row N as JSON, for tools/read_form.py. Without the right key: an error only.
+function rows_(p) {
+  const key = PropertiesService.getScriptProperties().getProperty("READ_KEY");
+  let out;
+  if (!key || p.key !== key) {
+    out = {error: "wrong or missing key"};
+  } else {
+    const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET"));
+    const sheet = ss.getSheets().find((s) => s.getFormUrl()) || ss.getSheets()[0];
+    const data = sheet.getDataRange().getValues();
+    const head = data[0].map(String), since = Number(p.since || 0);
+    out = {rows: data.slice(1).map((r, i) => {
+      const row = {row: i + 2};
+      head.forEach((h, j) => { row[h] = r[j] instanceof Date ? r[j].toISOString() : String(r[j]); });
+      return row;
+    }).filter((r) => r.row > since)};
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
 // The README badges (shields.io "endpoint" JSON): ?show=rating for the average rating, otherwise the finished podcasts.
 function doGet(e) {
+  if (e && e.parameter && e.parameter.rows !== undefined) return rows_(e.parameter);
   const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET"));
   const sheet = ss.getSheets().find((s) => s.getFormUrl()) || ss.getSheets()[0];
   const data = sheet.getDataRange().getValues();
@@ -204,6 +234,23 @@ many users, read the sheet instead (or filter the mails on "Podcaster").
 - **Limits:** Google Forms and Sheets take far more rows than this needs (a sheet holds 10 million cells).
 - **Privacy note for users:** setup and Settings already say what is sent ("the word 'podcast'", "the stars and your words").
 - Only podcasts finished in the app are counted, not ones made with the command line.
+
+## Reading the responses (author only; added 2026-12-23)
+`python tools/read_form.py` prints the rows (problem reports, ratings, requests) in the terminal, so an agent working on the
+repo can read the bug reports too. It calls the web app above with `?rows` and a secret key; without the key the web app
+gives nothing but the badges. To set it up once, on a form made the quick way:
+1. Open the script (https://script.google.com, project `Podcaster form`). Replace the whole code with the quick way's script
+   above (it adds `makeReadKey` and `rows_`, and one line at the top of `doGet`). Save.
+2. Pick **makeReadKey** in the toolbar, **Run**. Copy the `PODCASTER_FORM_KEY=...` line from the Execution log.
+3. **Deploy -> Manage deployments** -> edit (pencil) -> Version: **New version** -> Deploy. The address stays the same, so
+   the badges keep working.
+4. In the repo's `.env` (never committed): the key line, and `PODCASTER_FORM_URL=` the web app's address (the one inside the
+   README badges, `https://script.google.com/macros/s/.../exec`).
+5. Try it: `python tools/read_form.py --event report`.
+
+`--new` shows only rows not seen before (the last row read is kept in `.form_seen`, in `.gitignore`). A lost or shared key:
+run `makeReadKey` again (the old key stops working at once) and update `.env`. The form itself needs no change for this, nor
+for the request box: a request is a row with `event` = `request` and the words in `comment`.
 
 ## Problem reports
 With `report_field` set, the report box offers "Send to the author" beside "Copy the report" and "Open a GitHub

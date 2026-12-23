@@ -21,7 +21,7 @@ taking turns reading out a summary. Everything except the writing runs locally a
 > through factually and neutrally, sensitive ones included (`skills/flow-step7-dialogue.md`, SUBJECT MATTER).
 
 ```
-source (.docx / .txt / PDF) --> clean paragraphs + batches --(AI chat + skills/ prompt)--> script --> code checks --> Gemini audio
+source (.docx / .pptx / .txt / PDF) --> clean paragraphs + batches --(AI chat + skills/ prompt)--> script --> code checks --> Gemini audio
         code, local                    code, local                    the only paid step             code, local     cloud, free tier
 ```
 
@@ -53,7 +53,7 @@ projects; once accepted, releases are signed by them (`CODE_SIGNING_POLICY.md`).
    `.env` and `output/` are in `.gitignore`: never commit your key.
 3. **Get the text in** (see [Getting text in](#getting-text-in) for scanned and Hebrew PDFs):
    ```bash
-   python tools/run_pipeline.py import lesson.docx --work lesson6     # .docx, .txt or a text-layer .pdf -> output/lesson6/
+   python tools/run_pipeline.py import lesson.docx --work lesson6     # .docx, .pptx, .txt or a text-layer .pdf -> output/lesson6/
    ```
 4. **Write the script** in an AI chat (Claude, Gemini...):
    ```bash
@@ -61,7 +61,8 @@ projects; once accepted, releases are signed by them (`CODE_SIGNING_POLICY.md`).
    ```
    Paste or attach `prompt.md`. It holds the step-7 prompt, the length to aim for per section, and the source cut into batches.
    Save the answer as `output/lesson6/dialogue/dialogue_he.txt`. **Hebrew is the default**, also for an English source;
-   `--language en` writes the prompt for an English `dialogue.txt`.
+   `--language en` writes the prompt for an English `dialogue.txt`, and `--language ar` for an Arabic `dialogue_ar.txt`
+   (new and untested: reviews from Arabic speakers are welcome).
 5. **Check it**, and fix what it flags (errors first; warnings are aims):
    ```bash
    python tools/flow.py check-dialogue output/lesson6
@@ -88,9 +89,15 @@ every document whose file is unchanged. Pick `--name` values that aren't everyda
 "Loneliness"): the attribution checks look for them.
 
 ## Getting text in
+A source may be in any language: Word, PowerPoint, plain text and PDFs with a text layer are read as they are, and the
+prompt tells the chat to write the script in the podcast's language (Hebrew, English or Arabic) and to translate as it goes.
+Scanned pages (OCR) are read in English and Hebrew only. When the script is a translation, the check skips what can't be
+compared word for word (quotes, key phrases, and names in another alphabet) and says so; numbers are still checked.
+
 | Source | Command | Notes |
 |---|---|---|
 | Word or plain text | `run_pipeline.py import FILE --work NAME` | One paragraph per line; a `## Title` line starts a section. Word tables aren't imported (the writer reads them from the file) |
+| PowerPoint slides (.pptx) | `run_pipeline.py import slides.pptx --work NAME` | Each visible slide is a section named by its title; its text boxes, bullets and tables, then its speaker notes, become paragraphs. Pictures and charts aren't read |
 | PDF with a selectable text layer (most journal articles) | `run_pipeline.py import article.pdf --work NAME` (`--pages`, `--keep-back-matter`, `--repair`, `--fixes FILE`) | `tools/pdf_import.py` reads the PDF's own text: headings from font size, footnotes, captions, tables and running headers left out, stops at References. Writes `WORK/source.txt`; read it once against the PDF. An old scan's text layer: `--repair` (see below) |
 | Scanned PDF (book pages, photocopies) | `run_pipeline.py source book.pdf --work NAME --skip 1`, then `flow.py batches WORK` | OCR (Tesseract) with fold splitting, shadow removal and deskew, then cleanup and reliability flags. Read only `clean/low_reliability.md` and `ocr/review.md`; repairs go in `fixes.tsv` / `manual_fixes.tsv` (`clean_text.py --manual`), never retyped |
 | Hebrew or Arabic PDF | `uv run tools/pdf_text_layer.py article.pdf --out WORK/source_he.txt --repair [--fixes FILE]`, then `import` (`--translation` for an English working copy) | Tesseract's plain text keeps right-to-left order; leave out references and tables with `--pages` |
@@ -146,7 +153,8 @@ pays only for what changed.
   and are used in turn. Google may use free-tier text to improve its products.
 - `--check` (optional): local speech-to-text of the audio, listing words that differ from the script. Information only for Hebrew.
 - Hebrew is the default (since 2026-12-14): `dialogue_he.txt` (rules in the prompt's HEBREW DIALOGUE section) is picked first;
-  `--language en` renders an English `dialogue.txt`. `render_gemini.py` on its own picks the language from the text.
+  `--language en` renders an English `dialogue.txt`, `--language ar` an Arabic `dialogue_ar.txt` (ARABIC DIALOGUE section;
+  untested). `render_gemini.py` on its own picks the language from the text.
 
 ## Legacy: local audio
 Kept because it works and is tested, but not used since 2026-12-09:
