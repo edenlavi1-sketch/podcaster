@@ -1,5 +1,13 @@
 ## What's new in 1.1
 
+- **Beta versions:** Settings -> **Version and updates** -> **Updates from: Beta** gets new features before everyone else
+  (they may have rough edges). Back to **Release** installs the latest release.
+- **Updates are easier to find:** "Update now" sits right beside the green bar's words, an **⬆ Update** button shows at the
+  top of every screen, and Settings opens with the version and updates.
+- **Setup without a key:** "Skip for now" on the key page. Reading, prompts and script checks work without a key; only a
+  podcast's audio needs one, and it can be added any time in Settings.
+- **Problem reports can include the article's text and the script** (a box, on by default), so the problem can be
+  reproduced. They go only to the author, never into a public GitHub issue.
 - **Improving the script no longer goes round in circles.** The check's findings are listed: **must fix** (the audio
   waits for these) and **should fix** (you can go on without them). A finding that comes back after the chat's fix is
   marked, the same script pasted twice is caught, and after 3 rounds Podcaster suggests sending a report and lets you
