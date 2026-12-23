@@ -24,6 +24,27 @@ const WORDS = {
     pdf_repair: "Repair common OCR mistakes (recommended)", pdf_scan: "This PDF is a scan: its text will be read by OCR, which can take a few minutes.",
     pdf_hebrew_note: "Hebrew PDFs are read page by page by OCR (more reliable than their text layer).",
     import: "Import", paragraphs: (p, b) => `${p} paragraphs in ${b} part(s).`, show_text: "Show the text", hide_text: "Hide the text",
+    rv_open: (n) => (n ? `Read the text: ${n} place${n === 1 ? "" : "s"} to check` : "Read the text"),
+    rv_open_sub: "Optional: the page beside the text read from it, with the words the OCR is unsure of. Best done before you write the script.",
+    rv_title: "Read the text", rv_back: "Back to the podcast",
+    rv_sub: "The page as the OCR saw it, beside the text it read. Words the OCR is unsure of are marked. Click a wrong word to add it to the corrections, type the right one, then save: the text is tidied again from what the OCR already read (no new OCR, a few seconds).",
+    rv_sub_he: "Marked: Latin letters inside Hebrew text (usually a Hebrew word read wrongly). A correction replaces that exact text everywhere it appears: for a short word, take the word next to it too.",
+    rv_page_opt: (n, k) => `Page ${n}${k ? ` · ${k} to check` : ""}`, rv_prev: "Previous page", rv_next: "Next page",
+    rv_printed: (p) => `printed page ${p}`, rv_doubts: "Words the OCR is unsure of on this page:", rv_no_doubts: "Nothing doubtful on this page.",
+    rv_flagged: "Paragraphs to check on this page:",
+    rv_flags: { fragment: "a very short piece", cut: "does not end like a sentence (the text may be cut)", mid: "starts in the middle of a sentence (text before it is missing or out of place)",
+      junk: "broken characters", unknown: (p) => `${p} unknown words` },
+    rv_click_hint: "Click a word to correct it, or select several words and press “Add the selection”.",
+    rv_fixes: "Corrections", rv_wrong: "Wrong", rv_right: "Right", rv_add: "Add a row", rv_add_sel: "Add the selection", rv_remove: "Remove",
+    rv_right_ph: "the right text", rv_skip_note: "A row with no right text is not saved.",
+    rv_save: "Save and read again", rv_save_note: "Only the tidying and the prompt run again: the pages are not read by OCR again. It takes a few seconds.",
+    rv_saved: "Corrections saved, and the text was read again.",
+    rv_found: "fixed", rv_found_n: (n) => `fixed in ${n} place${n === 1 ? "" : "s"}`, rv_not_found: "not found in the text: check the spelling",
+    rv_locked: "The script was already written from this text, so the text can't change now (it would change the paragraph numbers the script points to). To use corrections, make another podcast from this article.",
+    rv_noocr: "This document's OCR isn't all kept, so it can't be read again without a new OCR.",
+    rv_noreview: "Nothing to review: this text didn't come from OCR.",
+    rv_auto: (n) => `Changed automatically (${n})`, rv_auto_sub: "Spelling mistakes the tidying fixed by itself, for you to know.",
+    rv_notes: (n) => `What the automatic repairs changed (${n})`, rv_no_pic: "No picture for this page.", rv_zoom: "Click the picture to zoom in or out",
     open_folder: "Open folder",
     copy_big: "Copy the prompt", copy_sub: "Then paste it into a new AI chat and send it.", new_chat: "Start a new chat for each podcast: paste the prompt, or attach the saved file, as the first message of a new conversation, so nothing from an earlier chat mixes in. Then send the improvement requests in that same conversation.", save_prompt: "Save as a file", save_sub: "Or save it and attach the file in a new chat.", long_prompt: (n) => `This prompt is long (${n} characters): pasting can cut it short. Save it as a file and attach the file in the chat instead.`, no_paste: (n) => `This prompt is too long to paste (${n} characters; chats cut pasted text at 32,000). Save it as a file and attach the file in the chat.`, no_paste_btn: "Too long to paste: save it as a file",
     copied: "Copied. Paste it into the chat (Ctrl+V) and send.", chats: "Open a chat:",
@@ -179,6 +200,27 @@ const WORDS = {
     pdf_repair: "תיקון טעויות OCR נפוצות (מומלץ)", pdf_scan: "ה-PDF הזה סרוק: הטקסט ייקרא ב-OCR, וזה יכול לקחת כמה דקות.",
     pdf_hebrew_note: "קובצי PDF בעברית נקראים עמוד אחר עמוד ב-OCR (אמין יותר משכבת הטקסט שלהם).",
     import: "ייבוא", paragraphs: (p, b) => `${p} פסקאות ב-${b} חלקים.`, show_text: "הצגת הטקסט", hide_text: "הסתרת הטקסט",
+    rv_open: (n) => (n ? `קריאת הטקסט: ${n} מקומות לבדיקה` : "קריאת הטקסט"),
+    rv_open_sub: "לא חובה: העמוד לצד הטקסט שנקרא ממנו, עם המילים שה-OCR לא בטוח בהן. כדאי לעשות את זה לפני כתיבת התסריט.",
+    rv_title: "קריאת הטקסט", rv_back: "חזרה לפודקאסט",
+    rv_sub: "העמוד כפי שה-OCR ראה אותו, לצד הטקסט שהוא קרא. מילים שה-OCR לא בטוח בהן מסומנות. לחצו על מילה שגויה כדי להוסיף אותה לתיקונים, כתבו את הנכונה ושמרו: הטקסט מסודר מחדש ממה שה-OCR כבר קרא (בלי OCR חדש, כמה שניות).",
+    rv_sub_he: "מסומנות: אותיות לטיניות בתוך טקסט עברי (בדרך כלל מילה עברית שנקראה לא נכון). תיקון מחליף את הטקסט המדויק הזה בכל מקום שהוא מופיע: למילה קצרה, קחו גם את המילה שלידה.",
+    rv_page_opt: (n, k) => `עמוד ${n}${k ? ` · ${k} לבדיקה` : ""}`, rv_prev: "העמוד הקודם", rv_next: "העמוד הבא",
+    rv_printed: (p) => `עמוד מודפס ${p}`, rv_doubts: "מילים שה-OCR לא בטוח בהן בעמוד הזה:", rv_no_doubts: "אין בעמוד הזה מילים מסופקות.",
+    rv_flagged: "פסקאות לבדיקה בעמוד הזה:",
+    rv_flags: { fragment: "קטע קצר מאוד", cut: "לא נגמרת כמו משפט (ייתכן שהטקסט נקטע)", mid: "מתחילה באמצע משפט (טקסט לפניה חסר או לא במקומו)",
+      junk: "תווים משובשים", unknown: (p) => `${p} מילים לא מוכרות` },
+    rv_click_hint: "לחצו על מילה כדי לתקן אותה, או סמנו כמה מילים ולחצו „הוספת הסימון”.",
+    rv_fixes: "תיקונים", rv_wrong: "שגוי", rv_right: "נכון", rv_add: "הוספת שורה", rv_add_sel: "הוספת הסימון", rv_remove: "הסרה",
+    rv_right_ph: "הטקסט הנכון", rv_skip_note: "שורה בלי טקסט נכון לא נשמרת.",
+    rv_save: "שמירה וקריאה מחדש", rv_save_note: "רק הסידור וההנחיה רצים מחדש: העמודים לא עוברים OCR שוב. זה לוקח כמה שניות.",
+    rv_saved: "התיקונים נשמרו והטקסט נקרא מחדש.",
+    rv_found: "תוקן", rv_found_n: (n) => `תוקן ב-${n} מקומות`, rv_not_found: "לא נמצא בטקסט: בדקו את הכתיב",
+    rv_locked: "התסריט כבר נכתב מהטקסט הזה, ולכן אי אפשר לשנות אותו עכשיו (זה היה משנה את מספרי הפסקאות שהתסריט מפנה אליהן). כדי להשתמש בתיקונים, צרו פודקאסט נוסף מהמאמר הזה.",
+    rv_noocr: "ה-OCR של המסמך הזה לא נשמר במלואו, ולכן אי אפשר לקרוא אותו מחדש בלי OCR חדש.",
+    rv_noreview: "אין כאן מה לבדוק: הטקסט הזה לא הגיע מ-OCR.",
+    rv_auto: (n) => `שונה אוטומטית (${n})`, rv_auto_sub: "שגיאות כתיב שהסידור תיקן בעצמו, לידיעתכם.",
+    rv_notes: (n) => `מה התיקונים האוטומטיים שינו (${n})`, rv_no_pic: "אין תמונה לעמוד הזה.", rv_zoom: "לחצו על התמונה כדי להגדיל או להקטין",
     open_folder: "פתיחת התיקייה",
     copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט חדש ושולחים.", new_chat: "פותחים צ'אט חדש לכל פודקאסט: מדביקים את הפרומפט, או מצרפים את הקובץ השמור, כהודעה הראשונה בשיחה חדשה, כדי ששום דבר משיחה קודמת לא יתערבב. את בקשות השיפור שולחים אחר כך באותה שיחה.", save_prompt: "שמירה כקובץ", save_sub: "או שומרים אותו ומצרפים את הקובץ בצ'אט חדש.", long_prompt: (n) => `הפרומפט ארוך (${n} תווים): הדבקה עלולה לקטוע אותו. עדיף לשמור אותו כקובץ ולצרף את הקובץ בצ'אט.`, no_paste: (n) => `הפרומפט ארוך מדי להדבקה (${n} תווים; צ'אטים קוטעים טקסט מודבק אחרי 32,000). שומרים אותו כקובץ ומצרפים את הקובץ בצ'אט.`, no_paste_btn: "ארוך מדי להדבקה: שמרו כקובץ",
     copied: "הועתק. מדביקים בצ'אט (Ctrl+V) ושולחים.", chats: "פתיחת צ'אט:",
@@ -320,7 +362,7 @@ const WORDS = {
     made_ask: "אחרי ההאזנה, נשמח לדירוג ולכמה מילים על מה אפשר לשפר: כל תשובה עוזרת לשפר את Podcaster.", made_ok: "הבנתי",
     gemini_policy: "Podcaster משתמש בתוכנית החינמית של Gemini, ו-Google יכולה לשנות אותה בכל עת. אם זה יקרה, Podcaster יעבור לבינה מלאכותית קולית שרצה במחשב שלך. Podcaster רץ אצלך, ולכן המחשב שלך מטפל רק בפודקאסטים שלך.",
     coffee: "☕ קנו לי קפה", coffee_sub: "Podcaster חינמי. אם הוא עוזר לך, אפשר להודות ליוצר בקפה.",
-    jobs: { "Importing the text": "ייבוא הטקסט", "Reading the Hebrew PDF (OCR)": "קריאת ה-PDF העברי (OCR)",
+    jobs: { "Importing the text": "ייבוא הטקסט", "Fixing the text": "תיקון הטקסט", "Reading the Hebrew PDF (OCR)": "קריאת ה-PDF העברי (OCR)",
       "Reading the scan (OCR)": "קריאת הסריקה (OCR)", "Making the prompt": "הכנת הפרומפט", "Checking the script": "בדיקת התסריט",
       "Making the audio": "הפקת השמע", "Self-check": "בדיקה עצמית", "Downloading the extra tools": "הורדת הכלים הנוספים",
       "Looking for the extra tools on this PC": "חיפוש הכלים הנוספים במחשב" },
@@ -336,6 +378,27 @@ const WORDS = {
     pdf_repair: "إصلاح أخطاء التعرّف الضوئي الشائعة (مُستحسن)", pdf_scan: "ملف PDF هذا ممسوح ضوئيًا: سيُقرأ نصّه بالتعرّف الضوئي، وقد يستغرق ذلك بضع دقائق.",
     pdf_hebrew_note: "تُقرأ ملفات PDF العبرية صفحةً صفحة بالتعرّف الضوئي (أدقّ من طبقة النص فيها).",
     import: "استيراد", paragraphs: (p, b) => `${p} فقرة في ${b} أجزاء.`, show_text: "عرض النص", hide_text: "إخفاء النص",
+    rv_open: (n) => (n ? `قراءة النص: ${n} مواضع للتدقيق` : "قراءة النص"),
+    rv_open_sub: "اختياري: الصفحة بجانب النص المقروء منها، مع الكلمات التي لا يثق بها التعرّف الضوئي. يُستحسن ذلك قبل كتابة النص الحواري.",
+    rv_title: "قراءة النص", rv_back: "العودة إلى البودكاست",
+    rv_sub: "الصفحة كما رآها التعرّف الضوئي، بجانب النص الذي قرأه. الكلمات غير المؤكدة مُعلَّمة. انقر على كلمة خاطئة لإضافتها إلى التصحيحات، واكتب الصحيحة ثم احفظ: يُرتَّب النص من جديد مما قُرئ (دون تعرّف ضوئي جديد، بضع ثوانٍ).",
+    rv_sub_he: "المُعلَّم: حروف لاتينية داخل نص عبري (عادةً كلمة عبرية قُرئت خطأً). التصحيح يستبدل هذا النص نفسه في كل مكان يظهر فيه: للكلمة القصيرة خذ الكلمة المجاورة لها أيضًا.",
+    rv_page_opt: (n, k) => `صفحة ${n}${k ? ` · ${k} للتدقيق` : ""}`, rv_prev: "الصفحة السابقة", rv_next: "الصفحة التالية",
+    rv_printed: (p) => `الصفحة المطبوعة ${p}`, rv_doubts: "كلمات غير مؤكدة في هذه الصفحة:", rv_no_doubts: "لا شيء مشكوك فيه في هذه الصفحة.",
+    rv_flagged: "فقرات للتدقيق في هذه الصفحة:",
+    rv_flags: { fragment: "مقطع قصير جدًا", cut: "لا تنتهي كجملة (ربما قُطع النص)", mid: "تبدأ في منتصف جملة (نص قبلها ناقص أو في غير مكانه)",
+      junk: "رموز مشوّهة", unknown: (p) => `${p} كلمات غير معروفة` },
+    rv_click_hint: "انقر على كلمة لتصحيحها، أو حدّد عدة كلمات واضغط «إضافة التحديد».",
+    rv_fixes: "التصحيحات", rv_wrong: "الخطأ", rv_right: "الصحيح", rv_add: "إضافة سطر", rv_add_sel: "إضافة التحديد", rv_remove: "حذف",
+    rv_right_ph: "النص الصحيح", rv_skip_note: "السطر الذي لا نص صحيح فيه لا يُحفظ.",
+    rv_save: "حفظ وإعادة القراءة", rv_save_note: "يُعاد الترتيب والموجِّه فقط: لا تمر الصفحات بالتعرّف الضوئي مرة أخرى. يستغرق ذلك بضع ثوانٍ.",
+    rv_saved: "حُفظت التصحيحات وأُعيدت قراءة النص.",
+    rv_found: "صُحِّح", rv_found_n: (n) => `صُحِّح في ${n} مواضع`, rv_not_found: "غير موجود في النص: تحقق من الإملاء",
+    rv_locked: "كُتب النص الحواري من هذا النص، لذا لا يمكن تغييره الآن (سيغيّر ذلك أرقام الفقرات التي يشير إليها). لاستخدام التصحيحات، أنشئ بودكاست آخر من هذا المقال.",
+    rv_noocr: "لم يُحفظ التعرّف الضوئي لهذا المستند كاملًا، لذا لا يمكن إعادة قراءته دون تعرّف ضوئي جديد.",
+    rv_noreview: "لا شيء للتدقيق: هذا النص لم يأتِ من التعرّف الضوئي.",
+    rv_auto: (n) => `تغييرات تلقائية (${n})`, rv_auto_sub: "أخطاء إملائية صحّحها الترتيب بنفسه، للعلم.",
+    rv_notes: (n) => `ما غيّرته الإصلاحات التلقائية (${n})`, rv_no_pic: "لا صورة لهذه الصفحة.", rv_zoom: "انقر على الصورة للتكبير أو التصغير",
     open_folder: "فتح المجلد",
     copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة جديدة مع الذكاء الاصطناعي وأرسله.", new_chat: "ابدأ محادثة جديدة لكل بودكاست: الصق الموجِّه، أو أرفق الملف المحفوظ، كأول رسالة في محادثة جديدة، كي لا يختلط به شيء من محادثة سابقة. ثم أرسل طلبات التحسين في المحادثة نفسها.", save_prompt: "حفظ كملف", save_sub: "أو احفظه وأرفق الملف في محادثة جديدة.", long_prompt: (n) => `الموجِّه طويل (${n} حرفًا): قد يقطعه اللصق. الأفضل حفظه كملف وإرفاق الملف في المحادثة.`, no_paste: (n) => `الموجِّه أطول من أن يُلصق (${n} حرفًا؛ المحادثات تقطع النص الملصق عند 32,000). احفظه كملف وأرفق الملف في المحادثة.`, no_paste_btn: "أطول من أن يُلصق: احفظه كملف",
     copied: "تم النسخ. الصقه في المحادثة (Ctrl+V) وأرسله.", chats: "فتح محادثة:",
@@ -477,7 +540,7 @@ const WORDS = {
     made_ask: "بعد الاستماع، يُرجى تقييمه وكتابة ما يمكن تحسينه: كل إجابة تساعد على تحسين Podcaster.", made_ok: "حسنًا",
     gemini_policy: "يستخدم Podcaster الخطة المجانية من Gemini، ويمكن لـ Google تغييرها في أي وقت. إذا حدث ذلك، سينتقل Podcaster إلى ذكاء اصطناعي صوتي يعمل على حاسوبك. يعمل Podcaster محليًا، لذا يعالج حاسوبك حلقاتك أنت فقط.",
     coffee: "☕ اشترِ لي قهوة", coffee_sub: "Podcaster مجاني. إن كان يساعدك، يمكنك شكر المؤلف بفنجان قهوة.",
-    jobs: { "Importing the text": "استيراد النص", "Reading the Hebrew PDF (OCR)": "قراءة ملف PDF العبري (تعرّف ضوئي)",
+    jobs: { "Importing the text": "استيراد النص", "Fixing the text": "تصحيح النص", "Reading the Hebrew PDF (OCR)": "قراءة ملف PDF العبري (تعرّف ضوئي)",
       "Reading the scan (OCR)": "قراءة المسح الضوئي (تعرّف ضوئي)", "Making the prompt": "إعداد الموجِّه", "Checking the script": "تدقيق النص الحواري",
       "Making the audio": "إنتاج الصوت", "Self-check": "الفحص الذاتي", "Downloading the extra tools": "تنزيل الأدوات الإضافية",
       "Looking for the extra tools on this PC": "البحث عن الأدوات الإضافية على هذا الحاسوب" },
@@ -759,7 +822,9 @@ document.addEventListener("click", (ev) => {
 async function render() {
   const v = $("#view");
   $("#topnav").hidden = S.route === "setup";
+  v.classList.toggle("wide", S.route === "review");   // the page beside its text needs the room
   if (S.route === "setup") return renderSetup(v);
+  if (S.route === "review" && S.work) return renderReview(v, S.work);
   if (S.route === "settings") return renderSettings(v);
   if (S.route === "bin") return renderBin(v);
   if (S.route === "work" && S.work) return renderWork(v, S.work);
@@ -865,7 +930,9 @@ async function renderWork(v, name) {
     b1 = `<div>${t("paragraphs", d.paragraphs, d.batches)}</div>
       <div class="row" style="margin-top:8px"><button id="toggletext" type="button" class="ghost">${open ? t("hide_text") : t("show_text")}</button>
         <button id="openfolder" type="button" class="ghost">${t("open_folder")}</button></div>
-      ${open ? `<div class="preview" dir="auto">${esc(d.source_preview) || "…"}</div>` : ""}`;
+      ${open ? `<div class="preview" dir="auto">${esc(d.source_preview) || "…"}</div>` : ""}
+      ${d.review && !runningHere(1) ? `<div class="row" style="margin-top:10px"><button id="openreview" type="button" data-go="review" data-work="${esc(name)}">${t("rv_open", d.review.doubts + d.review.flagged)}</button></div>
+        <p class="small muted">${t("rv_open_sub")}</p>` : ""}`;
   }
 
   // 2. write: one big copy button, the chats, the answer
@@ -1035,6 +1102,117 @@ async function renderWork(v, name) {
   on("audiosample", () => run(`/api/work/${W}/audio`, { sections: "B0,B1", listen_check: listen() }, null, { step: 4 }));
 }
 
+// ------------------------------------------------------------------ 1b. Read the text (design-ui.md section 1, tbd.md M1)
+// The page as the OCR saw it beside the text it read, the doubtful words marked, and a "wrong -> right" table. The server reads
+// only what the tools already wrote; saving writes fixes.tsv and runs only the steps after OCR (no new OCR, no retyping).
+const RV = { work: null, page: 0, rows: null, zoom: false };
+const bare = (s) => String(s).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+function flagText(f) {
+  const F = t("rv_flags"), m = f.match(/^(\d+%) unknown words/);
+  if (m) return F.unknown(m[1]);
+  return f.startsWith("fragment") ? F.fragment : f.startsWith("does not end") ? F.cut : f.startsWith("starts mid") ? F.mid
+    : f.startsWith("junk") ? F.junk : f;
+}
+async function renderReview(v, name) {
+  const W = encodeURIComponent(name);
+  if (RV.work !== name) Object.assign(RV, { work: name, page: 0, rows: null, zoom: false });
+  let d; try { d = await api(`/api/work/${W}/review`); } catch (e) { toast(t("rv_noreview"), true); S.route = "work"; return render(); }
+  if (!RV.rows) RV.rows = d.fixes.map((r) => ({ ...r }));
+  const pages = d.pages, busy = !!JOB.id, locked = d.locked;
+  RV.page = Math.max(0, Math.min(RV.page, pages.length - 1));
+  const pg = pages[RV.page] || { n: 0, text: "", doubts: [], flagged: [] };
+  const arrow = RTL.has(LANG) ? "←" : "→";
+  const fixedBy = new Map(RV.rows.filter((r) => r.wrong && r.right).map((r) => [r.wrong, r.right]));
+  const doubt = new Set(pg.doubts.map((x) => x.word));
+  const isDoubt = (tok) => doubt.has(tok) || doubt.has(bare(tok)) || (d.kind === "hebrew" && [...doubt].some((x) => tok.includes(x)));
+  const textHtml = pg.text.split(/(\s+)/).map((tok) => {
+    if (!tok || /^\s+$/.test(tok)) return esc(tok);
+    const fix = fixedBy.get(bare(tok)) ?? fixedBy.get(tok);
+    const cls = fix !== undefined ? " fixed" : isDoubt(tok) ? " doubt" : "";
+    return `<span class="w${cls}"${fix !== undefined ? ` title="${esc(arrow + " " + fix)}"` : ""}>${esc(tok)}</span>`;
+  }).join("");
+  // what is left to check on a page: the doubtful words with no correction yet, and the flagged paragraphs
+  const left = (p) => p.doubts.filter((x) => !fixedBy.has(bare(x.word)) && !fixedBy.has(x.word)).length + p.flagged.length;
+  const label = (p) => t("rv_page_opt", p.n, left(p));
+  const status = (r) => r.found === undefined || r.found === null ? "" : r.found
+    ? `<span class="found">✓ ${d.kind === "hebrew" ? t("rv_found_n", r.found) : t("rv_found")}</span>` : `<span class="notfound">⚠ ${t("rv_not_found")}</span>`;
+  const lockedAttr = locked ? "disabled" : "";
+  v.innerHTML = `<div class="row"><h1>${t("rv_title")}</h1><span class="spacer"></span>
+      <button data-go="work" data-work="${esc(name)}" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("rv_back")}</button></div>
+    <p class="small muted">${t("rv_sub")}${d.kind === "hebrew" ? " " + t("rv_sub_he") : ""}</p>
+    ${locked ? `<p class="note">${t("rv_locked")}</p>` : ""}
+    ${runningHere(1) ? liveBox() : ""}${failedHere(1) ? problemBox() : ""}
+    <div class="row rvnav"><button id="rvprev" type="button" ${RV.page > 0 ? "" : "disabled"}>${t("rv_prev")}</button>
+      <select id="rvpage">${pages.map((p, i) => `<option value="${i}" ${i === RV.page ? "selected" : ""}>${esc(label(p))}</option>`).join("")}</select>
+      <button id="rvnext" type="button" ${RV.page < pages.length - 1 ? "" : "disabled"}>${t("rv_next")}</button>
+      ${pg.printed ? `<span class="small muted">${t("rv_printed", pg.printed)}</span>` : ""}</div>
+    <div class="rvgrid">
+      <div><div class="rvimg ${RV.zoom ? "zoom" : ""}" title="${t("rv_zoom")}"><img id="rvimg" alt="" src="/api/work/${W}/page/${pg.n}.png?t=${TOKEN}"></div>
+        <p class="small muted" id="rvnopic" hidden>${t("rv_no_pic")}</p></div>
+      <div><div class="rvtext" id="rvtext" dir="${d.dir}">${textHtml || "…"}</div>
+        <p class="small muted">${locked ? "" : t("rv_click_hint")}</p></div>
+    </div>
+    <div class="panel"><div class="small"><strong>${t("rv_doubts")}</strong></div>
+      <div class="chips" dir="${d.dir}">${pg.doubts.length ? pg.doubts.map((x) => `<button type="button" class="chip" data-word="${esc(x.word)}" ${lockedAttr}>${esc(x.word)}${x.conf != null ? ` <span class="muted">${x.conf}%</span>` : ""}</button>`).join("")
+        : `<span class="small muted">${t("rv_no_doubts")}</span>`}</div>
+      ${pg.flagged.length ? `<div class="small" style="margin-top:10px"><strong>${t("rv_flagged")}</strong></div>
+        <ul class="flagged">${pg.flagged.map((f) => `<li><span class="muted">P${esc(f.id)}:</span> ${esc(f.flags.map(flagText).join("; "))}
+          <div class="small muted" dir="${d.dir}">${esc(f.text)}</div></li>`).join("")}</ul>` : ""}
+      ${d.auto.length ? `<details class="small"><summary>${t("rv_auto", d.auto.length)}</summary><div class="muted">${t("rv_auto_sub")}</div>
+        <ul dir="${d.dir}">${d.auto.map((x) => `<li>${esc(x.where)}: ${esc(x.wrong)} → ${esc(x.right)}</li>`).join("")}</ul></details>` : ""}
+      ${d.notes.length ? `<details class="small"><summary>${t("rv_notes", d.notes.length)}</summary>
+        <pre class="preview">${esc(d.notes.join("\n"))}</pre></details>` : ""}</div>
+    <section class="panel"><h2>${t("rv_fixes")}</h2>
+      <table class="fixes"><thead><tr><th>${t("rv_wrong")}</th><th></th><th>${t("rv_right")}</th><th></th><th></th></tr></thead><tbody>
+      ${RV.rows.map((r, i) => `<tr><td><input data-i="${i}" data-k="wrong" dir="${d.dir}" value="${esc(r.wrong)}" ${lockedAttr}></td>
+        <td class="arrow">${arrow}</td><td><input data-i="${i}" data-k="right" dir="${d.dir}" value="${esc(r.right)}" placeholder="${t("rv_right_ph")}" ${lockedAttr}></td>
+        <td class="small">${status(r)}</td><td>${locked ? "" : `<button type="button" class="ghost small" data-rm="${i}" title="${t("rv_remove")}">✕</button>`}</td></tr>`).join("")}
+      </tbody></table>
+      ${locked ? "" : `<div class="row" style="margin-top:8px"><button id="rvadd" type="button" class="ghost">＋ ${t("rv_add")}</button>
+        <button id="rvsel" type="button" class="ghost">＋ ${t("rv_add_sel")}</button><span class="small muted">${t("rv_skip_note")}</span></div>
+      <div class="row" style="margin-top:12px"><button class="primary" id="rvsave" type="button" ${busy ? "disabled" : ""}>${t("rv_save")}</button>
+        <span class="small muted">${t("rv_save_note")}</span></div>`}</section>`;
+  wireProblem();
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  const go = (i) => { RV.page = i; render(); };
+  on("rvprev", () => go(RV.page - 1));
+  on("rvnext", () => go(RV.page + 1));
+  $("#rvpage").onchange = (e) => go(+e.target.value);
+  const img = $("#rvimg");
+  img.onerror = () => { img.parentElement.hidden = true; $("#rvnopic").hidden = false; };
+  img.parentElement.onclick = () => { RV.zoom = !RV.zoom; img.parentElement.classList.toggle("zoom", RV.zoom); };
+  const focusRow = (i) => { const el = document.querySelector(`input[data-i="${i}"][data-k="right"]`); if (el) { el.focus(); el.select(); } };
+  // an English scan: the tidying's own suggestion, only for a word the OCR doubts (a name it doesn't know stays empty), in its case
+  const suggest = (word) => {
+    const s = pg.doubts.some((x) => bare(x.word) === word) && (d.suggest[word.toLowerCase()] || [])[0];
+    return !s ? "" : word[0] === word[0].toUpperCase() && word[0] !== word[0].toLowerCase() ? s[0].toUpperCase() + s.slice(1) : s;
+  };
+  const addRow = (wrong) => {
+    wrong = wrong.replace(/\s+/g, " ").trim();
+    if (locked || !wrong) return;
+    let i = RV.rows.findIndex((r) => r.wrong === wrong);
+    if (i < 0) { RV.rows.push({ wrong, right: suggest(wrong) }); i = RV.rows.length - 1; render().then(() => focusRow(i)); }
+    else focusRow(i);
+  };
+  $("#rvtext").onclick = (e) => { const w = e.target.closest(".w"); if (w && !String(getSelection()).trim()) addRow(bare(w.textContent) || w.textContent); };
+  document.querySelectorAll(".chip[data-word]").forEach((b) => (b.onclick = () => addRow(bare(b.dataset.word) || b.dataset.word)));
+  const sel = $("#rvsel");
+  if (sel) {   // the punctuation at the selection's ends stays in the text, as for a clicked word
+    sel.onmousedown = (e) => e.preventDefault();
+    sel.onclick = () => { const x = String(getSelection()).replace(/\s+/g, " ").trim(); addRow(bare(x) || x); };
+  }
+  on("rvadd", () => { RV.rows.push({ wrong: "", right: "" }); render().then(() => { const el = document.querySelector(`input[data-i="${RV.rows.length - 1}"][data-k="wrong"]`); if (el) el.focus(); }); });
+  document.querySelectorAll("table.fixes input").forEach((el) => (el.oninput = () => {
+    const r = RV.rows[+el.dataset.i]; r[el.dataset.k] = el.value; delete r.found;
+  }));
+  document.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { RV.rows.splice(+b.dataset.rm, 1); render(); }));
+  on("rvsave", async () => {
+    const done = (ok) => { if (ok) { RV.rows = null; toast(t("rv_saved")); } };
+    try { follow(await api(`/api/work/${W}/fixes`, { fixes: RV.rows }), done, { step: 1, work: name }); }
+    catch (e) { const k = { locked: "rv_locked", noocr: "rv_noocr", noreview: "rv_noreview" }[e.data && e.data.error]; if (k) toast(t(k), true); else fail(e); }
+  });
+}
+
 // ------------------------------------------------------------------ the player: speed, carry on where you stopped, "listened"
 const SPEEDS = [1, 1.25, 1.5, 1.75];
 const store_ = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -1134,7 +1312,8 @@ async function renderQuick(v, d, name) {
 
   } else if (!d.has_dialogue) {
     stage = 1;
-    if (d.has_prompt) body = `<p>${t("q_turn")}</p>
+    if (d.has_prompt) body = `${d.review ? `<p class="small"><button class="linkish" type="button" data-go="review" data-work="${esc(name)}">${t("rv_open", d.review.doubts + d.review.flagged)}</button>
+        <span class="muted">${t("rv_open_sub")}</span></p>` : ""}<p>${t("q_turn")}</p>
       <div class="copyrow">${copyBtn(d, "qcopy")}${promptFile(d, W)}</div>${longNote(d)}
       <p class="small"><strong>${t("new_chat")}</strong></p>
       <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>

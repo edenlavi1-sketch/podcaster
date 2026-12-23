@@ -24,7 +24,7 @@ numbers (`run_pipeline.py`), and `skills/flow-step7-dialogue.md` / `multi-source
 | 2 | A-measure: Arabic by ear and by clock: words a minute (A2), Gemini's Arabic voices, CrisperWhisper in Arabic (A4), Modern Standard Arabic or a dialect (A9) | high: decides whether Arabic stays "untested" | small code; needs one Arabic sample (2-3 Gemini requests) and an Arabic speaker's review | `flow.py` (a per-language rate) | a sample; reviews |
 | 3 | A7: Arabic documents in (OCR) | medium: Arabic users will bring Arabic PDFs | medium (half a day) | `app/build_app.py`, `.github/workflows/app-build.yml`, `app/main.py`; `pdf_text_layer.py` unchanged | `ara.traineddata` (about 1.4 MB, queued in `downloads.md` first) |
 | 4 | C: MP3 chapters, jump to a section | medium: long podcasts are hard to move around in | small in the tool, medium in the app (ID3 chapter writer, player list) | `render_gemini.py` | the author's go |
-| 5 | D: OCR review with the doubtful words marked on the page | low | small for English scans, medium for Hebrew (a second OCR pass) | `ocr_pdf.py`; `pdf_text_layer.py` for Hebrew | the author's go |
+| 5 | D: OCR review with the doubtful words marked on the page (the screen itself is built without it, 2026-12-23) | low | small for English scans, medium for Hebrew (a second OCR pass) | `ocr_pdf.py`; `pdf_text_layer.py` for Hebrew | the author's go |
 | 6 | B: check results as data (`--json`) | low: only if reading the printed check breaks | small | `flow.py`, `multi.py` | nothing broken yet |
 | 7 | E: keep the audio request in flight when the app closes (Gemini background mode) | low: one request a closing at most | small, plus one test request | `render_gemini.py` | the author's go (a test request) |
 
@@ -141,12 +141,16 @@ The finished MP3 has no chapters. To add them:
   library), and a player list "jump to section".
 
 ## D. OCR review with the doubtful words marked on the page
-The review screen (`design-ui.md` 1b) can show the page image beside its text without any tool change: `ocr_pdf.py`
-keeps `ocr/page_NNN.png` and `ocr/review.md`. To also mark the doubtful words on the image:
+**Status 2026-12-23:** the review screen (`design-ui.md` 1b) is built with no tool change: the page's picture (`img/page_NNN.png`
+kept by `ocr_pdf.py`, or the PDF page drawn by PyMuPDF), its text with the doubtful words marked in the text, and fixes into
+`fixes.tsv`. To also mark the doubtful words on the picture:
 - `tools/ocr_pdf.py` `build_text` (~266-276) keeps only `(word, line, confidence)` for words under 60%; add the word's box
   (`left`, `top`, `width`, `height`, already in Tesseract's TSV rows) and write them to `pages.json` (`low` per page).
 - Hebrew PDFs (`pdf_text_layer.py`) use Tesseract's plain-text output, which has no boxes: marking words there means a
   second, TSV pass per page (slower; larger change). Its `--review` list (Latin tokens in Hebrew text) works without it.
+- Hebrew PDFs, smaller: the screen shows each page's text as Tesseract read it (the tool's page cache), before the automatic
+  repairs, because `source_he.txt` has no page breaks. `pdf_text_layer.py` could write the repaired text per page (or a page
+  marker per paragraph in a side file), so the screen shows what the podcast will be made from.
 
 ## E. The audio request in flight when the app closes (tbd.md S5)
 Since 2026-12-23 the app makes an audio job cut off by closing it again at the next start: every finished request is in
