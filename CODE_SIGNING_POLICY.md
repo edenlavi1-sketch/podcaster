@@ -24,8 +24,10 @@ Podcaster runs on the user's PC. It sends data only for these, and says so on it
 - **Google Gemini API** (with the user's own key): the podcast's script, to turn it into speech. Google's terms for that key apply;
   on the free tier Google may use the text to improve its products.
 - **The project's Google Form**, only if the user leaves the choice on or presses a button: the word "podcast" when a podcast is
-  finished (the public counter), a rating with the user's own words, or a problem report the user has read first (no lesson
-  text, script, keys or file names). See `google-form-setup.md`.
+  finished (the public counter), a rating with the user's own words, or a problem report the user has read first (no keys
+  or file names). With the report's box "Also send the article's text and the script" (on by default, shown with the
+  report), the report also carries that podcast's article text and script, so the author can reproduce the problem; they
+  go only to the author's private form, never into a GitHub issue. See `google-form-setup.md`.
 - **GitHub**, when the user opens a link (the releases page, or a prefilled issue), and for **updates**: about 20 seconds
   after the start and then every 6 hours, the app asks GitHub for the newest release. The installed app downloads it only
   when the user presses "Update now". Nothing about the user is sent.

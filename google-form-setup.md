@@ -9,8 +9,10 @@ Until `app/counter.json` is filled, the app sends nothing: the counter and the r
 | Rating | the user rates a finished podcast (0.5-5 stars; under 4 the app asks for a few words) | `event` = `rating`, `rating`, `comment` (optional, the user's own words) | built |
 | Request | the user writes in the home page's "An idea or a request?" box and presses "Send to the author" | `event` = `request`, `comment` (the user's own words; the existing comment question, so the form needs no change) | built 2026-12-23; without a form the words are kept on the PC (`requests.jsonl` beside the settings) |
 | Problem report | the user presses "Report the problem", reads the report, then "Send to the author" | `event` = `report`, `report` (the cleaned report the user saw: the failed step, the last log lines with names, paths, keys and text removed, the Windows version, and the PC's processor, memory and graphics) | built; the send button shows only when `report_field` is set |
+| The report's article and script | the same press, with the box "Also send the article's text and the script" on (the default since 2026-12-23; shown with the size) | then `event` = `source` rows, `report` = "Report <id>, part i of n" and up to 40,000 characters (a sheet cell holds 50,000): the article as the tools read it, the script, a summary. The report row starts "Report <id>: ... follow in n row(s)". A form can't take files without a Google sign-in, so the text goes, not the files | built; read them with `tools/read_form.py --event source --full` |
 
-Never sent: names, file names, the lesson's text, the script, keys, the user's email. Google sees the sender's IP address, as with
+Never sent: names, file names, keys, the user's email; the lesson's text and the script only in a problem report with its
+box on (above). Keep the responses sheet private: it holds those texts. Google sees the sender's IP address, as with
 any web request.
 
 ## The quick way: one script does steps 1-6 (about 5 minutes)

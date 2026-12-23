@@ -674,6 +674,41 @@ class Api(unittest.TestCase):
         self.assertAlmostEqual(server.audio_eta_left(job), 15, delta=1)            # the steps after: never under 15 s
         self.assertGreater(server.after_seconds(10, listen_check=True), server.after_seconds(10))
 
+    def test_report_can_carry_the_article_and_script(self):
+        """2026-12-23: a problem report can include the article's text and the script (a box, on by default), so the
+        author can reproduce the problem. The form takes text only (no file without a Google sign-in), at most 50,000
+        characters a cell: the text goes in "source" rows of 40,000, each naming its report. Never in the GitHub link."""
+        name = self.lesson("attach.txt", "## אחת\nפסקה ראשונה על בדידות.\n\nפסקה שנייה.\n")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        (folder / "dialogue").mkdir(exist_ok=True)
+        (folder / "dialogue" / "dialogue_he.txt").write_text("[B0]\nA: שלום.\nB: שלום לך.\n", encoding="utf-8")
+        src = server.report_source(folder)
+        self.assertIn("=== THE ARTICLE (as the tools read it) ===\n[P1] ", src)
+        self.assertIn("=== THE SCRIPT ===\n[B0]", src)
+        self.assertNotIn("attach.txt", src)                         # no file names
+        rows = []
+        real = (server.post_form, server.form_config)
+        server.form_config = lambda: {"form_url": "x", "field": "e", "report_field": "r"}
+        server.post_form = lambda fields, done=None: rows.append(fields) or True
+        try:
+            self.assertTrue(server.send_report("the report"))
+            self.assertEqual(rows, [{"e": "report", "r": "the report"}])   # the box off: the report alone
+            rows.clear()
+            self.assertTrue(server.send_report("the report", "x" * (server.SOURCE_CHUNK + 5)))
+            self.assertEqual([r["e"] for r in rows], ["report", "source", "source"])
+            rid = rows[0]["r"].split(":")[0]
+            self.assertTrue(rows[1]["r"].startswith(rid + ", part 1 of 2\n") and rows[2]["r"].startswith(rid + ", part 2 of 2\n"))
+            r = self.api(f"/api/work/{w}/check_report", {})
+            self.assertEqual(r["attach_chars"], len(src))
+            self.assertNotIn("בדידות", urllib.parse.unquote(r["issue_url"]))   # the public link: never the text
+            rows.clear()
+            self.api(f"/api/work/{w}/check_report", {"send": True, "attach": True})
+            self.assertIn("source", [r["e"] for r in rows])
+        finally:
+            server.post_form, server.form_config = real
+
     def test_finding_keys_ignore_the_numbers(self):
         self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),
                          server.finding_key("KEYS: 55 words is 16% of the dialogue"))

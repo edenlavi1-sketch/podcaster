@@ -1268,12 +1268,52 @@ def can_send_report() -> bool:
     return bool(cfg.get("form_url") and cfg.get("field") and cfg.get("report_field"))
 
 
-def send_report(report: str) -> bool:
-    """A problem report row: event "report" and the cleaned report the user saw (problem_report), only on their press."""
+SOURCE_CHUNK = 40000     # characters per "source" row: a form answer lands in one sheet cell (at most 50,000 characters)
+SOURCE_MAX_PARTS = 12    # about 480,000 characters at most; a longer text goes cut, and says so
+
+
+def report_source(w: Path | None) -> str:
+    """The podcast's own texts for a problem report, when the user leaves "include the article's text" on (2026-12-23): the
+    article as the tools read it ([Pn] paragraphs), the script and a summary. No file names, keys or paths. "" if none."""
+    if not w or not w.is_dir():
+        return ""
+    parts = []
+    for para in sorted(w.rglob("clean/paragraphs.json")):
+        try:
+            rows = json.loads(para.read_text(encoding="utf-8"))
+            parts.append("=== THE ARTICLE (as the tools read it) ===\n" + "\n\n".join(f"[P{r.get('id')}] {r.get('text', '')}" for r in rows))
+        except (OSError, ValueError, AttributeError):
+            continue
+    if not parts:
+        for f in (w / "source_he.txt", w / "source.txt"):
+            if f.is_file():
+                parts.append("=== THE ARTICLE ===\n" + f.read_text(encoding="utf-8", errors="replace"))
+                break
+    for label, folder in (("THE SCRIPT", "dialogue"), ("THE SUMMARY", "summary")):
+        for f in sorted((w / folder).glob("*.txt")) if (w / folder).is_dir() else []:
+            if not f.name.endswith(".bak") and f.stat().st_size:
+                parts.append(f"=== {label} ===\n" + f.read_text(encoding="utf-8-sig", errors="replace"))
+    return "\n\n".join(parts)
+
+
+def send_report(report: str, source: str = "") -> bool:
+    """A problem report row: event "report" and the cleaned report the user saw (problem_report), only on their press.
+    With SOURCE (the user left "include the article's text and the script" on): more rows, event "source", each starting
+    "Report <id>, part i of n", so tools/read_form.py can put them together. Only to the author's form, never to GitHub."""
     cfg = form_config()
     if not can_send_report():
         return False
-    return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
+    if not source:
+        return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
+    rid = secrets.token_hex(4)
+    chunks = [source[i:i + SOURCE_CHUNK] for i in range(0, len(source), SOURCE_CHUNK)]
+    cut = len(chunks) > SOURCE_MAX_PARTS
+    chunks = chunks[:SOURCE_MAX_PARTS]
+    head = f"Report {rid}: the article's text and the script follow in {len(chunks)} 'source' row(s)" + (" (cut)" if cut else "")
+    ok = post_form({cfg["field"]: "report", cfg["report_field"]: (head + "\n\n" + report)[:6000]})
+    for i, c in enumerate(chunks, 1):
+        post_form({cfg["field"]: "source", cfg["report_field"]: f"Report {rid}, part {i} of {len(chunks)}\n" + c})
+    return ok
 
 
 RUNNABLE = {"import", "reuse_from", "fixes", "prompt", "save", "check", "audio"}
@@ -2075,12 +2115,15 @@ def make_handler(app: App):
                     job = app.jobs.get(m.group(1))
                     if not job:
                         return self.send(404, {"error": "no job"})
-                    report = problem_report(job, self.body().get("step", "?"), [x["id"] for x in extras.status() if x["installed"]])
+                    b = self.body()
+                    report = problem_report(job, b.get("step", "?"), [x["id"] for x in extras.status() if x["installed"]])
+                    work = (getattr(job, "where", None) or {}).get("work")
+                    source = report_source(app.output() / work) if work else ""
                     if m.group(2):
-                        return self.send(200, {"sent": send_report(report)})
+                        return self.send(200, {"sent": send_report(report, source if b.get("attach") else "")})
                     title = f"Problem: {job.title} (exit {job.code})"
                     url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": title, "labels": "bug", "body": report[:6000]})
-                    return self.send(200, {"text": report, "issue_url": url, "can_send": can_send_report()})
+                    return self.send(200, {"text": report, "issue_url": url, "can_send": can_send_report(), "attach_chars": len(source)})
                 if p == "/api/quit":
                     self.send(200, {"ok": True})
                     threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -2137,11 +2180,12 @@ def make_handler(app: App):
                 return self.send(200, {"ok": True})
             if action == "check_report":   # the chat couldn't fix the script in ROUND_LIMIT rounds: a report (send: to the form)
                 text = check_report(w, app.detail(w))
+                source = report_source(w)
                 if b.get("send"):
-                    return self.send(200, {"sent": send_report(text)})
+                    return self.send(200, {"sent": send_report(text, source if b.get("attach") else "")})
                 url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": "Script check: not fixed after several rounds",
                                                                    "labels": "bug", "body": text[:6000]})
-                return self.send(200, {"text": text, "issue_url": url, "can_send": can_send_report()})
+                return self.send(200, {"text": text, "issue_url": url, "can_send": can_send_report(), "attach_chars": len(source)})
             if action == "anyway":   # make the podcast although the check found must-fix items (after ROUND_LIMIT rounds)
                 set_meta(w, anyway=True, quick_failed=None)
                 app.advance(w)
