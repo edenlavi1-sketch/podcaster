@@ -1607,7 +1607,8 @@ def make_handler(app: App):
                 return self.send(200, {"ok": True, "sent": send_rating(stars, comment)})
             if action == "delete":
                 job = app.current
-                if job and job.ended is None and job.cwd == w:
+                # the same folder however it is written (a short 8.3 name, as on GitHub's test machine, is the same folder)
+                if job and job.ended is None and Path(job.cwd).resolve() == w.resolve():
                     # an unfinished podcast whose step is running: with "stop", the step is stopped first (the page asks)
                     if not (b.get("stop") and b.get("what") != "audio"):
                         raise RuntimeError("busy: a job of this podcast is running")
