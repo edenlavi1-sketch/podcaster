@@ -339,3 +339,8 @@ table.fixes input { width: 100%; box-sizing: border-box; }
 .reading { white-space: pre-wrap; unicode-bidi: plaintext; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
   padding: 14px 16px; line-height: 1.75; font-size: 15.5px; max-height: 70vh; overflow: auto; margin: 8px 0 10px; }
 .reading .addnote { color: var(--muted); font-style: italic; }   /* an explanation added by Podcaster, not the source's */
+
+/* my world (beta): the user's tags */
+.world .chips { margin: 6px 0; }
+.pill.tag { display: inline-flex; align-items: center; gap: 4px; }
+.pill.tag .linkish { padding: 0 2px; font-size: 14px; line-height: 1; }

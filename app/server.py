@@ -807,7 +807,8 @@ def full_prompt(w: Path) -> str:
     lesson = course_request(m.get("course") or "", m.get("lesson_name") or "") if m.get("kind") == "lesson" else ""
     src = source_language(w)
     terms = terms_request(src, s["podcast_lang"]) if src and src != s["podcast_lang"] else ""
-    return text + (voice_request() if s["author_voice"] else "") + lesson + title_request(s["podcast_lang"]) + terms
+    world = world_request(s["my_world"]) if beta_features() and s["my_world"] else ""
+    return text + (voice_request() if s["author_voice"] else "") + world + lesson + title_request(s["podcast_lang"]) + terms
 
 
 def title_request(lang: str) -> str:
@@ -920,6 +921,19 @@ VOICE_PARTS = ("1", "2", "3", "6", "7", "8", "9")   # thinking, surface, core ru
 
 
 PROMPT_SKIP = re.compile(r"^<!-- prompt:skip\b.*?^<!-- /prompt:skip -->[ \t]*\n?", re.M | re.S)   # as tools/flow.py
+
+
+def world_request(tags: list[str]) -> str:
+    """"My world" (beta, 2026-12-23): the user's words about their life, so a podcast's everyday examples come from it now and
+    then and the listener feels it's about them. A light touch on purpose: a few examples at most, the article's facts
+    untouched, never said as facts about the listener, never the list itself. Not for a summary (it keeps to the article).
+    The same idea as listener_profile.md in the step-7 prompt (ANALOGIES), for app users."""
+    return ("\n\n---\nTHE LISTENER'S WORLD (use lightly): the listener's life includes: " + "; ".join(tags) + ".\n"
+            "Where an analogy or an everyday example would help an idea land, prefer one from these worlds: about three in "
+            "the whole script at most, never two in a row, and only where it fits naturally (skip it otherwise). Paint the "
+            "scene (\"think of a shift change on a hospital ward\"), never state facts about the listener (\"as a nurse, "
+            "you...\"). No numbers or names in these examples, nothing that changes or adds to the article's facts, and "
+            "never mention this list.\n")
 
 
 def voice_request() -> str:

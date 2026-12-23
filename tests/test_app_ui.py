@@ -797,6 +797,39 @@ class Api(unittest.TestCase):
         finally:
             store.save({"podcast_lang": "he", "term_pairs": {}})
 
+    def test_my_world_in_the_prompt(self):
+        """Beta (2026-12-23): "My world", the user's words about their life, go into a podcast's prompt as a light touch
+        for everyday examples; only in beta, never in a summary's prompt; cleaned when saved."""
+        saved = store.save({"my_world": ["  nursing ", "nursing", "football", "x" * 60, "", *[f"t{i}" for i in range(20)]]})
+        self.assertEqual(saved["my_world"][:3], ["nursing", "football", "x" * 40])
+        self.assertEqual(len(saved["my_world"]), 15)
+        name = self.lesson("world.txt")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        real = os.environ.get("PODCASTER_BETA")
+        try:
+            store.save({"my_world": ["nursing", "football"]})
+            os.environ["PODCASTER_BETA"] = "1"
+            text = server.full_prompt(folder)
+            self.assertIn("THE LISTENER'S WORLD (use lightly): the listener's life includes: nursing; football.", text)
+            self.assertIn("never mention this list", text)
+            server.set_meta(folder, kind="summary")                                    # a summary keeps to the article
+            self.assertNotIn("THE LISTENER'S WORLD", server.full_prompt(folder))
+            server.set_meta(folder, kind=None)
+            os.environ["PODCASTER_BETA"] = "0"
+            if server.update_channel() != "beta":
+                self.assertNotIn("THE LISTENER'S WORLD", server.full_prompt(folder))   # the release: no change
+            os.environ["PODCASTER_BETA"] = "1"
+            store.save({"my_world": []})
+            self.assertNotIn("THE LISTENER'S WORLD", server.full_prompt(folder))       # no words: nothing added
+        finally:
+            if real is None:
+                os.environ.pop("PODCASTER_BETA", None)
+            else:
+                os.environ["PODCASTER_BETA"] = real
+            store.save({"my_world": []})
+
     def test_finding_keys_ignore_the_numbers(self):
         self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),
                          server.finding_key("KEYS: 55 words is 16% of the dialogue"))

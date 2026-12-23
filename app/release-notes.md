@@ -10,6 +10,9 @@ Settings -> **Version and updates** -> **Updates from: Release**.
   - **Summary:** a short text to read, keeping the article's ideas, in the podcast's language. Each paragraph ends with
     where it came from, for example "(page 8, paragraphs 5-8)", and a term the article leaves unexplained gets a short
     explanation marked as added by Podcaster.
+- **My world:** a few words about your life (work, hobbies, places, family), in setup and in Settings. Now and then the
+  hosts take an everyday example from them, so the podcast feels closer to you. A light touch: a few examples per podcast
+  at most, never facts about you, never in a summary.
 - **Translate terms?** For a podcast in another language than its article, choose once per language pair, before the
   first audio. Off (the default): the hosts say the article's own term (for example בידוד חברתי), with the translation
   in brackets the first time. On: terms are translated. Change it any time in Settings.

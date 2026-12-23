@@ -139,6 +139,8 @@ const WORDS = {
     set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
     errors_first: "The audio waits for the must-fix items in step 3, or the audio would read mistakes.",
     terms_title: (pair) => `Translate terms? (${pair})`, terms_switch: "Translate terms", terms_save: "Save and go on",
+    world_title: "My world (optional)", world_ph: "e.g. nursing, football, Haifa, raising kids", world_add: "Add",
+    world_sub: "A few words about your life: work, hobbies, places, family. Now and then the hosts pick an everyday example from them, so the podcast feels closer to you. They go only into the prompt you copy to the chat, never into a summary.",
     terms_sub: "A term translated word by word can miss what it means. Off: the podcast says the article's own term, with the translation in brackets the first time. On: terms are translated. Chosen once for this language pair; change it any time in Settings.",
     terms_first: "First choose whether to translate terms (step 4).", set_terms: "Terms in translated podcasts",
     terms_none: "This script has no list of its terms (it was written before this option), so its terms stay as written.",
@@ -374,6 +376,8 @@ const WORDS = {
     set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
     errors_first: "השמע מחכה לתיקון מה שחייב תיקון בשלב 3, אחרת הוא יקריא טעויות.",
     terms_title: (pair) => `לתרגם מונחים? (${pair})`, terms_switch: "תרגום מונחים", terms_save: "שמירה והמשך",
+    world_title: "העולם שלי (רשות)", world_ph: "למשל: סיעוד, כדורגל, חיפה, הורות", world_add: "הוספה",
+    world_sub: "כמה מילים על החיים שלך: עבודה, תחביבים, מקומות, משפחה. מדי פעם המנחים בוחרים מהן דוגמה יומיומית, כדי שהפודקאסט ירגיש קרוב אליך. הן נכנסות רק לפרומפט שמעתיקים לצ'אט, אף פעם לא לסיכום.",
     terms_sub: "מונח שמתורגם מילה במילה עלול לפספס את המשמעות שלו. כבוי: הפודקאסט אומר את המונח כפי שהוא במאמר, עם התרגום בסוגריים בפעם הראשונה. דלוק: המונחים מתורגמים. בוחרים פעם אחת לכל צמד שפות; אפשר לשנות בכל זמן בהגדרות.",
     terms_first: "קודם בוחרים אם לתרגם מונחים (שלב 4).", set_terms: "מונחים בפודקאסטים מתורגמים",
     terms_none: "לתסריט הזה אין רשימת מונחים (הוא נכתב לפני האפשרות הזו), ולכן המונחים נשארים כפי שנכתבו.",
@@ -612,6 +616,8 @@ const WORDS = {
     set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
     errors_first: "ينتظر الصوت إصلاح ما يجب إصلاحه في الخطوة 3، وإلا فسيقرأ أخطاء.",
     terms_title: (pair) => `ترجمة المصطلحات؟ (${pair})`, terms_switch: "ترجمة المصطلحات", terms_save: "حفظ ومتابعة",
+    world_title: "عالمي (اختياري)", world_ph: "مثلًا: التمريض، كرة القدم، حيفا، تربية الأطفال", world_add: "إضافة",
+    world_sub: "بضع كلمات عن حياتك: العمل، الهوايات، الأماكن، العائلة. يختار المقدّمان منها مثالًا يوميًا بين الحين والآخر، ليبدو البودكاست أقرب إليك. تدخل فقط في الموجِّه الذي تنسخه إلى المحادثة، ولا تدخل أبدًا في الملخص.",
     terms_sub: "قد تُفقِد ترجمةُ المصطلح كلمةً بكلمة معناه. مُطفأ: يقول البودكاست المصطلح كما ورد في المقال، مع الترجمة بين قوسين في المرة الأولى. مُشغَّل: تُترجَم المصطلحات. يُختار مرة واحدة لكل زوج لغات، ويمكن تغييره في أي وقت من الإعدادات.",
     terms_first: "اختر أولًا هل تُترجَم المصطلحات (الخطوة 4).", set_terms: "المصطلحات في البودكاست المترجم",
     terms_none: "ليس لهذا النص قائمة بمصطلحاته (كُتب قبل هذا الخيار)، لذا تبقى المصطلحات كما كُتبت.",
@@ -1884,6 +1890,27 @@ function machineBox() {
 const coffeeBox = () => (COFFEE_URL ? `<div class="coffee row"><a class="fakebtn" href="${esc(COFFEE_URL)}" target="_blank" rel="noopener">${t("coffee")}</a>
   <span class="small muted">${t("coffee_sub")}</span></div>` : "");
 
+// ------------------------------------------------------------------ my world (beta, 2026-12-23): tags about the user's life
+// Setup's first page and Settings. The server adds them to a podcast's prompt (server.py, world_request): a few everyday
+// examples from the user's world, so the podcast feels like theirs.
+function worldBox() {
+  const tags = S.settings.my_world || [];
+  return `<div class="field world"><label>${t("world_title")}</label><span class="small muted">${t("world_sub")}</span>
+    <div class="chips">${tags.map((x, i) => `<span class="pill tag" dir="auto">${esc(x)} <button type="button" class="linkish" data-worlddel="${i}" aria-label="×">×</button></span>`).join("")}</div>
+    <div class="row"><input id="worldin" dir="auto" maxlength="40" placeholder="${t("world_ph")}"><button type="button" id="worldadd">${t("world_add")}</button></div></div>`;
+}
+function wireWorld(again) {
+  const save = async (tags) => { try { S.settings = await api("/api/settings", { my_world: tags }); again(); } catch (e) { fail(e); } };
+  const add = () => {   // "a, b" adds both
+    const words = $("#worldin").value.split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
+    if (words.length) save([...(S.settings.my_world || []), ...words]);
+  };
+  const b = $("#worldadd"); if (!b) return;
+  b.onclick = add;
+  $("#worldin").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+  document.querySelectorAll("[data-worlddel]").forEach((x) => (x.onclick = () => save((S.settings.my_world || []).filter((_, i) => i !== +x.dataset.worlddel))));
+}
+
 // ------------------------------------------------------------------ translated terms (2026-12-23)
 // A podcast in another language than its article: per language pair, the user chooses once, before its first audio, whether
 // terms are translated (on) or said as the article has them, with the translation in brackets the first time (off, the
@@ -1956,7 +1983,7 @@ async function renderSetup(v) {
         <button type="button" data-v="en" class="${s.ui_lang === "en" ? "on" : ""}">English</button><button type="button" data-v="he" class="${s.ui_lang === "he" ? "on" : ""}">עברית</button><button type="button" data-v="ar" class="${s.ui_lang === "ar" ? "on" : ""}">العربية</button></div></div>
       <div class="field"><label>${t("set_podcast")}</label><div class="seg" id="podseg">
         <button type="button" data-v="en" class="${s.podcast_lang === "en" ? "on" : ""}">${t("lang_en")}</button><button type="button" data-v="he" class="${s.podcast_lang === "he" ? "on" : ""}">${t("lang_he")}</button><button type="button" data-v="ar" class="${s.podcast_lang === "ar" ? "on" : ""}">${t("lang_ar")}</button></div>
-        <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>`;
+        <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>${S.beta ? worldBox() : ""}`;
   } else if (n === 1) { sub = t("su_key_sub"); body = keyPanel(true); }
   else if (n === 2) { sub = t("su_voice_sub"); body = voicePanel(); }
   else if (n === 3) { sub = t("su_folder_sub"); body = folderPanel(); }
@@ -1980,7 +2007,7 @@ async function renderSetup(v) {
       <button id="sunext" type="button" class="${noKeyYet ? "" : "primary big"}${n === 1 && S.keys.length ? " ready" : ""}" ${JOB.id ? "disabled" : ""}>${nextLabel}${noKeyYet ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}${n === 1 && S.keys.length ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}</button></div></div>`;
   const seg = (id, key) => document.querySelectorAll(`#${id} button`).forEach((b) => (b.onclick = async () => {
     S.settings = await api("/api/settings", { [key]: b.dataset.v }); setLang(S.settings.ui_lang); render(); }));
-  if (n === 0) { seg("uiseg", "ui_lang"); seg("podseg", "podcast_lang"); }
+  if (n === 0) { seg("uiseg", "ui_lang"); seg("podseg", "podcast_lang"); wireWorld(render); }
   if (n === 1) wireKeyPanel(render);
   if (n === 2) wireVoices(render);
   if (n === 4 && !JOB.id && !DL.running) wireExtras(render);
@@ -2037,6 +2064,7 @@ function renderSettings(v) {
         <option value="release" ${ch === "release" ? "selected" : ""}>${t("ch_release")}</option>
         <option value="beta" ${ch === "beta" ? "selected" : ""}>${t("ch_beta")}</option></select>
         <span class="small muted">${t("ch_note")}</span></div></div>
+    ${S.beta ? `<div class="panel">${worldBox()}</div>` : ""}
     <div class="panel"><h2>${t("set_terms")}</h2>${Object.keys(s.term_pairs || {}).length
       ? Object.entries(s.term_pairs).map(([pair, on]) => `<label class="row small"><input type="checkbox" data-termpair="${esc(pair)}" ${on ? "checked" : ""}> ${t("terms_switch")} (${pairLabel(pair)})</label>`).join("")
       : `<p class="small muted">${t("set_terms_none")}</p>`}</div>
@@ -2102,6 +2130,7 @@ function renderSettings(v) {
   $("#doctor").onclick = () => { S.checkView = {}; run("/api/doctor", {}, (ok, lines) => { S.checkView = parseChecks(lines); }, { step: "check" }); };
   wireProblem();
   const un = $("#updnow"); if (un) un.onclick = applyUpdate;
+  wireWorld(() => renderSettings(v));
   document.querySelectorAll("[data-termpair]").forEach((c) => (c.onchange = () => setTermPair(c.dataset.termpair, c.checked)));
   $("#updchannel").onchange = async (e) => {   // the server looks for that channel's newest version at once
     try { await api("/api/settings", { update_channel: e.target.value }); await refresh(); toast(t("saved_settings")); }
