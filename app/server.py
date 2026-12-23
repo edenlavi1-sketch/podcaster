@@ -134,15 +134,19 @@ class App:
         return w
 
     def dialogue_file(self, w: Path) -> Path:
+        """The script the chat writes and the check reads: the two-host dialogue, or a Summary podcast's written summary
+        (the modes, beta; a summary is read, not made into audio)."""
         lang = store.load()["podcast_lang"]
+        if meta(w).get("kind") == "summary":
+            return summary_file(w, lang)
         return w / "dialogue" / DIALOGUE_FILE.get(lang, DIALOGUE_FILE["he"])
 
     # ---- quick mode runs here, not in the page: it goes on while the page is closed
     def quick_next(self, w: Path) -> tuple[str, dict] | None:
         """The next step of a quick podcast that needs no one, or None (the user's turn, waiting, finished, failed)."""
         m = meta(w)
-        if m.get("mode") != "quick" or m.get("quick_failed"):
-            return None
+        if m.get("mode") != "quick" or m.get("quick_failed") or m.get("kind", "single") != "single":
+            return None   # quick mode is the single-file flow's; a mode not picked yet, a lesson or a summary has its own steps
         d = self.detail(w)
         if not d["has_text"]:
             if not d["upload"]:
@@ -290,8 +294,8 @@ class App:
             job.where, self.next_where = self.next_where, {}
             job.on_end = self.job_ended
             job.on_line = self.job_line
-            for c in extra or []:
-                job.chain(c)
+            for c in extra or []:   # a command, or (command, then)
+                job.chain(*c) if isinstance(c, tuple) else job.chain(c)
             self.jobs[job.id] = job
             if background:
                 self.download = job
@@ -337,14 +341,17 @@ class App:
                 "has_text": n_para > 0, "has_prompt": (w / "dialogue" / "prompt.md").is_file(),
                 "prompt_chars": len(full_prompt(w)) if (w / "dialogue" / "prompt.md").is_file() else 0,
                 "has_dialogue": dlg.is_file() and dlg.stat().st_size > 0, "audio": [a.name for a in audio],
-                "upload": upload[0].name if upload else None}
+                "upload": upload[0].name if upload else None,
+                # the modes (beta): none = a podcast made before them (the single-file flow); "new" = the mode is not picked yet
+                "kind": m.get("kind") or "single", "files": uploads(w) if m.get("kind") in ("new", "lesson") else None,
+                "lesson_read": (w / "multi.json").is_file()}
 
     def audio_plan(self, w: Path) -> dict | None:
         """The audio requests this podcast needs against the requests left today (tbd.md M11): app/audio_plan.py's fit(),
         plus "left" (all keys), "keys", and the minutes of the whole podcast and of the part that fits. None when it
         can't be told (a class podcast's sections, a script the renderer can't read)."""
         dlg = self.dialogue_file(w)
-        if (w / "multi.json").exists() or not dlg.is_file():
+        if (w / "multi.json").exists() or not dlg.is_file() or meta(w).get("kind") == "summary":   # a summary is read: no audio
             return None
         s = store.load()
         lang = s["podcast_lang"]
@@ -384,7 +391,15 @@ class App:
         d["review"] = review_summary(w) if d["has_text"] else None   # 1b. Read the text: an OCR'd source only
         d["mode"] = meta(w).get("mode") or "detailed"   # podcasts made before quick mode keep every step
         d["same_as"] = None
-        if not d["has_text"] and d["upload"]:   # the same file (any name) already read in another podcast?
+        if d["kind"] in ("new", "lesson"):   # several files: each one's kind (a PDF: its pages, scan, Hebrew text)
+            d["files_info"] = [{"name": n, "pdf": pdf_info(w / "_upload" / n) if n.lower().endswith(".pdf") else None}
+                               for n in d["files"]]
+        if d["kind"] == "lesson":
+            d["lesson"] = lesson_info(w)
+        if d["kind"] == "summary":   # the summary as it is read: the places in the source instead of the [src: Pn] marks
+            d["summary_text"] = reading_text(w, d["dialogue"], store.load()["podcast_lang"]) if d["dialogue"] else ""
+            d["summary_notes"] = summary_notes(d["dialogue"], store.load()["podcast_lang"])   # set off on the page
+        if not d["has_text"] and d["upload"] and d["kind"] in ("single", "summary"):   # the same file (any name) already read?
             mine = upload_hash(w)
             lib = self.output() / LIBRARY
             places = [*self.output().iterdir(), *(lib.iterdir() if lib.is_dir() else [])]
@@ -773,12 +788,16 @@ TITLE_LINE = re.compile(r"^\s*(?:\*\*|#+\s*)?\s*(?:TITLE|Title|title|כותרת|
 def full_prompt(w: Path) -> str:
     """What the chat gets: the tools' prompt (dialogue/prompt.md), the author's voice when on, the title request. The Copy
     button and the "Save as a file" button give the same text."""
+    if meta(w).get("kind") == "summary":   # a Summary podcast (the modes, beta): the skill and the source part of prompt.md
+        return summary_prompt(w)
     f = w / "dialogue" / "prompt.md"
     text = f.read_text(encoding="utf-8") if f.is_file() else ""
     if not text:
         return ""
     s = store.load()
-    return text + (voice_request() if s["author_voice"] else "") + title_request(s["podcast_lang"])
+    m = meta(w)
+    lesson = course_request(m.get("course") or "", m.get("lesson_name") or "") if m.get("kind") == "lesson" else ""
+    return text + (voice_request() if s["author_voice"] else "") + lesson + title_request(s["podcast_lang"])
 
 
 def title_request(lang: str) -> str:
@@ -913,15 +932,37 @@ def check_report(w: Path, d: dict) -> str:
     return "\n".join(lines)
 
 
-def improvement_request(check: dict, lang: str) -> str:
-    """What the user pastes back into the same chat: the checker's findings and how to answer."""
+def improvement_request(check: dict, lang: str, kind: str = "single") -> str:
+    """What the user pastes back into the same chat: the checker's findings and how to answer. KIND: single (today's
+    dialogue), lesson (the combined dialogue of several files), summary (the written summary), ideas (a lesson's ideas)."""
     must = [i["text"] for i in check.get("items", []) if i["level"] == "ERROR"]
-    could = [i["text"] for i in check.get("items", []) if i["level"] == "WARN"]
-    out = [f"A script checker read the script you wrote and found {len(must) + len(could)} things to improve. Fix them, keep "
-           f"everything else as it is, and send back the WHOLE corrected script in exactly the same format ([B0]... sections, "
-           f"\"A:\" / \"B:\" turns, and the same {{...}} marks), in {LANG_NAME.get(lang, 'Hebrew')}. Keep the first line "
-           f"\"TITLE: ...\" as it is. \"turn N\" counts the turns from the top of the script (1 = the first turn).",
-           "", "This request continues the conversation where you wrote the script: fix it from the article and the rules "
+    could = [i["text"] for i in check.get("items", []) if i["level"] == "WARN" and not i.get("speech")]   # not for a reader
+    name = LANG_NAME.get(lang, "Hebrew")
+    first = {
+        "single": f"A script checker read the script you wrote and found {len(must) + len(could)} things to improve. Fix them, "
+                  f"keep everything else as it is, and send back the WHOLE corrected script in exactly the same format ([B0]... "
+                  f"sections, \"A:\" / \"B:\" turns, and the same {{...}} marks), in {name}. Keep the first line \"TITLE: ...\" "
+                  f"as it is. \"turn N\" counts the turns from the top of the script (1 = the first turn).",
+        "lesson": f"A script checker read the script you wrote and found {len(must) + len(could)} things to improve. Fix them, "
+                  f"keep everything else as it is, and send back the WHOLE corrected script in exactly the same format (the "
+                  f"\"# names:\" line, [T0], [Tn: ids] theme sections, [CONNECT], [KEYS], \"A:\" / \"B:\" turns, and the same "
+                  f"{{...}} marks), in {name}. Keep the first line \"TITLE: ...\" as it is. \"turn N\" counts the turns from "
+                  f"the top of the script (1 = the first turn).",
+        "summary": f"A checker read the summary you wrote and found {len(must) + len(could)} things to improve. Fix them, keep "
+                   f"everything else as it is, and send back the WHOLE corrected summary in exactly the same format ([B0], "
+                   f"[B1]... sections, every paragraph ending with its [src: Pn] mark), in {name}. Keep the first line "
+                   f"\"TITLE: ...\" as it is.",
+        "ideas": f"A checker read the ideas records you wrote and found {len(must) + len(could)} things to improve. Fix them, "
+                 f"keep everything else as it is, and send back the WHOLE ideas file again: every record, in exactly the same "
+                 f"format ([D1-P12|C] ... and its indented lines). The findings name the document (D1, D2...) and the "
+                 f"paragraph (P12).",
+    }[kind]
+    what = {"single": "script", "lesson": "script", "summary": "summary", "ideas": "ideas"}[kind]
+    out = [first, "", f"This request continues the conversation where you wrote the {what}: fix it from the sources and the "
+           "rules you were given there. If this conversation has no earlier prompt with the sources in it, say so in one line "
+           "and stop: the user has to send this request in the conversation that has the first prompt."
+           if kind != "single" else
+           "This request continues the conversation where you wrote the script: fix it from the article and the rules "
            "you were given there. If this conversation has no earlier prompt with the article in it, say so in one line "
            "and stop: the user has to send this request in the conversation that has the first prompt."]
     if must:
@@ -934,14 +975,15 @@ def improvement_request(check: dict, lang: str) -> str:
 # ---------------------------------------------------------------- one article, several podcasts
 # What a podcast folder holds beside the article's processed text: the script, the audio, the app's notes. Everything else
 # (the upload, source*.txt, clean/, flow/, ocr/, settings.json, manifest.json) is the article, read once and reused.
-NOT_ARTICLE = {"dialogue", "audio_dialogue", "_app.json"}
+NOT_ARTICLE = {"dialogue", "audio_dialogue", "_app.json", "summary"}   # summary/: a Summary podcast's own (the modes, beta)
 
 
 def copy_article(src: Path, dst: Path) -> None:
     """The processed article of SRC into DST: no reading or OCR again."""
     import shutil as sh
+    final = meta(src).get("final")   # a written summary's finished text (the modes): the podcast's, not the article's
     for item in src.iterdir():
-        if item.name in NOT_ARTICLE or item.suffix.lower() in (".mp3", ".bak"):
+        if item.name in NOT_ARTICLE or item.suffix.lower() in (".mp3", ".bak") or item.name == final:
             continue
         target = dst / item.name
         if item.is_dir():
@@ -969,6 +1011,348 @@ def upload_hash(w: Path) -> str | None:
     h = file_sha256(up[0])
     set_meta(w, source_sha256=h)
     return h
+
+
+# ---------------------------------------------------------------- the modes (beta, 2026-12-23; design-ui.md section 11)
+# A new podcast starts with 1-4 files; then the mode: "single" (today's flow), "lesson" (2-4 files: the class mode of
+# tools/multi.py) or "summary" (one file: a short WRITTEN summary to read, from skills/flow-step6-summary.md; no audio;
+# the author's correction of 2026-12-23). Kept in _app.json as "kind"; "new" until picked. A podcast without "kind" was made before the modes and is a single-file podcast. The tools run unchanged.
+KINDS = ("single", "lesson", "summary")
+MAX_FILES = 4                      # tools/multi.py MAX_DOCS
+STAGING = ".staging"               # OUTPUT/.staging/<podcast>: a lesson's files while import-multi reads them (see lesson_read)
+IDEAS_PROMPT = re.compile(r"ideas_prompt(?:_D\d)?\.md")
+IDEAS_ANSWER = re.compile(r"(?:ideas|D\d)\.txt")
+IDEA_RECORD = re.compile(r"^\s*\[D\d+-P\d+\|[SCV]\]", re.M)
+
+
+def uploads(w: Path) -> list[str]:
+    """The podcast's files in the order they were added (_app.json "files"), then any others by name."""
+    have = sorted(p.name for p in (w / "_upload").glob("*") if p.is_file()) if (w / "_upload").is_dir() else []
+    order = [n for n in meta(w).get("files") or [] if n in have]
+    return order + [n for n in have if n not in order]
+
+
+SUMMARY_SKILL = appenv.ROOT / "skills" / "flow-step6-summary.md"
+SUMMARY_FILE = {"he": "summary_he.txt", "ar": "summary_ar.txt", "en": "summary.txt"}
+SUMMARY_TAG = re.compile(r"^\s*\[B(\d+)\]\s*(.*)$")
+SRC_MARK = re.compile(r"\s*\[src:\s*([^\]]*)\]")          # "[src: P12, P13-P15]" at the end of a summary paragraph
+SRC_ID = re.compile(r"P(\d+)(?:\s*[-–]\s*P?(\d+))?")
+# "[explained: TERM = short explanation]": a term the source leaves unexplained, explained by the chat (the author's rule,
+# 2026-12-23); shown as a note marked as added by Podcaster, left out of what check-summary reads
+EXPLAINED = re.compile(r"\s*\[explained:\s*([^=\]]*?)\s*=\s*([^\]]*?)\s*\]")
+EXPLAINED_NOTE = {"en": "({}: {}. Explained by Podcaster; not in the text.)",
+                  "he": "({}: {}. הוסבר על ידי Podcaster; לא מופיע בטקסט.)",
+                  "ar": "({}: {}. شرحه Podcaster؛ غير موجود في النص.)"}
+EXPLAINED_MAX_WORDS = 40
+FENCE = re.compile(r"^[ \t]*```.*$", re.M)
+MARKUP = re.compile(r"\{(?:A[+=][^}]*|T:[^}]+|S:[^}]+|C:[^}]+)\}\s*")   # prepare_tts.py's marks: never shown to a reader
+# check-summary's findings that only matter for listening (a summary is read): a suggestion at most (the author, 2026-12-23)
+SPEECH_ONLY = re.compile(r"^(?:voice: .*contractions|B\d+: ends on a bare question|B\d+: sentence of \d+ words is too long to follow by ear)")
+LRM = "‎"   # around a number range in Hebrew and Arabic text, so "5-8" never shows as "8-5" (Arabic digits' bidi rules)
+PLACE_WORDS = {   # the places in the summary's language (the podcast language): "(page 8, paragraphs 5-8)"
+    "en": {"page": "page {}", "par": "paragraph {}", "pars": "paragraphs {}-{}", "slide": "slide {}", "slides": "slides {}-{}",
+           "sep": ", ", "join": "; ", "to": " - "},
+    "he": {"page": "עמוד {}", "par": "פסקה {}", "pars": f"פסקאות {LRM}{{}}-{{}}{LRM}", "slide": "שקף {}",
+           "slides": f"שקפים {LRM}{{}}-{{}}{LRM}", "sep": ", ", "join": "; ", "to": " - "},
+    "ar": {"page": "الصفحة {}", "par": "الفقرة {}", "pars": f"الفقرات {LRM}{{}}-{{}}{LRM}", "slide": "الشريحة {}",
+           "slides": f"الشرائح {LRM}{{}}-{{}}{LRM}", "sep": "، ", "join": "؛ ", "to": " - "},
+}
+
+
+def lesson_topic(course: str, lesson: str) -> str:
+    """import-multi's / prompt-multi's --topic for a lesson: "Course: X. Lesson: Y." (either may be missing; "" for none)."""
+    return " ".join(x for x in (f"Course: {course}." if course else "", f"Lesson: {lesson}." if lesson else "") if x)
+
+
+def course_request(course: str, lesson: str) -> str:
+    """Added to a Lesson prep podcast's copied prompt (like the voice and the title): the hosts say early which course and
+    lesson this is, and tie a few points to them where the sources allow. Nothing about the course is invented."""
+    if not course and not lesson:
+        return ""
+    what = " and ".join(x for x in (f"the course \"{course}\"" if course else "", f"the lesson \"{lesson}\"" if lesson else "") if x)
+    return ("\n\n---\nTHE COURSE AND THE LESSON. These sources are the reading for " + what + ". In the opening [T0], say which "
+            "course and lesson this is. Where the sources allow, tie a few points to the course and the lesson (in a theme "
+            "section, in [CONNECT] or in [KEYS]): why an idea matters for this lesson, how two sources meet on its subject. "
+            "Take every fact from the sources: say nothing about the course, the lecturer or the syllabus that the sources "
+            "don't say. Every rule above still holds and wins on any conflict.\n")
+
+
+def summary_file(w: Path, lang: str) -> Path:
+    """A Summary podcast's file (the chat's answer, with its [src: ...] marks): summary/summary_he.txt, summary_ar.txt or
+    summary.txt; flow.py check-summary reads any of them with --file."""
+    return w / "summary" / SUMMARY_FILE.get(lang, SUMMARY_FILE["he"])
+
+
+def summary_prompt(w: Path) -> str:
+    """What the chat gets for a Summary podcast: skills/flow-step6-summary.md (its picking, length and no-new-facts rules),
+    what changes for a summary that is read, the output language, the source marks, the title, and the "# THE SOURCE"
+    part of the podcast's prompt (dialogue/prompt.md, made when the text is read: already cut into batches). "" until
+    the text is read. The skill itself is unchanged; its spoken-only rules are lifted here."""
+    f = w / "dialogue" / "prompt.md"
+    text = f.read_text(encoding="utf-8") if f.is_file() else ""
+    at = text.find("\n# THE SOURCE")
+    if at < 0:
+        return ""
+    source = text[at + 1:]
+    end = source.rfind("\n---\n")
+    if end > 0 and "REMINDER" in source[end:]:   # the dialogue prompt's closing language line: about a script, not this
+        source = source[:end]
+    try:
+        skill = SUMMARY_SKILL.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    skill = "\n".join(x for x in PROMPT_SKIP.sub("", skill).splitlines() if not x.startswith(("CHECK:", "RENDER:"))).strip()
+    lang = store.load()["podcast_lang"]
+    name = LANG_NAME.get(lang, "Hebrew")
+    out = ["# Write a short written summary of the source at the end of this message", "",
+           f"## OUTPUT LANGUAGE: {name.upper()}",
+           f"Write the whole summary in {name}: the opening, every paragraph and the title, whatever language the source is "
+           f"in. If the source is in another language, translate as you write (names in {name} spelling, each key phrase "
+           f"translated once and then reused word for word). This overrides anything below that names another language.",
+           "", "## What this summary is",
+           "A short WRITTEN summary, for someone who wants to read the article's ideas instead of the whole article. Follow "
+           "the step-6 rules below for what to pick and drop, the length, the [B0] / [B1] ... [Bn] tags and NO NEW FACTS, "
+           "with these changes, which win over them:",
+           "- INPUT: the source at the end of this message, already cut into batches (`## [Bn] = paragraphs Pi-Pj`, "
+           "`### section` headings, `[Pn]` paragraphs). Write [B0] (one line saying what this summary is and what the source "
+           "is), then one section [Bn] per batch, in batch order. There are no ideas or outline files: read the source.",
+           "- It is read, not heard: plain written sentences are fine. The VOICE rules for speech (contractions, \"we/you\", "
+           "no colons, \"never ends on a bare question\") and the minutes do not apply. Keep the sentences clear and not too long.",
+           "- Keep every main idea of each batch and the author's key phrases (in double quotes, word for word or translated "
+           "once). Shorter than a podcast: about 80-130 words per batch, at most 12% of the batch's words.",
+           "- WHERE IT CAME FROM: end every paragraph of [B1] ... [Bn] with the source paragraphs it was written from, in "
+           "exactly this form: `[src: P12, P13]` (a run may be written `[src: P12-P15]`). Use only the [Pn] numbers of that "
+           "batch. [B0] needs none.",
+           "- TERMS THE SOURCE DOESN'T EXPLAIN: when the source names a term, concept or theory without explaining it, you "
+           "may add one short explanation, right after the term's first mention, in exactly this form: "
+           "`[explained: TERM = short explanation]`. Give the widely accepted meaning only (a textbook definition: no "
+           "opinion, no numbers, names or studies), at most 40 words, in the summary's language. Only for terms the source "
+           "really leaves unexplained, at most a few in the whole summary. Podcaster shows each one as added by Podcaster, "
+           "not taken from the text. Apart from these marked explanations, add nothing that is not in the source.",
+           "- Write nothing else in square brackets than the [Bn] tags, the [src: ...] marks and the [explained: ...] marks.",
+           "", "---", "", skill, "", "---", "",
+           f"HOW TO ANSWER: on the very first line, a short name for this summary in {name}: at most 6 words, without the "
+           "characters / \\ : * ? \" < > |, in exactly this form:", "TITLE: <the name>",
+           f"Then the summary, [B0] first, all of it in {name}, and nothing else.", "", "---", ""]
+    return ("\n".join(out) + source.rstrip()
+            + f"\n\n---\n\nREMINDER: write the summary in {name} only, each paragraph ending with its [src: Pn] mark.\n")
+
+
+def src_ids(mark: str) -> list[int]:
+    """"P12, P13-P15" -> [12, 13, 14, 15]."""
+    out = []
+    for m in SRC_ID.finditer(mark):
+        a, b = int(m.group(1)), int(m.group(2)) if m.group(2) else None
+        out += list(range(a, (b if b and b >= a else a) + 1))[:200]
+    return out
+
+
+def paragraph_places(w: Path) -> dict[int, dict]:
+    """Each paragraph id -> where it is in the source: {"page": N, "k": its place among that page's paragraphs} for a scan
+    (clean_text.py keeps the PDF page), {"slide": N} for a .pptx (a section per slide), else {"n": its place in the text}."""
+    pars = _json(w / "clean" / "paragraphs.json", [])
+    pars = sorted((p for p in pars if isinstance(p, dict) and isinstance(p.get("id"), int)), key=lambda p: p["id"])
+    pptx = any(n.lower().endswith(".pptx") for n in uploads(w))
+    out, per_page, slide, last_section = {}, {}, 0, object()
+    for n, p in enumerate(pars, 1):
+        page = p.get("page") or 0
+        if page > 0:
+            per_page[page] = per_page.get(page, 0) + 1
+            out[p["id"]] = {"page": page, "k": per_page[page]}
+        elif pptx:
+            m = re.fullmatch(r"Slide (\d+)", str(p.get("section") or ""))
+            if p.get("section") != last_section:
+                slide, last_section = slide + 1, p.get("section")
+            out[p["id"]] = {"slide": int(m.group(1)) if m else slide}
+        else:
+            out[p["id"]] = {"n": n}
+    return out
+
+
+def place_text(ids: list[int], places: dict[int, dict], lang: str) -> str:
+    """The cited paragraphs in words: "page 8, paragraphs 5-6; page 9, paragraph 1 - page 10, paragraph 2", "paragraph 12",
+    "slide 3". Paragraphs next to each other (by id) are one run; ids not in the text are left out."""
+    W = PLACE_WORDS.get(lang, PLACE_WORDS["en"])
+    ids = sorted({i for i in ids if i in places})
+    runs, cur = [], []
+    for i in ids:
+        if cur and i != cur[-1] + 1:
+            runs.append(cur)
+            cur = []
+        cur.append(i)
+    if cur:
+        runs.append(cur)
+    out = []
+    for run in runs:
+        a, b = places[run[0]], places[run[-1]]
+        if "page" in a and "page" in b:
+            if a["page"] == b["page"]:
+                par = W["par"].format(a["k"]) if a["k"] == b["k"] else W["pars"].format(a["k"], b["k"])
+                out.append(W["page"].format(a["page"]) + W["sep"] + par)
+            else:
+                out.append(W["page"].format(a["page"]) + W["sep"] + W["par"].format(a["k"]) + W["to"]
+                           + W["page"].format(b["page"]) + W["sep"] + W["par"].format(b["k"]))
+        elif "slide" in a and "slide" in b:
+            out.append(W["slide"].format(a["slide"]) if a["slide"] == b["slide"] else W["slides"].format(a["slide"], b["slide"]))
+        else:
+            na, nb = a.get("n", run[0]), b.get("n", run[-1])
+            out.append(W["par"].format(na) if na == nb else W["pars"].format(na, nb))
+    seen = []
+    for x in out:   # two runs on one slide say it once
+        if x not in seen:
+            seen.append(x)
+    return W["join"].join(seen)
+
+
+def reading_text(w: Path, text: str, lang: str, title: str | None = None) -> str:
+    """The summary as it is read (the app's view, Copy, the saved file, the copy-to folder): the [Bn] tags become paragraph
+    breaks, every [src: ...] mark becomes its place in the source, "(page 8, paragraph 5)", every [explained: ...] mark a
+    note marked as Podcaster's, "(TERM: explanation. Explained by Podcaster; not in the text.)", and no markup is left."""
+    places = paragraph_places(w)
+
+    def place(mm: re.Match) -> str:
+        where = place_text(src_ids(mm.group(1)), places, lang)
+        return f" ({where})" if where else ""
+    paras: list[str] = []
+    for raw in text.splitlines():
+        m = SUMMARY_TAG.match(raw)
+        line = (m.group(2) if m else raw).strip()
+        if (m or not line) and paras and paras[-1] != "":
+            paras.append("")
+        if line:
+            line = EXPLAINED.sub(lambda mm: (" " + explained_note(mm.group(1), mm.group(2), lang)) if mm.group(1) and mm.group(2)
+                                 else "", MARKUP.sub("", line))
+            paras.append(SRC_MARK.sub(place, line).strip())
+    body = re.sub(r"\n{3,}", "\n\n", "\n".join(paras).strip())
+    return (f"{title}\n\n" if title else "") + body + "\n"
+
+
+def explained_note(term: str, text: str, lang: str) -> str:
+    """An added explanation as the reader sees it, in the summary's language."""
+    return EXPLAINED_NOTE.get(lang, EXPLAINED_NOTE["en"]).format(term.strip(), text.strip().rstrip(".").strip())
+
+
+def summary_notes(text: str, lang: str) -> list[str]:
+    """The added explanations' notes, as reading_text writes them (the page sets them off)."""
+    return [explained_note(a, b, lang) for a, b in EXPLAINED.findall(text) if a and b]
+
+
+def source_findings(w: Path, text: str) -> list[dict]:
+    """The app's own check of the source marks: every paragraph of [B1]...[Bn] ends with one, and every cited paragraph is
+    in the text. A should-fix finding each (the same list as check-summary's)."""
+    known = {p.get("id") for p in _json(w / "clean" / "paragraphs.json", []) if isinstance(p, dict)}
+    batches = summary_batches(w)
+    out, sec, k = [], None, 0
+    for raw in text.splitlines():
+        m = SUMMARY_TAG.match(raw)
+        if m:
+            sec, k = int(m.group(1)), 0
+            raw = m.group(2)
+            if sec and sec not in batches:   # check-summary would stop with a traceback on it: left out of its copy
+                out.append({"level": "ERROR", "text": f"B{sec}: the source has no batch {sec} (it has "
+                            f"{', '.join(f'B{b}' for b in sorted(batches)) or 'none'}): write one section per batch"})
+        line = raw.strip()
+        for term, expl in EXPLAINED.findall(line) if sec is not None else []:   # an added explanation: short, no figures
+            where = f"B{sec}: the explanation of \"{term or '?'}\""
+            if not term or not expl:
+                out.append({"level": "WARN", "text": f"{where} is empty: write [explained: TERM = short explanation]"})
+            elif len(expl.split()) > EXPLAINED_MAX_WORDS:
+                out.append({"level": "WARN", "text": f"{where} has {len(expl.split())} words (at most {EXPLAINED_MAX_WORDS})"})
+            elif re.search(r"\d", expl):
+                out.append({"level": "WARN", "text": f"{where} has a number: an added explanation gives no figures"})
+        if not line or sec in (None, 0) or line.startswith("#"):
+            continue
+        k += 1
+        marks = SRC_MARK.findall(line)
+        if not marks:
+            out.append({"level": "WARN", "text": f"B{sec}: paragraph {k} has no [src: Pn] mark (where in the source it came from)"})
+            continue
+        ids = [i for mk in marks for i in src_ids(mk)]
+        unknown = sorted({i for i in ids if i not in known})
+        if unknown:
+            out.append({"level": "WARN", "text": f"B{sec}: paragraph {k} cites " + ", ".join(f"P{i}" for i in unknown)
+                        + ", not in the text"})
+        elif not ids:
+            out.append({"level": "WARN", "text": f"B{sec}: paragraph {k} has a [src: ] mark with no paragraph number"})
+    return out
+
+
+def summary_batches(w: Path) -> set[int]:
+    """The batch numbers of the source (flow/batches.json)."""
+    return {b.get("batch") for b in _json(w / "flow" / "batches.json", []) if isinstance(b, dict)}
+
+
+def summary_check_copy(f: Path) -> Path:
+    """The summary without its [src: Pn] marks (check-summary would take the paragraph numbers for new numbers) and its
+    [explained: ...] marks (not the source's, so not checked as new facts): NAME.checked.txt next to it. A section for a batch the source doesn't have is left out of the copy:
+    check-summary stops with a traceback on it (changes-needed-in-code.md F); source_findings reports it instead."""
+    batches = summary_batches(f.parent.parent)
+    keep, lines = True, []
+    for raw in _read(f).splitlines():
+        m = SUMMARY_TAG.match(raw)
+        if m:
+            keep = int(m.group(1)) == 0 or int(m.group(1)) in batches
+        if keep:
+            lines.append(EXPLAINED.sub("", SRC_MARK.sub("", raw)))   # an added explanation is not the source's: never checked as one
+    out = f.with_name(f.stem + ".checked.txt")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
+def reading_levels(check: dict) -> None:
+    """A summary is read: check-summary's findings that only matter for the ear (contractions, a bare question at the end,
+    a sentence too long to follow by ear) are suggestions, never must-fix; they are marked "speech" and left out of the
+    request to the chat."""
+    for i in check.get("items", []):
+        if SPEECH_ONLY.match(i["text"]):
+            i["level"], i["speech"] = "WARN", True
+    check["errors"] = sum(i["level"] == "ERROR" for i in check.get("items", []))
+    check["warnings"] = sum(i["level"] == "WARN" for i in check.get("items", []))
+
+
+def summary_finish(app: "App", w: Path) -> None:
+    """The summary is ready (nothing must be fixed, or "use it as it is"): its reading text goes in the podcast's folder as
+    "<title>.txt" (the podcast's "final"), and is copied to the copy-to folder, as a finished podcast is."""
+    f = app.dialogue_file(w)
+    if not f.is_file():
+        return
+    m = meta(w)
+    lang = store.load()["podcast_lang"]
+    final = safe_filename(m.get("title") or "", w.name) + ".txt"
+    old = m.get("final")
+    if old and old != final and old.endswith(".txt"):
+        (w / old).unlink(missing_ok=True)
+    (w / final).write_text(reading_text(w, _read(f), lang, m.get("title")), encoding="utf-8-sig")   # BOM: Notepad reads it right
+    set_meta(w, final=final)
+    copy_out(w, final)
+
+
+def ideas_stamp(w: Path) -> list:
+    """The ideas answers as they are now (names, sizes, times): a check is valid only for the answers it read."""
+    return [[f.name, f.stat().st_size, f.stat().st_mtime] for f in sorted((w / "ideas").glob("*.txt"))] if (w / "ideas").is_dir() else []
+
+
+def lesson_info(w: Path) -> dict:
+    """Where a Lesson prep podcast stands: the documents read (multi.json, docs/Dk), the ideas prompts and their saved
+    answers, each document's ideas, the ideas check, the names and topic."""
+    m = meta(w)
+    mj = _json(w / "multi.json", None) or {}
+    docs = []
+    for k, doc in enumerate(mj.get("docs") or [], 1):
+        dw = w / "docs" / f"D{k}"
+        batches = _json(dw / "flow" / "batches.json", [])
+        missing = [b.get("batch") for b in batches if not (dw / "flow" / f"ideas_{b.get('batch', 0):02d}.txt").is_file()]
+        docs.append({"id": f"D{k}", "name": doc.get("name"), "paragraphs": len(_json(dw / "clean" / "paragraphs.json", [])),
+                     "batches": len(batches), "ideas": bool(batches) and not missing})
+    prompts = []
+    for f in sorted((w / "dialogue").glob("ideas_prompt*.md")) if (w / "dialogue").is_dir() else []:
+        answer = "ideas.txt" if f.stem == "ideas_prompt" else f.stem.rsplit("_", 1)[-1] + ".txt"
+        prompts.append({"file": f.name, "answer": answer, "doc": None if f.stem == "ideas_prompt" else f.stem.rsplit("_", 1)[-1],
+                        "saved": (w / "ideas" / answer).is_file(), "chars": f.stat().st_size})
+    check = m.get("ideas_check") if (m.get("ideas_check") or {}).get("stamp") == ideas_stamp(w) else None
+    return {"read": bool(docs), "docs": docs, "prompts": prompts, "check": check,
+            "ideas_done": bool(docs) and all(d["ideas"] for d in docs),
+            "names": m.get("lesson_names") or [], "lesson_name": m.get("lesson_name") or "", "topic": mj.get("topic") or ""}
 
 
 # ---------------------------------------------------------------- the problem report (design-ui.md section 10)
@@ -1265,8 +1649,10 @@ def send_report(report: str) -> bool:
     return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
 
 
-RUNNABLE = {"import", "reuse_from", "fixes", "prompt", "save", "check", "audio"}
-STEP_OF = {"import": 1, "reuse_from": 1, "fixes": 1, "prompt": 2, "save": 3, "check": 3, "audio": 4}
+RUNNABLE = {"import", "reuse_from", "fixes", "prompt", "save", "check", "audio", "lesson_read", "ideas_check"}
+# a Lesson prep podcast's steps on the page: 1 the files, 5 the ideas (shown second), 2 the script, 3 improve, 4 the audio
+STEP_OF = {"import": 1, "reuse_from": 1, "fixes": 1, "prompt": 2, "save": 3, "check": 3, "audio": 4, "lesson_read": 1,
+           "ideas_check": 5}
 
 
 def tools(name: str, *args) -> list[str]:
@@ -1279,16 +1665,42 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
     s = store.load()
     app.next_where = {"step": STEP_OF[action], "work": w.name}
     prompt = tools("run_pipeline.py", "prompt", "--work", w, "--language", s["podcast_lang"])
+    kind = meta(w).get("kind") or "single"
+    if kind == "new":   # the mode is picked first
+        raise ValueError("nokind")
+    if kind == "lesson" and action in ("import", "reuse_from", "fixes", "prompt"):
+        raise ValueError("lesson")   # a lesson's files are read by lesson_read
+    if action in ("lesson_read", "ideas_check") and kind != "lesson":
+        raise ValueError("notlesson")
+    def check_cmd() -> list[str]:
+        """The script's check: flow.py check-dialogue, multi.py check (a lesson), flow.py check-summary (a summary)."""
+        if kind == "lesson":
+            return tools("multi.py", "check", w, "--stage", "dialogue", "--file", app.dialogue_file(w))
+        if kind == "summary":   # a copy without the [src: Pn] marks; the default --max-share 0.12 (flow-step6-summary.md)
+            return tools("flow.py", "check-summary", w, "--file", summary_check_copy(app.dialogue_file(w)))
+        return tools("flow.py", "check-dialogue", w)
     def record_check(job: "Job") -> None:
         """The check's findings go in the podcast's notes. The check exits 1 when it finds must-fix items: that is its
         result, not a failure, so the job counts as done (reported twice, 2026-12-23: the page said "Something went wrong
         while checking the script" over a list of findings). A crash (a Python traceback) stays a failure."""
         check = parse_check(job.lines)
+        if kind == "summary":   # a summary is read: what only matters for the ear is a suggestion at most; the source marks
+            check["items"] += source_findings(w, _read(app.dialogue_file(w)))
+            reading_levels(check)
         mark_repeats(check, meta(w).get("check"))   # findings still there after the chat's last fix (the loop, 2026-12-23)
         set_meta(w, check={**check, "script_mtime": app.dialogue_file(w).stat().st_mtime})
-        if job.code == 1 and not any(line.startswith("Traceback (most recent call last)") for line in job.lines):
+        crashed = any(line.startswith("Traceback (most recent call last)") for line in job.lines)
+        if job.code == 1 and not crashed:
             job.code = 0
+        if kind == "summary" and job.code == 0 and not crashed and not check["errors"]:
+            summary_finish(app, w)   # nothing must be fixed: the summary is ready to read, and copied out
     record_check.always = True   # the check exits 1 when it finds errors: record them anyway
+    if action == "lesson_read":
+        return lesson_read(app, w, b, s["podcast_lang"])
+    if action == "ideas_check":
+        return ideas_check(app, w, s["podcast_lang"])
+    if action == "save" and kind == "summary":
+        return summary_save(app, w, b, check_cmd, record_check)   # the check's copy is made from the saved summary
     if action == "reuse_from":   # this upload is a file read before: take that podcast's processed article
         source = b.get("source", "")
         if source.startswith(LIBRARY + "/"):   # a deleted podcast's read article: only a folder right in the library
@@ -1368,10 +1780,13 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         if meta(w).get("sample"):   # a new script: the old sample doesn't fit it any more
             (w / "audio_dialogue" / "sample.mp3").unlink(missing_ok=True)
             set_meta(w, sample=None, sample_script=None)
-        return app.start("Checking the script", tools("flow.py", "check-dialogue", w), w, then=record_check)
+        return app.start("Checking the script", check_cmd(), w, then=record_check)
     if action == "check":
-        return app.start("Checking the script", tools("flow.py", "check-dialogue", w), w, then=record_check)
+        return app.start("Checking the summary" if kind == "summary" else "Checking the script", check_cmd(), w,
+                         then=record_check)
     if action == "audio":
+        if kind == "summary":   # a written summary (the author, 2026-12-23): read in the app, never made into audio
+            raise ValueError("noaudio")
         if not store.keys():
             raise ValueError("nokey")
         args = ["dialogue", "--work", w, "--language", s["podcast_lang"], "--voice-a", s["voice_a"], "--voice-b", s["voice_b"]]
@@ -1385,6 +1800,7 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
                 args += ["--sections", plan["sections"]]
         if b.get("listen_check"):
             args.append("--check")
+        cmd = tools("run_pipeline.py", *args)   # a lesson too: run_pipeline.py renders a class folder's multi.json dialogue
 
         def finish(job, w=w, sample=bool(b.get("sections")), part=part):
             made = w / "audio_dialogue" / f"{app.dialogue_file(w).stem}_gemini.mp3"
@@ -1425,7 +1841,7 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         # marked while it runs: if the app closes before it ends, the next start makes it again from the cache (S5)
         set_meta(w, audio_job={"session": app.session, "body": {k: b[k] for k in ("sections", "listen_check", "fit") if b.get(k)}})
         try:
-            job = app.start("Making the audio", tools("run_pipeline.py", *args), w, then=finish)
+            job = app.start("Making the audio", cmd, w, then=finish)
         except RuntimeError:
             set_meta(w, audio_job=None)
             raise
@@ -1433,6 +1849,116 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
             job.eta_info = {"requests": eta["requests"], "after": after_seconds(eta["minutes"], bool(b.get("listen_check")))}
         return job
     raise LookupError(f"unknown action {action}")
+
+
+def lesson_read(app: "App", w: Path, b: dict, lang: str) -> "Job":
+    """A Lesson prep podcast's files -> run_pipeline.py import-multi (docs/D1..D4, multi.json), then prompt-multi --stage
+    ideas (the ideas prompt(s) for the chat). import-multi refuses files inside the class folder, so the files go to
+    OUTPUT/.staging/<podcast> first (removed after). A Hebrew PDF or a scan is read by pdf_text_layer.py first (OCR, as the
+    single-file flow does), and its text is what import-multi reads. B: names (how the hosts call each document), topic,
+    langs ({file: "he" | "en"}, a PDF's language)."""
+    files = uploads(w)
+    if not 2 <= len(files) <= MAX_FILES:
+        raise ValueError("count")
+    if has_script(w):   # the script cites the documents' paragraphs: reading them again could renumber them
+        raise ValueError("locked")
+    if app.current and app.current.ended is None:   # before anything is moved: a refused read changes nothing
+        raise RuntimeError(f"busy: {app.current.title} is still running")
+    given = [str(x or "").strip()[:60] for x in (b.get("names") or [])]
+    names = [given[i] if i < len(given) and given[i] else Path(n).stem for i, n in enumerate(files)]
+    course, lesson = str(b.get("course") or "").strip()[:80], str(b.get("lesson") or "").strip()[:120]
+    topic = lesson_topic(course, lesson)
+    langs = b.get("langs") if isinstance(b.get("langs"), dict) else {}
+    set_meta(w, lesson_names=names, lesson_name=lesson or None, **({"course": course} if course else {}))
+    stage = app.output() / STAGING / w.name
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir(parents=True)
+    ocr, srcs = [], []
+    for k, n in enumerate(files, 1):
+        up = w / "_upload" / n
+        info = pdf_info(up) if up.suffix.lower() == ".pdf" else None
+        hebrew = bool(info) and langs.get(n, "he" if info.get("hebrew_text") else "en") == "he"
+        if info and (hebrew or info.get("scan")):
+            txt = stage / f"D{k}.txt"
+            ocr.append(tools("pdf_text_layer.py", up, "--out", txt, "--lang", HE_OCR[0] if hebrew else "eng", "--repair"))
+            srcs.append(txt)
+        else:
+            srcs.append(stage / f"D{k}{up.suffix.lower()}")
+            shutil.copy2(up, srcs[-1])
+    for f in [*(w / "dialogue").glob("ideas_prompt*.md"), w / "dialogue" / "prompt.md"] if (w / "dialogue").is_dir() else []:
+        f.unlink(missing_ok=True)   # made again: the ideas prompts for what still lacks ideas; the script's prompt after them
+    def tidy(job: "Job") -> None:
+        shutil.rmtree(stage, ignore_errors=True)
+    tidy.always = True
+    steps = [*ocr, tools("run_pipeline.py", "import-multi", *srcs, "--work", w, *[x for nm in names for x in ("--name", nm)],
+                         "--topic", topic),
+             tools("run_pipeline.py", "prompt-multi", "--work", w, "--stage", "ideas", "--language", lang)]
+    return app.start("Reading the lesson files", steps[0], w, extra=[*steps[1:-1], (steps[-1], tidy)])
+
+
+def ideas_check(app: "App", w: Path, lang: str) -> "Job":
+    """multi.py check --stage ideas: the chat's ideas answers (ideas/*.txt) are split into each document's step-2 files and
+    checked. The findings go in the podcast's notes; when nothing must be fixed, the script's prompt is made at once
+    (prompt-multi --stage dialogue). Findings are the check's result, not a failure (as record_check)."""
+    def record(job: "Job") -> None:
+        crashed = any(line.startswith("Traceback (most recent call last)") for line in job.lines)
+        check = parse_check(job.lines)
+        mark_repeats(check, meta(w).get("ideas_check"))
+        set_meta(w, ideas_check={**check, "stamp": ideas_stamp(w)})
+        if job.code == 0 and not check["errors"]:
+            m = meta(w)
+            job.chain(tools("run_pipeline.py", "prompt-multi", "--work", w, "--stage", "dialogue", "--language", lang,
+                            "--topic", lesson_topic(m.get("course") or "", m.get("lesson_name") or "")))
+        elif job.code == 1 and not crashed:
+            job.code = 0
+    record.always = True
+    return app.start("Checking the ideas", tools("multi.py", "check", w, "--stage", "ideas"), w, then=record)
+
+
+def ideas_save(app: "App", w: Path, b: dict):
+    """A lesson's ideas answer from the chat -> ideas/<answer> (ideas.txt, or D1.txt... when each document had its own
+    prompt). Once every prompt's answer is saved, the ideas are checked (a job); until then -> None."""
+    answer = str(b.get("answer") or "")
+    info = lesson_info(w)
+    if not IDEAS_ANSWER.fullmatch(answer) or answer not in [p["answer"] for p in info["prompts"]]:
+        raise ValueError("answer")
+    text = FENCE.sub("", b.get("text") or "").strip("\n") + "\n"
+    if not IDEA_RECORD.search(text):
+        raise ValueError("noideas")
+    (w / "ideas").mkdir(exist_ok=True)
+    (w / "ideas" / answer).write_text(text, encoding="utf-8")
+    if all((w / "ideas" / p["answer"]).is_file() for p in info["prompts"]):
+        return app.run_action(w, "ideas_check", {})
+    return None
+
+
+def summary_save(app: "App", w: Path, b: dict, check_cmd, record_check) -> "Job":
+    """A Summary podcast's answer from the chat: its "TITLE:" line names the podcast, the summary (with its [src: Pn]
+    marks) goes to summary/summary_he.txt (summary_ar.txt, summary.txt); then flow.py check-summary. A summary saved
+    again is not finished until it is checked again."""
+    f = app.dialogue_file(w)
+    title, text = split_title(b.get("text") or "")
+    summ = FENCE.sub("", text).strip("\n") + "\n"
+    if len(summ.strip()) < 20:
+        raise ValueError("empty")
+    if not any(SUMMARY_TAG.match(x) for x in summ.splitlines()):
+        raise ValueError("nosections")
+    m = meta(w)
+    old = _read(f) if f.is_file() else None
+    rounds = (m.get("rounds") or 0) + 1 if old is not None and (m.get("check") or {}).get("items") else 0
+    if old is not None and " ".join(old.split()) == " ".join(summ.split()):
+        set_meta(w, rounds=rounds)
+        raise ValueError("same")
+    if title:
+        set_meta(w, title=title)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    if f.is_file():
+        shutil.copy2(f, f.with_suffix(".txt.bak"))
+    f.write_text(summ, encoding="utf-8")
+    if m.get("final"):   # the finished text belonged to the summary before: made again once this one is checked
+        (w / m["final"]).unlink(missing_ok=True)
+    set_meta(w, anyway=None, rounds=rounds, final=None)
+    return app.start("Checking the summary", check_cmd(), w, then=record_check)
 
 
 def copy_out(w: Path, final: str) -> None:
@@ -1506,7 +2032,8 @@ def review_kind(w: Path) -> str | None:
 
 def has_script(w: Path) -> bool:
     """A script cites the paragraphs by number: reading the text again could renumber them, so fixes wait for a new podcast."""
-    return any(f.stat().st_size > 0 for f in (w / "dialogue").glob("dialogue*.txt")) if (w / "dialogue").is_dir() else False
+    return any(f.stat().st_size > 0 for f in [*(w / "dialogue").glob("dialogue*.txt"),   # a Summary podcast's summary too
+                                               *(w / "summary").glob("summary*.txt")] if f.is_file())
 
 
 def _read(f: Path) -> str:
@@ -1860,6 +2387,31 @@ def make_handler(app: App):
                 self.end_headers()
                 self.wfile.write(data)
                 return
+            m = re.fullmatch(r"/api/work/([^/]+)/(ideas_prompt|summary)\.txt", p)
+            if m:   # the modes: a lesson's ideas prompt (?file=), a summary's reading text, as a file to save
+                if not app.token_ok(q.get("t", [""])[0]):
+                    return self.send(403, {"error": "token"})
+                w = app.work(urllib.parse.unquote(m.group(1)))
+                if m.group(2) == "summary":
+                    f = app.dialogue_file(w)
+                    text = reading_text(w, _read(f), store.load()["podcast_lang"], meta(w).get("title")) if f.is_file() else ""
+                    fname = f"{safe_filename(meta(w).get('title') or w.name, 'summary')}.txt"
+                else:
+                    fname = q.get("file", [""])[0]
+                    text = _read(w / "dialogue" / fname) if IDEAS_PROMPT.fullmatch(fname) else ""
+                    fname = f"{safe_filename(meta(w).get('title') or w.name, 'lesson')} - {Path(fname).stem}.txt"
+                if not text:
+                    return self.send(404, {"error": "nothing yet"})
+                data = text.encode("utf-8-sig")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Disposition", "attachment; filename=\"text.txt\"; filename*=UTF-8''"
+                                 + urllib.parse.quote(fname))
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             m = re.fullmatch(r"/api/work/([^/]+)/page/(\d{1,4})\.png", p)
             if m:   # a page's picture for the review screen (<img>: the token in the address)
                 if not app.token_ok(q.get("t", [""])[0]):
@@ -1934,11 +2486,21 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/work/([^/]+)/review", p)
                 if m:
                     return self.send(200, review_data(app.work(urllib.parse.unquote(m.group(1)))))
+                m = re.fullmatch(r"/api/work/([^/]+)/ideas_prompt", p)
+                if m:   # a lesson's ideas prompt (?file=ideas_prompt.md or ideas_prompt_D2.md)
+                    w = app.work(urllib.parse.unquote(m.group(1)))
+                    fname = q.get("file", [""])[0]
+                    return self.send(200, {"text": _read(w / "dialogue" / fname) if IDEAS_PROMPT.fullmatch(fname) else ""})
                 m = re.fullmatch(r"/api/work/([^/]+)/improve", p)
                 if m:
                     w = app.work(urllib.parse.unquote(m.group(1)))
-                    check = app.summary(w).get("check") or {}
-                    return self.send(200, {"text": improvement_request(check, store.load()["podcast_lang"]) if check else ""})
+                    kind = meta(w).get("kind") or "single"
+                    if q.get("stage", [""])[0] == "ideas":   # a lesson's ideas check
+                        check, kind = lesson_info(w)["check"] or {}, "ideas"
+                    else:
+                        check = app.summary(w).get("check") or {}
+                    kind = kind if kind in ("lesson", "summary", "ideas") else "single"
+                    return self.send(200, {"text": improvement_request(check, store.load()["podcast_lang"], kind) if check else ""})
                 m = re.fullmatch(r"/api/job/(\w+)", p)
                 if m:
                     job = app.jobs.get(m.group(1))
@@ -2085,6 +2647,8 @@ def make_handler(app: App):
             name = urllib.parse.unquote(self.headers.get("X-Filename", "lesson.txt"))
             if Path(name).suffix.lower() not in SOURCE_KINDS:
                 return self.send(400, {"error": "Use a .pdf, .docx, .pptx or .txt file"})
+            if beta_features():   # the modes: 1-4 files first, then the mode
+                return self.upload_beta(name)
             base = slug(name)
             w = app.output() / base
             k = 2
@@ -2108,6 +2672,47 @@ def make_handler(app: App):
             app.advance(w)   # quick mode reads the file at once
             return self.send(200, app.detail(w))
 
+        def upload_beta(self, name: str):
+            """The modes (beta): a new podcast starts with its first file, the mode not picked yet (kind "new": nothing is
+            read until it is); X-Work adds a file to such a podcast, up to MAX_FILES."""
+            left = int(self.headers.get("Content-Length") or 0)
+            target = urllib.parse.unquote(self.headers.get("X-Work", ""))
+            if target:
+                try:
+                    w = app.work(target)
+                except LookupError:
+                    self.rfile.read(left)
+                    raise
+                if meta(w).get("kind") != "new" or len(uploads(w)) >= MAX_FILES:
+                    self.rfile.read(left)
+                    return self.send(400, {"error": "full" if meta(w).get("kind") == "new" else "nokind"})
+            else:
+                base, k = slug(name), 2
+                w = app.output() / base
+                while w.exists():
+                    w = app.output() / f"{base}-{k}"
+                    k += 1
+            (w / "_upload").mkdir(parents=True, exist_ok=True)
+            dest, k = w / "_upload" / Path(name).name, 2
+            while dest.exists():   # the same name twice: "name (2).pdf"
+                dest = w / "_upload" / f"{Path(name).stem} ({k}){Path(name).suffix}"
+                k += 1
+            h = hashlib.sha256()
+            with dest.open("wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    h.update(chunk)
+                    left -= len(chunk)
+            if target:
+                set_meta(w, files=[*(n for n in (meta(w).get("files") or []) if n != dest.name), dest.name])
+            else:
+                set_meta(w, source_sha256=h.hexdigest(), source_name=dest.name, files=[dest.name], kind="new",
+                         mode="quick" if store.load()["quick_mode"] else "detailed")   # quick mode: once "single" is picked
+            return self.send(200, app.detail(w))
+
         def work_action(self, w: Path, action: str, b: dict):
             if action in RUNNABLE:   # the same steps quick mode starts by itself (App.run_action)
                 set_meta(w, quick_failed=None)   # the user acted: quick mode may go on
@@ -2129,8 +2734,37 @@ def make_handler(app: App):
                 return self.send(200, {"text": text, "issue_url": url, "can_send": can_send_report()})
             if action == "anyway":   # make the podcast although the check found must-fix items (after ROUND_LIMIT rounds)
                 set_meta(w, anyway=True, quick_failed=None)
+                if meta(w).get("kind") == "summary":   # a summary used as it is: ready to read, and copied out
+                    summary_finish(app, w)
                 app.advance(w)
                 return self.send(200, {"ok": True})
+            if action == "kind":   # the modes (beta): the mode of a new podcast, picked after its files are added
+                k, n = b.get("kind"), len(uploads(w))
+                if meta(w).get("kind") != "new" or k not in KINDS:
+                    return self.send(400, {"error": "kind"})
+                if (k == "lesson" and not 2 <= n <= MAX_FILES) or (k != "lesson" and n != 1):
+                    return self.send(400, {"error": "count"})
+                set_meta(w, kind=k, **({} if k == "single" else {"mode": "detailed"}))   # quick mode: the single-file flow's
+                if k == "single":
+                    app.advance(w)   # quick mode reads the file at once, as a podcast made before the modes
+                return self.send(200, app.detail(w))
+            if action == "unupload":   # a file added by mistake, before the mode is picked
+                files = uploads(w)
+                fname = str(b.get("file") or "")
+                if meta(w).get("kind") != "new" or fname not in files:
+                    return self.send(400, {"error": "file"})
+                if len(files) == 1:
+                    return self.send(400, {"error": "last"})
+                (w / "_upload" / fname).unlink()
+                rest = [x for x in files if x != fname]
+                set_meta(w, files=rest, source_name=rest[0], source_sha256=None)   # upload_hash() works it out again
+                return self.send(200, app.detail(w))
+            if action == "ideas_save":   # a lesson's ideas answer; checked once every prompt's answer is in
+                try:
+                    job = ideas_save(app, w, b)
+                except ValueError as e:
+                    return self.send(400, {"error": str(e)})
+                return self.send(200, job.state() if job else {"saved": True})
             if action == "organise":   # a course and tags, for the podcasts page
                 tags = [x.strip() for x in str(b.get("tags", "")).split(",") if x.strip()][:12]
                 set_meta(w, course=(b.get("course") or "").strip()[:80] or None, tags=tags)
@@ -2150,7 +2784,7 @@ def make_handler(app: App):
                     return self.send(400, {"error": "empty"})
                 m0 = meta(w)
                 if m0.get("final") and (w / m0["final"]).is_file():
-                    new = safe_filename(title, w.name) + ".mp3"
+                    new = safe_filename(title, w.name) + (Path(m0["final"]).suffix or ".mp3")   # .txt: a written summary
                     if new != m0["final"]:
                         (w / m0["final"]).replace(w / new)
                         set_meta(w, final=new)
@@ -2192,6 +2826,7 @@ def make_handler(app: App):
                     copy_article(w, lib)
                     set_meta(lib, source_sha256=m0.get("source_sha256") or upload_hash(w), title=m0.get("title"),
                              source_name=m0.get("source_name"), deleted_from=w.name)
+                shutil.rmtree(app.output() / STAGING / w.name, ignore_errors=True)   # a lesson's files left from a failed read
                 to_bin(app.output(), w, "podcast")
                 return self.send(200, {"ok": True})
             if action == "another":   # a new podcast from the same article: its text is not read again
@@ -2200,12 +2835,24 @@ def make_handler(app: App):
                 while new is None or new.exists():
                     new = app.output() / f"{base}-{k}"
                     k += 1
+                m0 = meta(w)
+                if m0.get("kind") == "new":
+                    return self.send(400, {"error": "nokind"})
                 new.mkdir()
                 copy_article(w, new)
-                set_meta(new, reused_from=w.name, source_sha256=meta(w).get("source_sha256"),
-                         mode=meta(w).get("mode") or "detailed")   # the new podcast keeps its parent's mode
-                job = app.start("Making the prompt", tools("run_pipeline.py", "prompt", "--work", new, "--language",
-                                                           s["podcast_lang"]), new)
+                set_meta(new, reused_from=w.name, source_sha256=m0.get("source_sha256"),
+                         mode=m0.get("mode") or "detailed")   # the new podcast keeps its parent's mode
+                kept = {k: m0[k] for k in ("kind", "files", "lesson_names", "lesson_name", "ideas_check") if m0.get(k)}
+                if m0.get("kind") == "lesson" and m0.get("course"):
+                    kept["course"] = m0["course"]
+                if kept:   # the modes: the same mode; a lesson keeps its documents, names and checked ideas
+                    set_meta(new, **kept)
+                if m0.get("kind") == "lesson":   # its ideas are kept: the script's prompt at once
+                    cmd = tools("run_pipeline.py", "prompt-multi", "--work", new, "--stage", "dialogue", "--language",
+                                s["podcast_lang"], "--topic", lesson_topic(m0.get("course") or "", m0.get("lesson_name") or ""))
+                else:
+                    cmd = tools("run_pipeline.py", "prompt", "--work", new, "--language", s["podcast_lang"])
+                job = app.start("Making the prompt", cmd, new)
                 return self.send(200, {**job.state(), "work": new.name})
             return self.send(404, {"error": f"unknown action {action}"})
 

@@ -293,3 +293,24 @@ table.fixes td.arrow { color: var(--muted); width: 1em; }
 table.fixes input { width: 100%; box-sizing: border-box; }
 .found { color: var(--ok); }
 .notfound { color: var(--warn); }
+
+/* ---- the modes (beta): the three tiles of a new podcast, a lesson's files and ideas, a summary to read */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 10px 0 20px; }
+.tile { display: grid; gap: 6px; align-content: start; text-align: start; padding: 14px 16px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
+.tile .tilehead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 16px; }
+.tile.suggest { border: 2px solid var(--ok); background: var(--ok-soft); }
+.tile.off { opacity: .55; cursor: not-allowed; filter: grayscale(1); }
+.tile.off:hover { border-color: var(--line); }
+.tile .why { display: none; color: var(--warn); }
+.tile.off:hover .why, .tile.off:focus .why { display: block; }
+.pill.kind { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.filelist { margin: 4px 0 10px; padding-inline-start: 22px; }
+.filelist li { margin: 4px 0; }
+.docrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.docrow .docname { flex: 1; min-width: 180px; }
+.doclist { margin: 4px 0 8px; padding-inline-start: 20px; }
+.ideabox { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.reading { white-space: pre-wrap; unicode-bidi: plaintext; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 16px; line-height: 1.75; font-size: 15.5px; max-height: 70vh; overflow: auto; margin: 8px 0 10px; }
+.reading .addnote { color: var(--muted); font-style: italic; }   /* an explanation added by Podcaster, not the source's */
