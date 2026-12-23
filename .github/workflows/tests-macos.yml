@@ -1,0 +1,37 @@
+# The tests on macOS (decisions.md: a Mac version, stage 1 "runs from the code"; README "Run it on a Mac"). Builds and publishes
+# nothing: the Windows app is built by app-build.yml. Runs on GitHub's Mac (Apple silicon) with the same pinned packages.
+name: tests-macos
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["app/**", "tools/**", "skills/**", "tests/**", ".github/workflows/tests-macos.yml"]
+  push:
+    branches: [main, beta]
+    paths: ["app/**", "tools/**", "skills/**", "tests/**", ".github/workflows/tests-macos.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Packages (pinned as in the Windows build; velopack is the Windows installer's updater, not used on a Mac)
+        run: |
+          grep -v '^velopack' app/requirements-app.txt > "$RUNNER_TEMP/requirements-mac.txt"
+          python -m pip install --no-deps -r "$RUNNER_TEMP/requirements-mac.txt"
+          python -m pip install uv==0.13.9   # the tools start their helpers with `uv run`, as from a terminal
+
+      - name: Tests (the Keychain ones use a test name, never real keys)
+        run: python -m unittest discover tests
+
+      - name: The launcher starts the self-check
+        run: app/launchers/Podcaster.command --doctor || true   # informational: no Tesseract on this machine

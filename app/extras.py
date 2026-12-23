@@ -5,7 +5,7 @@
     python app/extras.py find                      take files already on this PC (~/StudyAudio/engines, the author's layout)
 
 Each file is pinned to the version the tools use today (requirements.md, downloads.md) by URL, size and SHA-256. Files live
-in %LOCALAPPDATA%\\Podcaster\\extras (outside the app folder, so updates never remove them). extras.json there records where
+in %LOCALAPPDATA%\\Podcaster\\extras (a Mac: ~/Library/Application Support/Podcaster/extras; outside the app folder, so updates never remove them). extras.json there records where
 each extra is; app/server.py turns that into the environment variables the tools already read: AUDIOCPP_CLI, CANARY_MODEL,
 CRISPERWHISPER_MODEL (tools/render_gemini.py).
 Progress lines (for the app): "PROGRESS <id> <done bytes> <total bytes>", then "DONE <id>" or "ERROR <id> <message>".
@@ -31,7 +31,8 @@ EXTRAS = {
         "files": [{"url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.6/audio-v0.9.6-bin-windows-x64-vulkan.zip",
                    "size": 87148788, "sha256": "94c6e1df6d98176eb5f0e3ad6c16e419f548bce3c65ccd8da97abf4c3966a7aa",
                    "unzip": True}],
-        "licence": "Apache-2.0", "env": "AUDIOCPP_CLI", "target": "audiocpp_cli.exe",
+        "licence": "Apache-2.0", "env": "AUDIOCPP_CLI", "target": "audiocpp_cli.exe" if sys.platform == "win32" else "audiocpp_cli",
+        "systems": ["win32"],   # the pinned download is the Windows x64 build: on a Mac, only files already there ("find")
     },
     "crisperwhisper": {
         "name": "CrisperWhisper 2.0 (q8_0): per-turn loudness and the Hebrew listening check", "needs": ["audiocpp"],
@@ -56,7 +57,17 @@ EXISTING = {"audiocpp": "~/StudyAudio/engines/audiocpp/vulkan", "crisperwhisper"
 
 
 def base_dir() -> Path:
-    return Path(os.environ.get("PODCASTER_EXTRAS_DIR") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Podcaster" / "extras")
+    if os.environ.get("PODCASTER_EXTRAS_DIR"):
+        return Path(os.environ["PODCASTER_EXTRAS_DIR"])
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Podcaster" / "extras"
+    return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Podcaster" / "extras"
+
+
+def available(xid: str) -> bool:
+    """Can this system download XID (and what it needs)? The audio.cpp download is a Windows build."""
+    x = EXTRAS[xid]
+    return sys.platform in x.get("systems", [sys.platform]) and all(available(n) for n in x["needs"])
 
 
 def record() -> dict:
@@ -88,7 +99,7 @@ def env_vars() -> dict[str, str]:
 def status() -> list[dict]:
     rec, env = record(), env_vars()
     return [{"id": xid, "name": x["name"], "size": sum(f["size"] for f in x["files"]), "licence": x["licence"],
-             "licence_url": x.get("licence_url"), "needs": x["needs"], "installed": x["env"] in env,
+             "licence_url": x.get("licence_url"), "needs": x["needs"], "installed": x["env"] in env, "available": available(xid),
              "path": rec.get(xid)} for xid, x in EXTRAS.items()]
 
 
@@ -134,6 +145,8 @@ def download(url: str, dest: Path, size: int, xid: str, report=print, tries: int
 
 def install(xid: str, report=print) -> Path:
     x = EXTRAS[xid]
+    if not available(xid):
+        raise OSError(f"{xid}: no download for this system yet (Windows only)")
     folder = base_dir() / xid
     folder.mkdir(parents=True, exist_ok=True)
     for f in x["files"]:

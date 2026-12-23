@@ -293,9 +293,10 @@ class Extras(unittest.TestCase):
             os.environ["PODCASTER_EXTRAS_DIR"] = d
             try:
                 (Path(d) / "a").mkdir()
-                (Path(d) / "a" / "audiocpp_cli.exe").write_bytes(b"")
+                cli = extras.EXTRAS["audiocpp"]["target"]   # audiocpp_cli.exe on Windows, audiocpp_cli elsewhere
+                (Path(d) / "a" / cli).write_bytes(b"")
                 extras.save_record({"audiocpp": str(Path(d) / "a"), "canary": str(Path(d) / "gone")})
-                self.assertEqual(extras.env_vars(), {"AUDIOCPP_CLI": str(Path(d) / "a" / "audiocpp_cli.exe")})
+                self.assertEqual(extras.env_vars(), {"AUDIOCPP_CLI": str(Path(d) / "a" / cli)})
                 self.assertEqual([x["id"] for x in extras.status() if x["installed"]], ["audiocpp"])
             finally:
                 del os.environ["PODCASTER_EXTRAS_DIR"]

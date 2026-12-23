@@ -118,7 +118,9 @@ const WORDS = {
     copied_to: "Also copied to:",
     set_phone: "Use from your phone", phone_on: "Turn on", phone_off: "Turn off",
     phone_sub: "On the same Wi-Fi: scan the code with the phone's camera. The phone gets its own link, which stops working when you turn this off or quit Podcaster. Windows may ask once to allow Podcaster on private networks: allow it.",
+    phone_sub_mac: "On the same Wi-Fi: scan the code with the phone's camera. The phone gets its own link, which stops working when you turn this off or quit Podcaster. macOS may ask once whether Python may accept incoming network connections: allow it.",
     nav_bin: "Bin", bin_title: "Bin", bin_sub: "What you deleted. Restore it, or delete it forever (Windows' Recycle Bin still gets it).",
+    bin_sub_mac: "What you deleted. Restore it, or delete it forever (the Mac's Trash still gets it).",
     bin_empty_list: "The bin is empty.", bin_podcast: "Podcast", bin_audio: "Audio of", bin_restore: "Restore", bin_forever: "Delete forever",
     bin_empty: "Empty the bin", bin_confirm: "Delete everything in the bin forever?", bin_restored: "Restored.",
     dl_running: (p) => `Downloading the extra tools${p}`, dl_go_on: "You can go on: the download continues in the background.",
@@ -133,12 +135,13 @@ const WORDS = {
     err_title: (x) => `Something went wrong while ${x.toLowerCase()}.`, err_sub: "A self-check often shows why. If it keeps happening, report it.",
     err_check: "Run the self-check", err_report: "Report the problem", err_details: "Show what happened", err_close: "Close",
     rep_title: "What the report contains", rep_sub: "Only this is sent: what failed, the Windows version, and this PC's processor, memory and graphics. No lesson text, no script, no keys, no file names. Nothing leaves this PC until you press a button below.",
+    rep_sub_mac: "Only this is sent: what failed, the macOS version, and this Mac's processor, memory and graphics. No lesson text, no script, no keys, no file names. Nothing leaves this Mac until you press a button below.",
     rep_attach: (n) => `Also send the article's text and the script (${n} characters), so the author can reproduce the problem. Only to the author, never in a GitHub issue.`,
     shot_add: "📷 Add a screenshot", shot_bad: "That file isn't a picture.", shot_max: "Up to 3 screenshots.",
     shot_hint: "Or paste one (Win+Shift+S, then Ctrl+V). Check it shows nothing private, like a key. Only to the author, never in a GitHub issue.",
     rep_send: "Send to the author", rep_sent: "Sent. Thank you!", rep_not_sent: "It couldn't be sent from here: copy the report instead.",
     rep_copy: "Copy the report", rep_github: "Open a GitHub issue with it", rep_copied: "Copied. Paste it into an email or a message to the author.",
-    set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
+    set_theme: "Theme", theme_system: "Like Windows", theme_system_mac: "Like macOS", theme_light: "Light", theme_dark: "Dark",
     errors_first: "The audio waits for the must-fix items in step 3, or the audio would read mistakes.",
     terms_title: (pair) => `Translate terms? (${pair})`, terms_switch: "Translate terms", terms_save: "Save and go on",
     world_title: "My world (optional)", world_ph: "e.g. nursing, football, Haifa, raising kids", world_add: "Add",
@@ -158,6 +161,7 @@ const WORDS = {
       "Press “Copy” next to the new key, come back here and paste it below."],
     key_video: "Watch how (1 min)", key_open: "Open Google AI Studio", key_paste: "Paste your key here", key_add: "Test and save", key_use: (u, l, p) => `${u} of ${l} requests used today (${p}%)`, key_use_full: "today's requests are used up (100%)", key_use_over: (u, l) => `${u} requests today (over the free ${l}: a paid key?)`, key_use_note: "Counted by Podcaster on this PC: requests made with the same key elsewhere aren't seen. The count starts again at midnight California time, when Google resets the limit.", key_add_more: "Test and save (additional key)", key_next: "Your key is saved. Press Next to go on; a second key is optional.",
     key_ok: "Your key works and is saved on this PC only (Windows Credential Manager).",
+    key_ok_mac: "Your key works and is saved on this Mac only (in the Keychain).",
     key_bad: { invalid: "That key doesn't work: copy it again, whole.", region: "Gemini isn't available in your country for this key.",
       offline: "No internet connection.", other: "The key couldn't be tested" },
     key_second: "A second key adds requests only if it comes from another Google project.", remove: "Remove",
@@ -165,7 +169,8 @@ const WORDS = {
     set_extras: "Extra tools", set_check: "Self-check", run_check: "Run the self-check", rerun_setup: "Run the setup again",
     quit: "Quit Podcaster", quit_done: "Podcaster has stopped. You can close this tab.", saved_settings: "Saved.",
     busy: "Wait for the running job to finish.", failed: "It stopped with an error.", finished: "Done.",
-    folder_docs: "Documents\\Podcaster (recommended)", folder_desk: "Desktop\\Podcaster", folder_other: "Another folder:",
+    folder_docs: "Documents\\Podcaster (recommended)", folder_desk: "Desktop\\Podcaster",
+    folder_docs_mac: "Documents/Podcaster (recommended)", folder_desk_mac: "Desktop/Podcaster", folder_other: "Another folder:",
     // setup
     su_title: "Welcome to Podcaster", su_steps: ["Languages", "Gemini key", "Voices", "Folder", "Extra tools", "Check"],
     su_lang_sub: "Choose the language of the screens and of the podcasts you'll make.",
@@ -174,14 +179,14 @@ const WORDS = {
     su_folder_sub: "Your podcasts, their scripts and audio are kept in this folder.",
     su_extras_sub: "Optional and large. The app works without them; they make the audio more even and can check it by listening.",
     su_extras_find: "Use files already on this PC", su_extras_get: "Download the chosen tools",
-    su_extras_none: "Nothing chosen: you can add them later in Settings.", su_installed: "Installed", su_licence: "Choosing it means you accept its licence:",
+    su_extras_none: "Nothing chosen: you can add them later in Settings.", su_installed: "Installed", su_unavailable: "Windows only for now", su_licence: "Choosing it means you accept its licence:",
     su_check_sub: "A last check that everything works on this PC. It runs these steps:",
     su_check_run: "Run the check", su_total: (s) => `About ${s < 60 ? s + " seconds" : Math.round(s / 60) + " min"} in all.`,
     su_done: "Start using Podcaster", su_failed: "Some steps failed. You can still start, and run the check again from Settings.",
     checks: { python: "Python runs", packages: "The tools' packages load", https: "Secure connections work (for Gemini)",
       ffmpeg: "The audio encoder runs (ffmpeg)", tesseract: "Text recognition is ready (Tesseract: English, Hebrew)",
       ocr: "Reads a test page (OCR)", uv: "The tool launcher works", startup: "Tools start correctly (Hebrew output)",
-      toolrun: "Imports a test lesson", voice: "Makes a test sentence with Windows' own voice",
+      toolrun: "Imports a test lesson", voice: "Makes a test sentence with Windows' own voice", voice_mac: "Makes a test sentence with the Mac's own voice",
       crisperwhisper: "CrisperWhisper hears the test sentence", canary: "Canary hears the test sentence",
       internet: "Reaches Gemini over the internet" },
     net: { offline: "No internet connection. Podcasts are made online, with Gemini: connect to the internet, and this message goes away by itself.",
@@ -357,7 +362,9 @@ const WORDS = {
     copied_to: "הועתק גם אל:",
     set_phone: "שימוש מהטלפון", phone_on: "הפעלה", phone_off: "כיבוי",
     phone_sub: "באותה רשת Wi-Fi: סורקים את הקוד במצלמת הטלפון. הטלפון מקבל קישור משלו, שמפסיק לעבוד כשמכבים את זה או סוגרים את Podcaster. ‏Windows עשוי לשאול פעם אחת אם לאפשר ל-Podcaster רשתות פרטיות: מאשרים.",
+    phone_sub_mac: "באותה רשת Wi-Fi: סורקים את הקוד במצלמת הטלפון. הטלפון מקבל קישור משלו, שמפסיק לעבוד כשמכבים את זה או סוגרים את Podcaster. ‏macOS עשוי לשאול פעם אחת אם לאפשר ל-Python לקבל חיבורי רשת נכנסים: מאשרים.",
     nav_bin: "פח", bin_title: "פח", bin_sub: "מה שמחקת. אפשר לשחזר, או למחוק לצמיתות (וזה עדיין עובר לסל המיחזור של Windows).",
+    bin_sub_mac: "מה שמחקת. אפשר לשחזר, או למחוק לצמיתות (וזה עדיין עובר לפח של ה-Mac).",
     bin_empty_list: "הפח ריק.", bin_podcast: "פודקאסט", bin_audio: "השמע של", bin_restore: "שחזור", bin_forever: "מחיקה לצמיתות",
     bin_empty: "ריקון הפח", bin_confirm: "למחוק לצמיתות את כל מה שבפח?", bin_restored: "שוחזר.",
     dl_running: (p) => `מורידים את הכלים הנוספים${p}`, dl_go_on: "אפשר להמשיך: ההורדה ממשיכה ברקע.",
@@ -372,12 +379,13 @@ const WORDS = {
     err_title: (x) => `משהו השתבש בזמן: ${x}.`, err_sub: "בדיקה עצמית מראה לרוב למה. אם זה חוזר, מדווחים.",
     err_check: "הרצת בדיקה עצמית", err_report: "דיווח על הבעיה", err_details: "מה קרה", err_close: "סגירה",
     rep_title: "מה הדיווח כולל", rep_sub: "רק זה נשלח: מה נכשל, גרסת Windows, והמעבד, הזיכרון והגרפיקה של המחשב. בלי טקסט מהשיעור, בלי התסריט, בלי מפתחות ובלי שמות קבצים. שום דבר לא יוצא מהמחשב עד שלוחצים על כפתור למטה.",
+    rep_sub_mac: "רק זה נשלח: מה נכשל, גרסת macOS, והמעבד, הזיכרון והגרפיקה של ה-Mac. בלי טקסט מהשיעור, בלי התסריט, בלי מפתחות ובלי שמות קבצים. שום דבר לא יוצא מה-Mac עד שלוחצים על כפתור למטה.",
     rep_attach: (n) => `לשלוח גם את טקסט המאמר ואת התסריט (${n} תווים), כדי שאפשר יהיה לשחזר את הבעיה. רק למפתח, אף פעם לא בדיווח ב-GitHub.`,
     shot_add: "📷 הוספת צילום מסך", shot_bad: "הקובץ הזה אינו תמונה.", shot_max: "עד 3 צילומי מסך.",
     shot_hint: "או מדביקים (Win+Shift+S ואז Ctrl+V). כדאי לוודא שלא רואים בו משהו פרטי, כמו מפתח. רק למפתח, אף פעם לא בדיווח ב-GitHub.",
     rep_send: "שליחה למפתח", rep_sent: "נשלח. תודה!", rep_not_sent: "אי אפשר לשלוח מכאן: מעתיקים את הדיווח במקום.",
     rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
-    set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
+    set_theme: "מראה", theme_system: "כמו ב-Windows", theme_system_mac: "כמו ב-macOS", theme_light: "בהיר", theme_dark: "כהה",
     errors_first: "השמע מחכה לתיקון מה שחייב תיקון בשלב 3, אחרת הוא יקריא טעויות.",
     terms_title: (pair) => `לתרגם מונחים? (${pair})`, terms_switch: "תרגום מונחים", terms_save: "שמירה והמשך",
     world_title: "העולם שלי (רשות)", world_ph: "למשל: סיעוד, כדורגל, חיפה, הורות", world_add: "הוספה",
@@ -396,6 +404,7 @@ const WORDS = {
       "לוחצים \"Copy\" ליד המפתח החדש, חוזרים לכאן ומדביקים למטה."],
     key_video: "סרטון קצר: איך עושים את זה", key_open: "פתיחת Google AI Studio", key_paste: "כאן מדביקים את המפתח", key_add: "בדיקה ושמירה", key_use: (u, l, p) => `נוצלו היום ${u} מתוך ${l} בקשות (${p}%)`, key_use_full: "הבקשות של היום נוצלו (100%)", key_use_over: (u, l) => `${u} בקשות היום (יותר מ-${l} החינמיות: מפתח בתשלום?)`, key_use_note: "נספר על ידי Podcaster במחשב הזה: בקשות שנשלחו עם אותו מפתח ממקום אחר לא נספרות. הספירה מתחילה מחדש בחצות לפי שעון קליפורניה, כש-Google מאפס את המכסה.", key_add_more: "בדיקה ושמירה (מפתח נוסף)", key_next: "המפתח נשמר. לחצו על \"הבא\" כדי להמשיך; מפתח שני הוא רשות.",
     key_ok: "המפתח עובד ונשמר רק במחשב הזה (מנהל האישורים של Windows).",
+    key_ok_mac: "המפתח עובד ונשמר רק ב-Mac הזה (במחזיק המפתחות, Keychain).",
     key_bad: { invalid: "המפתח הזה לא עובד: מעתיקים אותו שוב, בשלמותו.", region: "Gemini לא זמין במדינה שלך עם המפתח הזה.",
       offline: "אין חיבור לאינטרנט.", other: "לא הצלחנו לבדוק את המפתח" },
     key_second: "מפתח שני מוסיף בקשות רק אם הוא מפרויקט Google אחר.", remove: "הסרה",
@@ -403,7 +412,8 @@ const WORDS = {
     set_extras: "כלים נוספים", set_check: "בדיקה עצמית", run_check: "הרצת בדיקה עצמית", rerun_setup: "הרצת ההגדרה הראשונית מחדש",
     quit: "יציאה מ-Podcaster", quit_done: "Podcaster נעצר. אפשר לסגור את הלשונית.", saved_settings: "נשמר.",
     busy: "מחכים שהמשימה הנוכחית תסתיים.", failed: "נעצר עם שגיאה.", finished: "הסתיים.",
-    folder_docs: "מסמכים\\Podcaster (מומלץ)", folder_desk: "שולחן העבודה\\Podcaster", folder_other: "תיקייה אחרת:",
+    folder_docs: "מסמכים\\Podcaster (מומלץ)", folder_desk: "שולחן העבודה\\Podcaster",
+    folder_docs_mac: "מסמכים/Podcaster (מומלץ)", folder_desk_mac: "שולחן העבודה/Podcaster", folder_other: "תיקייה אחרת:",
     su_title: "ברוכים הבאים ל-Podcaster", su_steps: ["שפות", "מפתח Gemini", "קולות", "תיקייה", "כלים נוספים", "בדיקה"],
     su_lang_sub: "בוחרים את שפת הממשק ואת שפת הפודקאסטים שתפיקו.",
     su_key_sub: "הקולות מגיעים מ-Gemini של Google. כל אחד משתמש במפתח חינמי משלו.",
@@ -411,14 +421,14 @@ const WORDS = {
     su_folder_sub: "הפודקאסטים, התסריטים והשמע נשמרים בתיקייה הזו.",
     su_extras_sub: "רשות, וגדולים. האפליקציה עובדת גם בלעדיהם; הם הופכים את השמע לאחיד יותר ויכולים לבדוק אותו בהאזנה.",
     su_extras_find: "שימוש בקבצים שכבר במחשב", su_extras_get: "הורדת הכלים שנבחרו",
-    su_extras_none: "לא נבחר דבר: אפשר להוסיף אותם אחר כך בהגדרות.", su_installed: "מותקן", su_licence: "בחירה בו היא הסכמה לרישיון שלו:",
+    su_extras_none: "לא נבחר דבר: אפשר להוסיף אותם אחר כך בהגדרות.", su_installed: "מותקן", su_unavailable: "בינתיים רק ב-Windows", su_licence: "בחירה בו היא הסכמה לרישיון שלו:",
     su_check_sub: "בדיקה אחרונה שהכול עובד במחשב הזה. אלה השלבים שלה:",
     su_check_run: "הרצת הבדיקה", su_total: (s) => `בסך הכול ${s < 60 ? "בערך " + s + " שניות" : "בערך " + Math.round(s / 60) + " דקות"}.`,
     su_done: "מתחילים לעבוד", su_failed: "חלק מהשלבים נכשלו. אפשר להתחיל בכל זאת, ולהריץ את הבדיקה שוב מההגדרות.",
     checks: { python: "Python פועל", packages: "החבילות של הכלים נטענות", https: "חיבור מאובטח עובד (בשביל Gemini)",
       ffmpeg: "מקודד השמע פועל (ffmpeg)", tesseract: "זיהוי טקסט מוכן (Tesseract: אנגלית, עברית)",
       ocr: "קורא עמוד ניסיון (OCR)", uv: "מפעיל הכלים עובד", startup: "הכלים עולים כמו שצריך (פלט בעברית)",
-      toolrun: "מייבא שיעור ניסיון", voice: "מפיק משפט ניסיון בקול של Windows",
+      toolrun: "מייבא שיעור ניסיון", voice: "מפיק משפט ניסיון בקול של Windows", voice_mac: "מפיק משפט ניסיון בקול של ה-Mac",
       crisperwhisper: "CrisperWhisper שומע את משפט הניסיון", canary: "Canary שומע את משפט הניסיון",
       internet: "מגיע ל-Gemini דרך האינטרנט" },
     net: { offline: "אין חיבור לאינטרנט. הפודקאסטים נוצרים ברשת, בעזרת Gemini: מתחברים לאינטרנט, וההודעה תיעלם מעצמה.",
@@ -599,7 +609,9 @@ const WORDS = {
     copied_to: "نُسخ أيضًا إلى:",
     set_phone: "الاستخدام من الهاتف", phone_on: "تشغيل", phone_off: "إيقاف",
     phone_sub: "على شبكة Wi-Fi نفسها: امسح الرمز بكاميرا الهاتف. يحصل الهاتف على رابط خاص به يتوقف عن العمل عند إيقاف هذا الخيار أو إنهاء Podcaster. قد يسأل Windows مرة واحدة عن السماح لـ Podcaster على الشبكات الخاصة: اسمح بذلك.",
+    phone_sub_mac: "على شبكة Wi-Fi نفسها: امسح الرمز بكاميرا الهاتف. يحصل الهاتف على رابط خاص به يتوقف عن العمل عند إيقاف هذا الخيار أو إنهاء Podcaster. قد يسأل macOS مرة واحدة عن السماح لـ Python بقبول اتصالات الشبكة الواردة: اسمح بذلك.",
     nav_bin: "السلة", bin_title: "السلة", bin_sub: "ما حذفته. استعده، أو احذفه نهائيًا (ويصل مع ذلك إلى سلة محذوفات Windows).",
+    bin_sub_mac: "ما حذفته. استعده، أو احذفه نهائيًا (ويصل مع ذلك إلى سلة المهملات في Mac).",
     bin_empty_list: "السلة فارغة.", bin_podcast: "بودكاست", bin_audio: "صوت", bin_restore: "استعادة", bin_forever: "حذف نهائي",
     bin_empty: "إفراغ السلة", bin_confirm: "حذف كل ما في السلة نهائيًا؟", bin_restored: "تمت الاستعادة.",
     dl_running: (p) => `جارٍ تنزيل الأدوات الإضافية${p}`, dl_go_on: "يمكنك المتابعة: التنزيل مستمر في الخلفية.",
@@ -614,12 +626,13 @@ const WORDS = {
     err_title: (x) => `حدث خطأ أثناء: ${x}.`, err_sub: "غالبًا ما يُظهر الفحص الذاتي السبب. إن تكرّر الأمر، أبلِغ عنه.",
     err_check: "تشغيل الفحص الذاتي", err_report: "الإبلاغ عن المشكلة", err_details: "ماذا حدث", err_close: "إغلاق",
     rep_title: "ما يتضمنه البلاغ", rep_sub: "يُرسَل هذا فقط: ما الذي فشل، وإصدار Windows، ومعالج هذا الحاسوب وذاكرته ورسومياته. لا نص من الدرس، ولا النص الحواري، ولا مفاتيح، ولا أسماء ملفات. لا يغادر شيء هذا الحاسوب حتى تضغط زرًا في الأسفل.",
+    rep_sub_mac: "يُرسَل هذا فقط: ما الذي فشل، وإصدار macOS، ومعالج جهاز Mac هذا وذاكرته ورسومياته. لا نص من الدرس، ولا النص الحواري، ولا مفاتيح، ولا أسماء ملفات. لا يغادر شيء جهاز Mac هذا حتى تضغط زرًا في الأسفل.",
     rep_attach: (n) => `أرسل أيضًا نص المقال والنص الحواري (${n} حرفًا)، ليتمكن المطوّر من إعادة إنتاج المشكلة. إلى المطوّر فقط، ولا يظهر أبدًا في بلاغ GitHub.`,
     shot_add: "📷 إضافة لقطة شاشة", shot_bad: "هذا الملف ليس صورة.", shot_max: "حتى 3 لقطات شاشة.",
     shot_hint: "أو الصقها (Win+Shift+S ثم Ctrl+V). تأكد أنها لا تُظهر شيئًا خاصًا، كالمفتاح. إلى المطوّر فقط، ولا تظهر أبدًا في بلاغ GitHub.",
     rep_send: "إرسال إلى المطوّر", rep_sent: "أُرسل. شكرًا!", rep_not_sent: "تعذّر الإرسال من هنا: انسخ البلاغ بدلًا من ذلك.",
     rep_copy: "نسخ البلاغ", rep_github: "فتح بلاغ في GitHub", rep_copied: "تم النسخ. الصقه في رسالة بريد أو رسالة إلى المطوّر.",
-    set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
+    set_theme: "المظهر", theme_system: "مثل Windows", theme_system_mac: "مثل macOS", theme_light: "فاتح", theme_dark: "داكن",
     errors_first: "ينتظر الصوت إصلاح ما يجب إصلاحه في الخطوة 3، وإلا فسيقرأ أخطاء.",
     terms_title: (pair) => `ترجمة المصطلحات؟ (${pair})`, terms_switch: "ترجمة المصطلحات", terms_save: "حفظ ومتابعة",
     world_title: "عالمي (اختياري)", world_ph: "مثلًا: التمريض، كرة القدم، حيفا، تربية الأطفال", world_add: "إضافة",
@@ -638,6 +651,7 @@ const WORDS = {
       "اضغط \"Copy\" بجانب المفتاح الجديد، ثم عُد إلى هنا والصقه في الأسفل."],
     key_video: "شاهد كيف (دقيقة واحدة)", key_open: "فتح Google AI Studio", key_paste: "الصق مفتاحك هنا", key_add: "اختبار وحفظ", key_use: (u, l, p) => `استُخدم اليوم ${u} من ${l} طلبات (${p}%)`, key_use_full: "استُنفدت طلبات اليوم (100%)", key_use_over: (u, l) => `${u} طلبًا اليوم (أكثر من ${l} المجانية: مفتاح مدفوع؟)`, key_use_note: "يحسبها Podcaster على هذا الحاسوب: الطلبات المرسلة بالمفتاح نفسه من مكان آخر لا تُحسب. يبدأ العدّ من جديد عند منتصف الليل بتوقيت كاليفورنيا، حين تعيد Google ضبط الحد.", key_add_more: "اختبار وحفظ (مفتاح إضافي)", key_next: "حُفظ مفتاحك. اضغط \"التالي\" للمتابعة؛ المفتاح الثاني اختياري.",
     key_ok: "مفتاحك يعمل وقد حُفظ على هذا الحاسوب فقط (مدير بيانات الاعتماد في Windows).",
+    key_ok_mac: "مفتاحك يعمل وقد حُفظ على جهاز Mac هذا فقط (في سلسلة المفاتيح Keychain).",
     key_bad: { invalid: "هذا المفتاح لا يعمل: انسخه من جديد، كاملًا.", region: "Gemini غير متاح في بلدك بهذا المفتاح.",
       offline: "لا يوجد اتصال بالإنترنت.", other: "تعذّر اختبار المفتاح" },
     key_second: "المفتاح الثاني يضيف طلبات فقط إذا كان من مشروع Google آخر.", remove: "إزالة",
@@ -645,7 +659,8 @@ const WORDS = {
     set_extras: "أدوات إضافية", set_check: "الفحص الذاتي", run_check: "تشغيل الفحص الذاتي", rerun_setup: "إعادة الإعداد الأولي",
     quit: "إنهاء Podcaster", quit_done: "توقّف Podcaster. يمكنك إغلاق هذا التبويب.", saved_settings: "تم الحفظ.",
     busy: "انتظر حتى تنتهي المهمة الجارية.", failed: "توقّف بسبب خطأ.", finished: "اكتمل.",
-    folder_docs: "المستندات\\Podcaster (مُستحسن)", folder_desk: "سطح المكتب\\Podcaster", folder_other: "مجلد آخر:",
+    folder_docs: "المستندات\\Podcaster (مُستحسن)", folder_desk: "سطح المكتب\\Podcaster",
+    folder_docs_mac: "المستندات/Podcaster (مُستحسن)", folder_desk_mac: "سطح المكتب/Podcaster", folder_other: "مجلد آخر:",
     su_title: "مرحبًا بك في Podcaster", su_steps: ["اللغات", "مفتاح Gemini", "الأصوات", "المجلد", "أدوات إضافية", "الفحص"],
     su_lang_sub: "اختر لغة الشاشات ولغة الحلقات التي ستنتجها.",
     su_key_sub: "الأصوات تأتي من Gemini من Google. يستخدم كل شخص مفتاحه المجاني الخاص.",
@@ -653,14 +668,14 @@ const WORDS = {
     su_folder_sub: "تُحفظ حلقاتك ونصوصها وأصواتها في هذا المجلد.",
     su_extras_sub: "اختيارية وكبيرة الحجم. يعمل التطبيق بدونها؛ وهي تجعل الصوت أكثر توازنًا ويمكنها فحصه بالاستماع.",
     su_extras_find: "استخدام ملفات موجودة على هذا الحاسوب", su_extras_get: "تنزيل الأدوات المختارة",
-    su_extras_none: "لم يُختر شيء: يمكنك إضافتها لاحقًا من الإعدادات.", su_installed: "مثبّتة", su_licence: "اختيارها يعني قبول ترخيصها:",
+    su_extras_none: "لم يُختر شيء: يمكنك إضافتها لاحقًا من الإعدادات.", su_installed: "مثبّتة", su_unavailable: "على Windows فقط حاليًا", su_licence: "اختيارها يعني قبول ترخيصها:",
     su_check_sub: "فحص أخير للتأكد من أن كل شيء يعمل على هذا الحاسوب. يشمل هذه الخطوات:",
     su_check_run: "تشغيل الفحص", su_total: (s) => `${s < 60 ? "نحو " + s + " ثانية" : "نحو " + Math.round(s / 60) + " دقيقة"} في المجموع.`,
     su_done: "ابدأ باستخدام Podcaster", su_failed: "فشلت بعض الخطوات. يمكنك البدء مع ذلك، وتشغيل الفحص من جديد من الإعدادات.",
     checks: { python: "Python يعمل", packages: "حزم الأدوات تُحمَّل", https: "الاتصالات الآمنة تعمل (لـ Gemini)",
       ffmpeg: "مُرمّز الصوت يعمل (ffmpeg)", tesseract: "التعرّف على النص جاهز (Tesseract: الإنجليزية، العبرية)",
       ocr: "يقرأ صفحة اختبار (التعرّف الضوئي)", uv: "مُشغّل الأدوات يعمل", startup: "الأدوات تبدأ بشكل صحيح (مخرجات بالعبرية)",
-      toolrun: "يستورد درس اختبار", voice: "يصنع جملة اختبار بصوت Windows نفسه",
+      toolrun: "يستورد درس اختبار", voice: "يصنع جملة اختبار بصوت Windows نفسه", voice_mac: "يصنع جملة اختبار بصوت Mac نفسه",
       crisperwhisper: "CrisperWhisper يسمع جملة الاختبار", canary: "Canary يسمع جملة الاختبار",
       internet: "يصل إلى Gemini عبر الإنترنت" },
     net: { offline: "لا يوجد اتصال بالإنترنت. تُصنع البودكاستات عبر الإنترنت بواسطة Gemini: اتصل بالإنترنت، وستختفي هذه الرسالة تلقائيًا.",
@@ -738,7 +753,9 @@ const WORDS = {
   },
 };
 let LANG = "en";
-const t = (k, ...a) => { const v = (WORDS[LANG] && WORDS[LANG][k]) ?? WORDS.en[k]; return typeof v === "function" ? v(...a) : v; };
+let OS = "windows";   // from /api/state: "windows", "mac" or "linux". On a Mac, a word with a KEY_mac form uses that form
+const word = (k) => (WORDS[LANG] && WORDS[LANG][k]) ?? WORDS.en[k];
+const t = (k, ...a) => { const v = (OS === "mac" && word(k + "_mac")) || word(k); return typeof v === "function" ? v(...a) : v; };
 
 // ------------------------------------------------------------------ helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -795,6 +812,7 @@ async function refresh() {
     channel: st.channel || "release", beta: !!st.beta,   // beta: features still in beta (the modes) are shown
     sems: st.semesters || null,   // beta: the semesters (app/semesters.py), newest first
     folders: st.folders, drive: st.drive, phone: st.phone });
+  OS = st.os || "windows";
   if (!S.voices) { try { S.voices = await api("/api/voices"); } catch { S.voices = { voices: [], featured: 8 }; } }
   setLang(st.settings.ui_lang); setTheme(st.settings.theme);
   if (!st.settings.setup_done && S.route !== "setup") S.route = "setup";
@@ -1885,16 +1903,16 @@ async function saveFolder() {
 const mb = (b) => (b >= 2 ** 30 ? (b / 2 ** 30).toFixed(2) + " GB" : Math.round(b / 2 ** 20) + " MB");
 function extrasPanel() {
   return `<div class="extras">${S.extras.map((x) => `<label class="extra">
-      <input type="checkbox" class="xpick" value="${x.id}" ${x.installed ? "checked disabled" : ""}>
-      <span><strong>${esc(x.name)}</strong><span class="muted small"> · ${mb(x.size)}${x.installed ? " · " + t("su_installed") : ""}</span>
+      <input type="checkbox" class="xpick" value="${x.id}" ${x.installed ? "checked disabled" : x.available === false ? "disabled" : ""}>
+      <span><strong>${esc(x.name)}</strong><span class="muted small"> · ${mb(x.size)}${x.installed ? " · " + t("su_installed") : x.available === false ? " · " + t("su_unavailable") : ""}</span>
       ${x.licence_url && !x.installed ? `<br><span class="small">${t("su_licence")} <a href="${x.licence_url}" target="_blank" rel="noopener">${esc(x.licence)}</a></span>` :
         `<br><span class="small muted">${esc(x.licence)}</span>`}</span></label>`).join("")}</div>
     <div class="row"><button id="xfind" type="button" class="ghost">${t("su_extras_find")}</button>
-      <button id="xget" type="button" class="primary">${t("su_extras_get")}</button></div>`;
+      ${S.extras.some((x) => x.available !== false) ? `<button id="xget" type="button" class="primary">${t("su_extras_get")}</button>` : ""}</div>`;
 }
 function wireExtras(after) {
   $("#xfind").onclick = () => run("/api/extras/find", {}, () => after(), { step: "extras" });
-  $("#xget").onclick = async () => {
+  if ($("#xget")) $("#xget").onclick = async () => {
     const ids = [...document.querySelectorAll(".xpick:checked:not(:disabled)")].map((c) => c.value);
     if (!ids.length) return toast(t("su_extras_none"));
     if (ids.includes("canary") || ids.includes("crisperwhisper")) ids.unshift("audiocpp");
@@ -1908,7 +1926,7 @@ function checkPanel(results) {
   return `<ul class="checklist">${S.plan.map((p) => {
       const r = results[p.key];
       return `<li class="${r ? (r.ok ? "ok" : "bad") : ""}"><span class="tick">${r ? (r.ok ? "✓" : "✗") : JOB.id && JOB.step === "check" ? '<span class="spinner"></span>' : "○"}</span>
-        <span>${t("checks")[p.key] || p.key}${r && !r.ok ? `<br><span class="small" dir="ltr">${esc(r.detail.slice(0, 200))}</span>` : ""}</span>
+        <span>${(OS === "mac" && t("checks")[p.key + "_mac"]) || t("checks")[p.key] || p.key}${r && !r.ok ? `<br><span class="small" dir="ltr">${esc(r.detail.slice(0, 200))}</span>` : ""}</span>
         <span class="muted small">${t("seconds", p.seconds)}</span></li>`; }).join("")}</ul>
     <p class="small muted">${t("su_total", total)}</p>`;
 }

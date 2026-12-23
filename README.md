@@ -51,6 +51,26 @@ What the app sends, and to whom: `CODE_SIGNING_POLICY.md` (Privacy).
 Code signing: Podcaster has applied to the [SignPath Foundation](https://signpath.org/) for free code signing of open-source
 projects; once accepted, releases are signed by them (`CODE_SIGNING_POLICY.md`).
 
+## Run it on a Mac (from the code)
+There is no Mac download yet; the app runs from a copy of this repository instead (macOS 13 or later, Apple silicon or Intel).
+1. Install [Homebrew](https://brew.sh), then in Terminal:
+   ```bash
+   brew install uv tesseract git
+   # the Hebrew model for scanned PDFs (the same file the Windows app ships; English comes with Tesseract)
+   curl -L -o "$(brew --prefix)/share/tessdata/heb.traineddata" https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/heb.traineddata
+   git clone https://github.com/edenlavi1-sketch/podcaster.git ~/podcaster
+   ```
+2. Double-click `app/launchers/Podcaster.command` in Finder (or run it in Terminal). The app opens in your browser with the same
+   setup as on Windows. Keep the Terminal window open while you work: closing it, or Ctrl-C, quits Podcaster.
+   The first start takes a minute (uv fetches Python and the tools' packages once). If macOS says the file can't be opened,
+   right-click it, **Open**, then **Open** again.
+3. To update: `git -C ~/podcaster pull`.
+
+On a Mac the Gemini keys are kept in the login **Keychain**, settings in `~/Library/Application Support/Podcaster`, deleted
+podcasts go to the **Trash**, and notifications go to Notification Center. Not on a Mac yet: the installer with automatic
+updates, and the optional extra tools (audio.cpp is downloaded as a Windows build; without it the audio is levelled per request
+instead of per turn). The self-check (`app/launchers/Podcaster.command --doctor`) tests the rest.
+
 ## Quick start from the code (for programmers): a source becomes a two-host podcast
 1. Install [uv](https://docs.astral.sh/uv/) and Python 3.10+.
 2. Copy `.env.example` to `.env`. Set `PODCASTER_OUTPUT` to the folder for your work (e.g. this repo's `output/`). For the

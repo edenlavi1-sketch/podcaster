@@ -35,6 +35,9 @@ import store  # noqa: E402
 
 UI = HERE / "ui"
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0   # CREATE_NO_WINDOW: no console windows popping up
+# macOS and Linux: each job in its own process group, so Cancel can end the whole tree (run_pipeline.py, uv, the tool it started)
+OWN_GROUP = sys.platform != "win32"
+OS_NAME = {"win32": "windows", "darwin": "mac"}.get(sys.platform, "linux")   # the page words a few things per system
 SOURCE_KINDS = (".pdf", ".docx", ".pptx", ".txt")
 MAX_LINES = 5000
 
@@ -61,7 +64,8 @@ class Job:
             self.lines.append("$ " + " ".join(Path(c).name if i < 2 else c for i, c in enumerate(cmd)))
             try:
                 self.proc = subprocess.Popen(cmd, cwd=self.cwd, env=self.env, stdout=subprocess.PIPE,
-                                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+                                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW,
+                                             start_new_session=OWN_GROUP)
             except OSError as e:
                 self.lines.append(f"ERROR could not start: {e}")
                 self.code = -1
@@ -98,8 +102,12 @@ class Job:
             if sys.platform == "win32":   # the whole tree: run_pipeline.py, uv.exe, the tool it started
                 subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True,
                                creationflags=NO_WINDOW)
-            else:
-                self.proc.kill()
+            else:   # its process group (OWN_GROUP): the tools it started too
+                import signal
+                try:
+                    os.killpg(self.proc.pid, signal.SIGKILL)
+                except OSError:
+                    self.proc.kill()
 
     def state(self, since: int = 0) -> dict:
         return {"id": self.id, "title": self.title, "running": self.ended is None, "code": self.code,
@@ -554,9 +562,22 @@ def audio_eta_left(job) -> int | None:
     return max(15, round(secs))
 
 
+MAC_NOTIFY = "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run"
+
+
 def notify(title: str, text: str) -> None:
-    """A Windows notification (toast), through Windows PowerShell; the words go in by environment, never into the script."""
-    if sys.platform != "win32" or os.environ.get("PODCASTER_NO_NOTIFY"):
+    """A Windows notification (toast), through Windows PowerShell; the words go in by environment, never into the script.
+    On a Mac, a Notification Center banner through osascript; the words go in as arguments, never into the script."""
+    if os.environ.get("PODCASTER_NO_NOTIFY"):
+        return
+    if sys.platform == "darwin":
+        try:
+            subprocess.Popen(["/usr/bin/osascript", "-e", MAC_NOTIFY, title, text], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+        return
+    if sys.platform != "win32":
         return
     ps = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     script = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
@@ -573,10 +594,18 @@ def notify(title: str, text: str) -> None:
 
 
 def drive_folder() -> str | None:
-    """Google Drive for desktop's "My Drive" (G:\\My Drive or another letter), if installed: finished podcasts can be copied
-    there and so reach the user's phone, with no Google sign-in inside the app."""
-    candidates = [Path(f"{c}:/My Drive") for c in "GHIJKLMNOPQRSTUVWXYZDEF"] + [Path.home() / "Google Drive" / "My Drive",
-                                                                                Path.home() / "Google Drive"]
+    """Google Drive for desktop's "My Drive" (G:\\My Drive or another letter; on a Mac
+    ~/Library/CloudStorage/GoogleDrive-ACCOUNT/My Drive), if installed: finished podcasts can be copied there and so reach the
+    user's phone, with no Google sign-in inside the app."""
+    if sys.platform == "win32":
+        candidates = [Path(f"{c}:/My Drive") for c in "GHIJKLMNOPQRSTUVWXYZDEF"]
+    else:
+        cloud = Path.home() / "Library" / "CloudStorage"
+        try:
+            candidates = sorted(cloud.glob("GoogleDrive-*/My Drive")) if cloud.is_dir() else []
+        except OSError:
+            candidates = []
+    candidates += [Path.home() / "Google Drive" / "My Drive", Path.home() / "Google Drive"]
     for c in candidates:
         try:
             if c.is_dir():
@@ -724,14 +753,40 @@ def restore_from_bin(out: Path, item_id: str) -> str:
     return target.name
 
 
+def open_folder(target: Path) -> None:
+    """Show a folder in Explorer (Windows), Finder (macOS) or the desktop's file manager."""
+    if sys.platform == "win32":
+        os.startfile(str(target))   # noqa: S606 (Windows only)
+    else:
+        subprocess.Popen(["/usr/bin/open" if sys.platform == "darwin" else "xdg-open", str(target)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def script_sha(dlg: Path) -> str | None:
     return hashlib.sha256(dlg.read_bytes()).hexdigest() if dlg.is_file() else None
 
 
+# macOS: Foundation's trashItemAtURL (what Finder uses, so "Put Back" works), through JavaScript for Automation: part of
+# macOS, and it needs no permission to control Finder. The path goes in as an argument, never into the script.
+MAC_TRASH = """function run(argv) {
+  ObjC.import("Foundation");
+  const ok = $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(argv[0]), null, null);
+  return ok ? "ok" : "failed";
+}"""
+
+
 def recycle(path: Path) -> None:
-    """To the Recycle Bin (Windows), so a mistaken delete can be undone; elsewhere deleted."""
+    """To the Recycle Bin (Windows) or the Trash (macOS), so a mistaken delete can be undone; elsewhere deleted."""
     if not path.exists():
         return
+    if sys.platform == "darwin" and not os.environ.get("PODCASTER_NO_RECYCLE"):   # tests delete outright
+        try:
+            r = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", MAC_TRASH, str(path.resolve())],
+                               capture_output=True, text=True, timeout=30)
+            if r.stdout.strip() == "ok" and not path.exists():
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
     if sys.platform == "win32" and not os.environ.get("PODCASTER_NO_RECYCLE"):   # tests delete outright
         import ctypes
         from ctypes import wintypes as wt
@@ -1661,9 +1716,50 @@ $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
 """
 
 
+def mac_size(text: str) -> int:
+    """'8 GB', '1536 MB' (system_profiler's VRAM) -> bytes; 0 when it can't be read."""
+    m = re.match(r"\s*([\d.]+)\s*([KMGT])B", text or "")
+    return int(float(m.group(1)) * 1024 ** "KMGT".index(m.group(2)) * 1024) if m else 0
+
+
+def detect_mac(info: dict) -> dict:
+    """A Mac's processor, cores and RAM (sysctl), and its graphics (system_profiler). Apple silicon shares the RAM with its
+    graphics, so its VRAM is the RAM."""
+    def sysctl(name: str) -> str:
+        try:
+            return subprocess.run(["/usr/sbin/sysctl", "-n", name], capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    cpu, cores, threads, ram = (sysctl(n) for n in ("machdep.cpu.brand_string", "hw.physicalcpu", "hw.logicalcpu", "hw.memsize"))
+    info.update({k: v for k, v in {"cpu": cpu, "cores": int(cores) if cores.isdigit() else None,
+                                   "threads": int(threads) if threads.isdigit() else None,
+                                   "ram": int(ram) if ram.isdigit() else None}.items() if v})
+    try:
+        out = subprocess.run(["/usr/sbin/system_profiler", "-json", "SPDisplaysDataType"], capture_output=True, text=True,
+                             timeout=30).stdout
+        for g in json.loads(out).get("SPDisplaysDataType", []):
+            vram = mac_size(g.get("spdisplays_vram") or g.get("spdisplays_vram_shared") or "")
+            if not vram and "apple" in (g.get("sppci_model") or "").lower():
+                vram = info.get("ram") or 0   # unified memory
+            info["gpus"].append({"name": g.get("sppci_model") or g.get("_name") or "?", "vram": vram,
+                                 "driver": g.get("spdisplays_mtlgpufamilysupport") or ""})
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return info
+
+
+def os_line() -> str:
+    """The system, for a problem report: 'Windows: Windows-11-10.0.26100-SP0' or 'macOS: 15.2 (arm64)'."""
+    if sys.platform == "darwin":
+        return f"macOS: {platform.mac_ver()[0] or '?'} ({platform.machine()})"
+    return f"{'Windows' if sys.platform == 'win32' else 'System'}: {platform.platform()}"
+
+
 def detect_machine() -> dict:
-    """CPU, cores, RAM and each graphics adapter with its memory (bytes). Windows only; elsewhere the CPU name alone."""
+    """CPU, cores, RAM and each graphics adapter with its memory (bytes). Windows and macOS; elsewhere the CPU name alone."""
     info = {"cpu": platform.processor() or platform.machine(), "cores": os.cpu_count(), "threads": os.cpu_count(), "ram": 0, "gpus": []}
+    if sys.platform == "darwin":
+        detect_mac(info)
     if sys.platform == "win32":
         try:
             ps = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
@@ -1707,7 +1803,7 @@ def problem_report(job: "Job", step: str, extras_ids: list[str]) -> str:
     tail = [scrub(ln) for ln in job.lines if not ln.startswith("$ ")][-40:]
     return "\n".join([
         f"Step: {step} ({job.title})", f"Exit code: {job.code}", f"App build: {version}",
-        f"Windows: {platform.platform()}", f"Python: {platform.python_version()}", machine_line(machine_info()),
+        os_line(), f"Python: {platform.python_version()}", machine_line(machine_info()),
         f"Layout: {'app folder' if appenv.layout()['python'] else 'repo checkout'}",
         f"Extra tools: {', '.join(extras_ids) or 'none'}", "", "Last lines (names, paths, keys and text removed):", *tail])
 
@@ -2703,7 +2799,7 @@ def make_handler(app: App):
                                            "channel": update_channel(), "beta": beta_features(),
                                            "download": (app.download.state(10**9) | {"progress": download_progress(app.download)}
                                                         if app.download else None),
-                                           "bin": len(bin_items(app.output())),
+                                           "bin": len(bin_items(app.output())), "os": OS_NAME,
                                            "layout": "app" if appenv.layout()["python"] else "repo"})
                 if p == "/api/voices":
                     lang = store.load()["podcast_lang"]
@@ -2816,7 +2912,7 @@ def make_handler(app: App):
                     return self.send(200, {"url": ""})
                 if p == "/api/bin/restore":
                     return self.send(200, {"work": restore_from_bin(app.output(), self.body().get("id", ""))})
-                if p in ("/api/bin/delete", "/api/bin/empty"):   # forever (Windows' Recycle Bin still gets it)
+                if p in ("/api/bin/delete", "/api/bin/empty"):   # forever (Windows' Recycle Bin or the Mac's Trash still gets it)
                     root = (app.output() / BIN).resolve()
                     ids = [self.body().get("id", "")] if p == "/api/bin/delete" else [x["id"] for x in bin_items(app.output())]
                     for item_id in ids:
@@ -2837,7 +2933,7 @@ def make_handler(app: App):
                 if p.startswith("/api/extras/"):
                     app.next_where = {"step": "extras"}
                 if p == "/api/extras/install":
-                    ids = [i for i in self.body().get("ids", []) if i in extras.EXTRAS]
+                    ids = [i for i in self.body().get("ids", []) if i in extras.EXTRAS and extras.available(i)]
                     if not ids:
                         return self.send(400, {"error": "nothing chosen"})
                     job = app.start("Downloading the extra tools", [sys.executable, str(HERE / "extras.py"), "install", *ids],
@@ -2858,7 +2954,7 @@ def make_handler(app: App):
                     target = app.work(b["work"]) if b.get("work") else app.output()
                     if b.get("sub"):
                         target = target / b["sub"]
-                    os.startfile(str(target))   # noqa: S606 (Windows only, by design)
+                    open_folder(target)
                     return self.send(200, {"ok": True})
                 if p.startswith("/api/job/") and p.endswith("/cancel"):
                     job = app.jobs.get(p.split("/")[3])
@@ -3111,6 +3207,14 @@ def serve(port: int = 0, open_browser: bool = True) -> None:
     url = f"http://127.0.0.1:{httpd.server_address[1]}/#t={app.token}"
     threading.Thread(target=app.scheduler, daemon=True).start()   # quick mode and the daily-limit wait go on by themselves
     threading.Thread(target=app.updates.loop, daemon=True).start()   # a newer version: checked soon after the start, then every 6 h
+    if OWN_GROUP and threading.current_thread() is threading.main_thread():
+        # macOS, Linux: closing the Terminal window (SIGHUP) or a kill ends the jobs too, as Quit does
+        import signal
+
+        def stop(signum, frame):
+            raise SystemExit(0)
+        for sig in (signal.SIGHUP, signal.SIGTERM):
+            signal.signal(sig, stop)
     print(f"Podcaster is running at {url}", flush=True) if sys.stdout else None
     if open_browser:
         import webbrowser

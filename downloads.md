@@ -122,6 +122,7 @@ audio.cpp loads the Hebrew LoRA's weight deltas but not its 26 extra IPA tokens,
 | What | Size | Where | Why |
 |---|---|---|---|
 | Windows embeddable Python 3.13.14, the pinned wheels of `app/requirements-app.txt`, Tesseract (Chocolatey), `heb.traineddata` (tessdata_fast) | about 150 MB per run | `.github/workflows/app-build.yml`, on each push of `app/`, `tools/`, `skills/`, `tests/` to `ui-blueprint` | phase 0 (2026-12-21): build the app folder on a clean machine and run its self-check. The result is a 5-day artifact (a zip) the author can download to try |
+| Python 3.13 (setup-python), the pinned wheels of `app/requirements-app.txt` (without velopack), uv 0.13.9 | about 100 MB per run | `.github/workflows/tests-macos.yml`, on each push or pull request that changes `app/`, `tools/`, `skills/` or `tests/` | the tests on macOS (the Mac version, stage 1: `decisions.md`). Nothing is published |
 
 Trial app folder of 2026-12-21 (built here from this machine's own Python, its installed packages and the Tesseract above;
 nothing else downloaded): `dist/Podcaster` in the repo (git-ignored), about 366 MB, with `dist/sandbox` (the Windows Sandbox

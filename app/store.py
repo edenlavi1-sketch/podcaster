@@ -1,8 +1,10 @@
 """The app's settings and Gemini keys (design-ui.md section 2 and 8.2a). Standard library only.
 
-Settings: %APPDATA%\\Podcaster\\settings.json (PODCASTER_SETTINGS_DIR overrides it: tests, portable mode).
+Settings: %APPDATA%\\Podcaster\\settings.json on Windows, ~/Library/Application Support/Podcaster/settings.json on a Mac
+(PODCASTER_SETTINGS_DIR overrides it: tests, portable mode).
 Keys: Windows Credential Manager, one generic credential per key ("Podcaster/gemini/1", "/2", ...), so a key never sits in a
-file in the work folders. Where Credential Manager isn't available (not Windows), a keys.json beside the settings.
+file in the work folders. On a Mac the login Keychain, one generic password per key under the same names (through
+/usr/bin/security, part of macOS). Elsewhere (Linux), a keys.json beside the settings, readable by the user only.
 """
 from __future__ import annotations
 
@@ -20,7 +22,12 @@ KEY_PREFIX = "Podcaster/gemini/"
 
 def settings_dir() -> Path:
     env = os.environ.get("PODCASTER_SETTINGS_DIR")
-    base = Path(env) if env else Path(os.environ.get("APPDATA", Path.home())) / "Podcaster"
+    if env:
+        base = Path(env)
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / "Podcaster"
+    else:
+        base = Path(os.environ.get("APPDATA", Path.home())) / "Podcaster"
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -132,6 +139,39 @@ if sys.platform == "win32":
 
     def _delete(target: str) -> None:
         _adv.CredDeleteW(target, _GENERIC, 0)
+elif sys.platform == "darwin" and not os.environ.get("PODCASTER_KEYS_FILE"):   # PODCASTER_KEYS_FILE=1: keys.json instead
+    # The login Keychain through /usr/bin/security. The key goes in on stdin (security -i), hex-encoded, so it never shows in
+    # a command line (ps) and needs no quoting. Items made by `security` are readable by it without a prompt.
+    import subprocess
+
+    SECURITY = "/usr/bin/security"
+
+    def _security(*args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+        return subprocess.run([SECURITY, *args], input=stdin, capture_output=True, text=True, timeout=20)
+
+    def _write(target: str, secret: str) -> None:
+        line = (f'add-generic-password -U -a Podcaster -s "{target}" -l "{target}" -j "Gemini API key for Podcaster" '
+                f'-X {secret.encode("utf-8").hex()}\n')
+        r = _security("-i", stdin=line)
+        if r.returncode != 0 or "error" in (r.stderr or "").lower() or _read(target) != secret:
+            raise OSError(r.returncode, "could not save the key in the macOS Keychain: " + (r.stderr or "").strip()[:200])
+
+    def _read(target: str) -> str | None:
+        r = _security("find-generic-password", "-a", "Podcaster", "-s", target, "-w")
+        return r.stdout.rstrip("\n") if r.returncode == 0 else None
+
+    def _enum(prefix: str) -> dict[str, str]:
+        """Keys are saved as PREFIX1, PREFIX2, ... with no gaps (set_keys), so the first missing number ends the list."""
+        out = {}
+        for i in range(1, 100):
+            secret = _read(f"{prefix}{i}")
+            if secret is None:
+                break
+            out[f"{prefix}{i}"] = secret
+        return out
+
+    def _delete(target: str) -> None:
+        _security("delete-generic-password", "-a", "Podcaster", "-s", target)
 else:
     def _file() -> Path:
         return settings_dir() / "keys.json"
@@ -140,10 +180,16 @@ else:
         f = _file()
         return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
 
+    def _save(data: dict) -> None:
+        f = _file()
+        f.touch(mode=0o600, exist_ok=True)
+        os.chmod(f, 0o600)   # the user only, also for a file made before this rule
+        f.write_text(json.dumps(data), encoding="utf-8")
+
     def _write(target: str, secret: str) -> None:
         data = _all()
         data[target] = secret
-        _file().write_text(json.dumps(data), encoding="utf-8")
+        _save(data)
 
     def _enum(prefix: str) -> dict[str, str]:
         return {k: v for k, v in _all().items() if k.startswith(prefix)}
@@ -151,7 +197,7 @@ else:
     def _delete(target: str) -> None:
         data = _all()
         data.pop(target, None)
-        _file().write_text(json.dumps(data), encoding="utf-8")
+        _save(data)
 
 
 def _prefix() -> str:

@@ -155,10 +155,11 @@ class ToolEnv(unittest.TestCase):
     def test_app_folder_puts_stand_in_and_tesseract_first(self):
         with tempfile.TemporaryDirectory() as t:
             root = self.fake_app(Path(t))
-            env = appenv.tool_env({"PATH": r"C:\real\uv;C:\Windows", "PYTHONPATH": "x", "PODCASTER_PYTHON": "C:/other/python.exe",
+            real = [r"C:\real\uv", r"C:\Windows"] if os.name == "nt" else ["/real/uv", "/usr/bin"]   # PATH's own separator
+            env = appenv.tool_env({"PATH": os.pathsep.join(real), "PYTHONPATH": "x", "PODCASTER_PYTHON": "C:/other/python.exe",
                                    "TESSDATA_PREFIX": "C:/theirs/tessdata"}, root=root, output="D:/out")
             self.assertEqual(env["PATH"].split(os.pathsep)[:3],
-                             [str(root / "python"), str(root / "tesseract"), r"C:\real\uv"])
+                             [str(root / "python"), str(root / "tesseract"), real[0]])
             self.assertEqual(env["TESSERACT_CMD"], str(root / "tesseract" / "tesseract.exe"))
             self.assertEqual(env["PODCASTER_OUTPUT"], "D:/out")
             self.assertEqual((env["PYTHONNOUSERSITE"], env["PYTHONUTF8"]), ("1", "1"))

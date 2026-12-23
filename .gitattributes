@@ -1,2 +1,4 @@
 # shell scripts keep LF endings on every checkout (a CRLF hook fails in sh)
 .githooks/* text eol=lf
+# the Mac launcher too (bash fails on CRLF)
+*.command text eol=lf
