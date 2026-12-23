@@ -10,7 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest import mock
 
 APP = Path(__file__).parent.parent / "app"
@@ -116,8 +116,9 @@ class Desktop(unittest.TestCase):
 
     def test_open_folder_uses_finder(self):
         with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(server.subprocess, "Popen") as popen:
-            server.open_folder(Path("/tmp/some folder"))
-        self.assertEqual(popen.call_args.args[0], ["/usr/bin/open", "/tmp/some folder"])
+            folder = Path("/tmp/some folder")
+            server.open_folder(folder)
+        self.assertEqual(popen.call_args.args[0], ["/usr/bin/open", str(folder)])   # str: the tests also run on Windows
 
     def test_recycle_moves_to_the_trash_and_deletes_if_that_fails(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sys, "platform", "darwin"), \
@@ -247,7 +248,7 @@ class MacApp(unittest.TestCase):
         spec.loader.exec_module(self.mk)
 
     def test_folder_names_are_safe_in_the_applet(self):
-        src = self.mk.applet_source(Path('/Users/x/My "odd" folder\\podcaster'))
+        src = self.mk.applet_source(PurePosixPath('/Users/x/My "odd" folder\\podcaster'))   # a Mac path, on any system
         self.assertIn('property repo : "/Users/x/My \\"odd\\" folder\\\\podcaster"', src)
         self.assertNotIn("@REPO@", src)
         self.assertNotIn("@LOG@", src)
