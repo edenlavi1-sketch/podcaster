@@ -151,12 +151,14 @@ the voice drift).
 term or the answer to a question, `<breath>` before a long explaining turn, `<chuckle>` after an ironic detail, `<sigh>` on a sad
 fact, `<laugh>` rarely. A light disfluency ("well,", "uh", `אה`, `רגע,`) at most once a section, where a real person searches for a word.
 
+<!-- prompt:skip (how the audio is made and tested: not for the writer) -->
 **Pace and balance.** About 160-180 words a minute (the best audition voice: "relaxed and curious, chatting with a friend"). Both hosts
 at the same loudness: every turn is levelled when joined, so no jump between turns. Between turns about 0.3 s, between sections about
 0.7 s; long pauses inside a turn shortened.
 
 **Testing a change in delivery:** clips of 3 minutes or less first, the same passage in each variant, heard blind; long files only
 once a clip is right. The ear decides.
+<!-- /prompt:skip -->
 
 ## 7. Blacklist (all modes, both hosts)
 - No dashes as pauses and no semicolons: a comma or a full stop.

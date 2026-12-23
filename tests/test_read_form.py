@@ -1,0 +1,70 @@
+"""tools/read_form.py against a local stand-in for the Apps Script web app (a redirect, then the JSON, as Google answers)."""
+import importlib.util
+import json
+import threading
+import unittest
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("read_form", Path(__file__).parent.parent / "tools" / "read_form.py")
+RF = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(RF)
+
+ROWS = [{"row": 2, "Timestamp": "2026-12-23T06:40:00.000Z", "event": "test", "rating": "", "comment": "", "report": ""},
+        {"row": 3, "Timestamp": "2026-12-23T06:41:00.000Z", "event": "report", "rating": "", "comment": "",
+         "report": "Podcaster 1.4 - problem report\nStep: setup check\nERROR packages: cv2 missing"},
+        {"row": 4, "Timestamp": "2026-12-23T06:42:00.000Z", "event": "rating", "rating": "4.5", "comment": "טוב מאוד", "report": ""}]
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = dict(urllib.parse.parse_qsl(u.query))
+        if u.path == "/exec":            # Google's web app: a redirect to the result
+            self.send_response(302)
+            self.send_header("Location", "/echo?" + u.query)
+            self.end_headers()
+            return
+        body = ({"rows": [r for r in ROWS if r["row"] > int(q.get("since", 0))]} if q.get("key") == "k"
+                else {"error": "wrong or missing key"})
+        data = json.dumps(body).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class ReadForm(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+        cls.url = f"http://127.0.0.1:{cls.srv.server_address[1]}/exec"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+
+    def test_rows_after_a_redirect_and_since(self):
+        self.assertEqual([r["row"] for r in RF.fetch(self.url, "k")], [2, 3, 4])
+        self.assertEqual([r["row"] for r in RF.fetch(self.url, "k", since=3)], [4])
+
+    def test_wrong_key_says_so(self):
+        with self.assertRaises(SystemExit) as e:
+            RF.fetch(self.url, "nope")
+        self.assertIn("wrong or missing key", str(e.exception))
+
+    def test_report_printed_in_full(self):
+        text = RF.show(RF.fetch(self.url, "k", since=2), full=False)
+        self.assertIn("#3  2026-12-23T06:41:00  report", text)
+        self.assertIn("    ERROR packages: cv2 missing", text)
+        self.assertIn("#4  2026-12-23T06:42:00  rating  4.5 stars", text)
+        self.assertIn("    טוב מאוד", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -58,7 +58,8 @@ def work_path(arg: str) -> Path:
 # the same kind of settings in a conversation config). A command-line option wins over the file; the file wins over .env.
 SETTINGS_FILE = "settings.json"
 DEFAULT_SETTINGS: dict = {
-    "language": "en",          # en or he: the dialogue file that prompt / write / dialogue use (dialogue.txt, dialogue_he.txt)
+    "language": "en",          # en, he or ar: the dialogue file that prompt / write / dialogue use (dialogue.txt,
+                               # dialogue_he.txt, dialogue_ar.txt)
     "aim_share": 0.40,         # the dialogue's length to aim for, as a share of the source's words (check-dialogue allows 0.25-0.55)
     "host_a": "",              # an extra role for host A, e.g. "explains the method" (empty: the prompt's own rules)
     "host_b": "",              # the same for host B
@@ -98,7 +99,7 @@ def load_settings(work: Path) -> tuple[dict, list[str]]:
         want = type(DEFAULT_SETTINGS[k])
         ok = isinstance(v, (int, float)) and not isinstance(v, bool) if want in (int, float) else isinstance(v, want)
         if ok and k == "language":
-            ok = v in ("en", "he")
+            ok = v in ("en", "he", "ar")
         elif ok and k == "aim_share":
             ok = 0.25 <= v <= 0.55
         elif ok and k == "analogies":

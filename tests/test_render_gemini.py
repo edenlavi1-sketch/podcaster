@@ -122,6 +122,9 @@ class PipelineDialogue(unittest.TestCase):
             self.assertEqual(RP.dialogue_file(work, "en")[0].name, "dialogue.txt")
             (work / "dialogue" / "dialogue_he.txt").unlink()
             self.assertEqual(RP.dialogue_file(work, None)[1], "en")
+            (work / "dialogue" / "dialogue_ar.txt").write_text("[B0]\nA: مرحبًا.\n", encoding="utf-8")
+            self.assertEqual(RP.dialogue_file(work, None)[1], "ar")     # Arabic before English (added 2026-12-23)
+            self.assertEqual(RP.dialogue_file(work, "en")[0].name, "dialogue.txt")
 
 
 class Controversy(unittest.TestCase):

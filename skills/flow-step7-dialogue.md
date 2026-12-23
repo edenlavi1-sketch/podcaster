@@ -2,12 +2,19 @@
 
 PURPOSE: more informative than the step 6 summary and more relaxed than the batches. Two hosts have a real conversation about the chapter,
 part by part. Asked for by the author on 2026-11-21: "feel more like a conversation, more informative than the summary, 15-20 minutes".
+<!-- prompt:skip (notes for the operator, not sent to the chat) -->
 INPUT: flow/ideas_NN.txt (ideas, K facts, key phrases), flow/outline_NN.md (overviews), and the analogy list in the last flow/memory_after_NN.md.
 Write from these flow files, not the source; then check each factual line by hand against the source (`source_en.txt` for a translation).
+<!-- /prompt:skip -->
+<!-- prompt:skip (a generated prompt states its own OUTPUT LANGUAGE at the top) -->
 LANGUAGE: Hebrew by default (the author, 2026-12-14: "change the default language to hebrew, even if the attached file is in
   english"): write dialogue/dialogue_he.txt by the HEBREW DIALOGUE rules below, whatever the source's language. English
-  (dialogue/dialogue.txt) only when asked (`run_pipeline.py prompt --language en`).
-OUTPUT: dialogue/dialogue_he.txt (Hebrew, the default) or dialogue/dialogue.txt (English). Section tags [B0] (opening) then [B1] ... [Bn], one per batch, in batch order, then [KEYS] (closing key points). One turn per line:
+  (dialogue/dialogue.txt) only when asked (`run_pipeline.py prompt --language en`), Arabic (dialogue/dialogue_ar.txt, by the
+  ARABIC DIALOGUE rules below; new and untested) only when asked (`--language ar`).
+  An OUTPUT LANGUAGE line at the top of a generated prompt (`run_pipeline.py prompt`, the app) always wins over this default:
+  the script is written in that language whatever the source's language.
+<!-- /prompt:skip -->
+OUTPUT: dialogue/dialogue_he.txt (Hebrew, the default), dialogue/dialogue_ar.txt (Arabic) or dialogue/dialogue.txt (English). Section tags [B0] (opening) then [B1] ... [Bn], one per batch, in batch order, then [KEYS] (closing key points). One turn per line:
   A: what host A says
   B: what host B says
 
@@ -24,10 +31,12 @@ THE TWO HOSTS
 - Short turns, mostly 1-4 sentences. No monologues (the check refuses a turn over 130 words). Not more than two turns in a row by one host.
 - Reactions are fine but brief ("Exactly." "That's the flat tyre again."). No filler banter, no jokes that cost a sentence each.
 - Written for the voice. Gemini (the default engine): see WRITING FOR GEMINI below; short reactions ("Right." "Wow.") are fine there.
+<!-- prompt:skip (notes for the operator, not sent to the chat) -->
   Kokoro only (research 2026-11-21): write a reaction as a short full sentence ("Exactly, that's the flat tyre again."), because a
   turn of two or three words gets the engine's weakest style; no "um", "uh", laughter or sounds: Kokoro reads them flat.
   Real yes/no questions rise in pitch; use "!" only on a genuine reaction. Give the longer explaining turns to host A (af_heart, the
   best-rated voice) when it fits the flow.
+<!-- /prompt:skip -->
 
 THE CRITICAL READER (from 2026-11-25; from round 10 either host, taking turns by section)
 - In most sections one host asks one sharp "how do we know?" question. For a research article, ask about the sample, the response rate, the
@@ -84,11 +93,13 @@ CONTROVERSY METER (the author, 2026-12-09: "rate every idea on a scale of 1 to 1
   41-60 interpreted differently by experts (why wages don't fall; what counts as "domestic").
   61-80 disputed where values and evidence meet (stimulus vs debt; austerity; GDP as a welfare measure).
   81-100 sharply contested, public and political (austerity built on a flawed study; limits to growth).
+<!-- prompt:skip (notes for the operator, not sent to the chat) -->
 - render_gemini.py turns the score into the turn's whole style, one short phrase (Google's guide: short styles, reused):
   1-20 "calm and matter-of-fact", 21-40 "calm and relaxed, lightly curious", 41-60 "thoughtful, a little slower",
   61-80 "engaged and a little skeptical", 81-100 "engaged and probing, a hint of tension". Unrated turns get the base
   "calm, warm and relaxed". It writes OUT.controversy.txt with every rated idea. A turn's own {S:note} wins.
   --no-controversy ignores the marks. First use: economics lesson 6 (42 ideas, 5-85).
+<!-- /prompt:skip -->
 
 WRITING FOR GEMINI (Google's speech guide and API reference, read 2026-12-09; the author: "get the maximum out of gemini")
 What a request can carry, and what we use:
@@ -111,6 +122,7 @@ What a request can carry, and what we use:
   and Hebrew has no capitals: stress with word order or a short sentence instead.
 - Not used: |reaction| pipes (backchannels that overlap the other host): they blur the turn boundary that per-turn
   loudness cuts at.
+<!-- prompt:skip (notes for the operator, not sent to the chat) -->
 - Request settings (tools/render_gemini.py): two prebuilt voices (multi-speaker allows only prebuilt ones; Sulafat "warm"
   and Achird "friendly"; the other 28 are listed in the guide: Kore firm, Charon informative, Puck upbeat, Aoede breezy,
   Schedar even, Vindemiatrix gentle...). --seed sets generation_config.seed ("for reproducibility"; its effect on speech
@@ -119,6 +131,7 @@ What a request can carry, and what we use:
   itself. Limits: 8,192 input tokens and 16,384 output tokens per request (25 tokens per second of audio: about 11 min), and on the
   free tier 10 requests a day (confirmed by the API on 2026-12-09) and about 10,000 tokens a minute, so requests stay at
   --chunk-chars 3500 (about 4-5 min of audio, about 7,000 tokens).
+<!-- /prompt:skip -->
 
 NO NEW FACTS: every number and name must exist in that batch's source (checked per section, as for the summary). No names of the hosts.
 LENGTH: relative to the source, with no fixed cap in minutes (the author, 2026-12-13: "instead of capping on 20 min, make the
@@ -144,6 +157,7 @@ CLOSING [KEYS] (after the last [Bn]): a short general summary of the key points 
 TRANSLATED SOURCES (e.g. a Hebrew article): "verbatim" means the working translation's wording. Don't use speakers' initials. Don't give a
   speaker a gender the translation doesn't state (Hebrew marks gender that a translation may drop). Say "the author" if the name isn't in the text.
 
+<!-- prompt:lang he -->
 HEBREW DIALOGUE (the default language since 2026-12-14; from 2026-11-26; first test in ~/StudyAudio/intonation_test/hebrew/; voices: Phonikud + Piper, shaul = A, michael = B)
 Output: dialogue/dialogue_he.txt, same format ([Bn] tags, "A:" / "B:" turns). All the CONVERSATION, OPENING and ANALOGIES rules above apply.
 Two ways in, still being compared (the author's listen decides):
@@ -164,13 +178,40 @@ Two ways in, still being compared (the author's listen decides):
 - Homographs: prefer a word that can't be misread. If a word is ambiguous and needed, add niqqud on that word only, and note it for a
   pronunciation table (none exists for Hebrew yet).
 - Quotes: the author's key phrases in Hebrew, in double quotes, translated once and reused word for word.
+<!-- prompt:skip (notes for the operator, not sent to the chat) -->
 RENDER: `python tools/run_pipeline.py dialogue --work WORK` (Hebrew is picked first; Gemini; `--check` lists skipped or changed words,
   information only for Hebrew). First full use: economics lesson 6 (2026-12-09, `~/StudyAudio/econ_lesson6/`, 2,725 words, about 20 min).
   Older local test: ~/StudyAudio/intonation_test/hebrew/scripts/render_phonikud_dialogue.py (Phonikud venv's python, `-I -X utf8`).
+<!-- /prompt:skip -->
+<!-- /prompt:lang -->
+
+<!-- prompt:lang ar -->
+ARABIC DIALOGUE (added 2026-12-23; untested: no Arabic dialogue has been written, heard or reviewed yet. Reviews from Arabic
+speakers decide what changes here.)
+Output: dialogue/dialogue_ar.txt, same format ([Bn] tags, "A:" / "B:" turns). All the CONVERSATION, OPENING and ANALOGIES rules above apply.
+- Modern Standard Arabic (الفصحى) in a simple spoken register, understood in every Arab country; no dialect words. Short sentences of
+  about 8-15 words; a comma (،) where you'd breathe; a real "؟" on every question.
+  Spoken connectors where they do a job: إذن (so), في الواقع (actually), أليس كذلك؟ (right?), لحظة (wait), يعني (I mean).
+- Numbers, dates and percentages as Arabic words, with the right gender (ثلاث دراسات، ثلاثة باحثين), never digits.
+- Acronyms and abbreviations written out.
+- No Latin letters. Authors' names in Arabic letters, or "الباحثون"; terms in the Arabic form the field uses, explained once as in English.
+- Gender follows the voices, as in Hebrew: with Gemini's defaults host A (Sulafat) is female and host B (Achird) male. A speaks
+  in the feminine and B addresses her in the feminine (أنتِ، تعالي); B speaks in the masculine and A addresses him in the
+  masculine. The listener is addressed in the plural (أنتم، فكّروا). Third persons keep the gender the source gives.
+- No tashkeel, except on a word that could be misread; then on that word only.
+- Quotes: the author's key phrases in Arabic, in double quotes, translated once and reused word for word.
+<!-- prompt:skip (notes for the operator, not sent to the chat) -->
+CHECK: check-dialogue reads dialogue_ar.txt (؟ ، ؛ count as ? , ;); contractions are not counted; Latin letters WARN. As with a
+  Hebrew dialogue of an English source, facts, numbers and quotes are checked by hand against the source.
+RENDER: `python tools/run_pipeline.py dialogue --work WORK --language ar` (Gemini). Per-turn loudness and `--check` ask
+  CrisperWhisper for Arabic: untested; if the alignment fails, whole requests are leveled instead.
+<!-- /prompt:skip -->
+<!-- /prompt:lang -->
 
 CHECK:  python tools/flow.py check-dialogue WORK   (no new facts per section, key phrases, sentence length, contractions, both hosts in
         every section, no monologues, no section ending on a question, host balance, total length; WARN: the CONVERSATION and OPENING
         measures above (including who asks the questions), with one info line listing them all)
+<!-- prompt:skip (notes for the operator, not sent to the chat) -->
 RENDER (default from 2026-12-09): python tools/run_pipeline.py dialogue --work WORK [--sections B0,B1] [--check]
         -> audio_dialogue/dialogue_gemini.mp3 (Gemini cloud TTS, key in .env; see tools/render_gemini.py). Gemini reads the text
         as written: write for it as in WRITING FOR GEMINI above. Free tier: 10 requests a day; a 20-minute dialogue is
@@ -186,3 +227,5 @@ RENDER (local): uv run tools/render_dialogue.py WORK [--voice-a af_heart --voice
 
 FIRST USE (Johanson & Yanca ch. 11, 2,919 words, 18.7 min): the author loves the format. SECOND: Doel 2012 (2,782 words, about 15 min). THIRD: Strier article (translated, 4 batches; 2,207 words, about 12 min; now passes with no length flags). The voices are still robotic and not fluent;
 that is narration work (see `history.md` round 4), not a reason to change these writing rules.
+
+<!-- /prompt:skip -->

@@ -277,16 +277,20 @@ def dialogue_prompt(work: Path, meta: dict, docs: list[dict], language: str, mul
     total = sum(d["words"] for d in docs)
     lo, hi, _, _ = F.dialogue_bounds(total)
     hosts = hosts_for(len(docs))
-    out_name = "dialogue_he.txt" if language == "he" else "dialogue.txt"
+    out_name = F.DIALOGUE_FILE[language]
     rows = [f"| {doc_id(d['k'])} | {d['name']} | {'A' if d['k'] in hosts['A'] else 'B'} | {d['words']:,} | "
             f"{compact(d['ids'])} |" for d in docs]
     topic = meta.get("topic")
+    top, end = F.language_lines(language, " ".join(t for d in docs for t in source_md(d)))
+    multi_text, step7 = F.prompt_view(multi_text, language), F.prompt_view(step7, language)
     head = [
         f"# Write the combined two-host dialogue for `{work.name}` ({len(docs)} documents)",
         "",
+        *top,
         f"Write `dialogue/{out_name}` by the MULTI-SOURCE DIALOGUE prompt below. It builds on the step-7 prompt that follows it "
         "(conversation, critical reader, analogies, controversy meter, writing for Gemini"
-        f"{', Hebrew dialogue' if language == 'he' else ''}); where the two differ, the multi-source prompt wins. "
+        f"{f', {F.LANGUAGE_NAME[language]} dialogue' if language != 'en' else ''}); where the two differ, the multi-source "
+        "prompt wins. "
         "Write from the ideas and the sources at the end of this file. Answer with the dialogue file only.",
         "",
         "## The documents",
@@ -325,7 +329,7 @@ def dialogue_prompt(work: Path, meta: dict, docs: list[dict], language: str, mul
     body += ["", "---", "", "# THE SOURCES (numbers, names and quotes come from here; [Dk-Pn] = the ids of the tags)"]
     for d in docs:
         body += ["", f"## {doc_id(d['k'])}: {d['name']}"] + source_md(d)
-    return "\n".join(head + body) + "\n"
+    return "\n".join(head + body + end) + "\n"
 
 
 # ------------------------------------------------------------------------------------------------ the dialogue file
@@ -473,7 +477,7 @@ def check_idea_presence(parsed: dict, docs: list[dict], heard: list) -> tuple[li
     sample = " ".join(r["idea"] for rs in recs.values() for r in rs.values())
     if not sample:
         return [], ["idea presence not measured: no ideas files (docs/Dk/flow/ideas_NN.txt)"]
-    if F.is_hebrew(sample) != F.is_hebrew(" ".join(texts.values())):
+    if F.text_language(sample) != F.text_language(" ".join(texts.values())):
         return [], ["idea presence not measured: the ideas and the dialogue are in different languages"]
     weak = []
     for sec, ids in parsed["tags"].items():
@@ -588,12 +592,13 @@ def check_dialogue(work: Path, file: str | None = None) -> int:
     if file:
         path = Path(file)
     else:
-        path = next((p for p in (work / "dialogue" / "dialogue_he.txt", work / "dialogue" / "dialogue.txt") if p.exists()), None)
+        path = F.find_dialogue(work)
         if path is None:
-            print(f"ERROR no dialogue in {work / 'dialogue'}: write dialogue_he.txt (or dialogue.txt) from dialogue/prompt.md")
+            print(f"ERROR no dialogue in {work / 'dialogue'}: write dialogue_he.txt (or dialogue_ar.txt, dialogue.txt) from "
+                  "dialogue/prompt.md")
             return 1
     print(f"info  checking {path.name} ({len(docs)} documents)")
-    parsed = parse_multi(path.read_text(encoding="utf-8-sig"))
+    parsed = parse_multi(F.latin_punct(path.read_text(encoding="utf-8-sig")))
     if parsed["errors"]:
         for x in parsed["errors"]:
             print("ERROR", x)
@@ -646,6 +651,10 @@ def check_dialogue(work: Path, file: str | None = None) -> int:
         kb, kw, ki = F.check_keys(turns, " ".join(t for _, t in whole), sections, allowed)
         tb, ti = F.check_dialogue_terms(turns, F.load_previews(work))
         qb, qw = F.check_quotes(turns, per_batch, whole)
+        note = F.translation_note(heard, whole)
+        if note:            # a translated dialogue: quotes can't be compared word for word
+            qb, qw = [], []
+            info.append(note)
         qb = [re.sub(r"source of ((?:B\d+(?:, )?)+)", lambda m: "source of " + m.group(1).replace("B", "T"), x) for x in qb]
         qw = [re.sub(r"source of ((?:B\d+(?:, )?)+)", lambda m: "source of " + m.group(1).replace("B", "T"), x) for x in qw]
         cw_ = F.check_claims(turns, per_batch, whole)
@@ -684,8 +693,7 @@ def main() -> None:
     env = _load("podcaster_env")
     env.load_env()
     work = env.work_path(a.work)
-    stage = a.stage or ("dialogue" if a.file or any((work / "dialogue" / n).exists() for n in ("dialogue_he.txt", "dialogue.txt"))
-                        else "ideas")
+    stage = a.stage or ("dialogue" if a.file or F.find_dialogue(work) else "ideas")
     sys.exit(check_ideas(work) if stage == "ideas" else check_dialogue(work, a.file))
 
 

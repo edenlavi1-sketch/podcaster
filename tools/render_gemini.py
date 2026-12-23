@@ -15,8 +15,8 @@ order, so when one key is refused (its limit reached, or it stops working) a lon
 repo's; copy .env.example to .env). It is never printed. PODCASTER_OUTPUT in .env sets where the audio goes by default. .env can also set the defaults below (GEMINI_MODEL, GEMINI_VOICE_A/B,
 AUDIOCPP_CLI, CANARY_MODEL, CRISPERWHISPER_MODEL); a real environment variable wins over .env, a command-line option over both.
 DIALOGUE.txt is the render_dialogue.py format ([Bn] sections, "A: ..." / "B: ..." turns, optional [KEYS]); each turn is prepared
-for speech with tools/prepare_tts.py (--language he, the default when the text has Hebrew letters: sent as written;
-markup such as {T:..} and {S:..} is never sent).
+for speech with tools/prepare_tts.py (--language he, the default when the text has Hebrew letters, and --language ar, the
+default when it has Arabic letters: sent as written; markup such as {T:..} and {S:..} is never sent).
 Whole sections are packed into requests of up to --chunk-chars characters (the free tier counts requests per day; a longer
 section is split by turns; --per-section for one request per section). Each turn's text is sent word for word with a style: the turn's {S:note} mark, else --note.
 Each request's audio is cached by content (--cache, default OUT's folder/gemini_parts/<hash>.wav), so a re-run only pays for
@@ -70,6 +70,7 @@ load_env = ENV.load_env          # .env settings (tools/podcaster_env.py); a rea
 load_env()
 API = "https://generativelanguage.googleapis.com/v1beta"
 HEBREW = re.compile(r"[א-ת]")
+ARABIC = re.compile(r"[\u0621-\u064a]")      # Arabic: added 2026-12-23, untested (no full render or --check yet)
 MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash-tts"
 VOICES = {"A": os.environ.get("GEMINI_VOICE_A") or "Sulafat",   # Google's labels: Sulafat "warm" (female),
           "B": os.environ.get("GEMINI_VOICE_B") or "Achird"}    # Achird "friendly" (male)
@@ -497,8 +498,9 @@ def main() -> None:
     ap.add_argument("--section-gap", type=float, default=0.7)
     ap.add_argument("--level", type=float, default=-20.0, help="speech level of every chunk, dBFS")
     ap.add_argument("--pronunciations", help="extra pronunciations.tsv (the source's own)")
-    ap.add_argument("--language", choices=["he", "en"], help="he (Hebrew: the text is sent as written, markup removed) or en "
-                    "(English speech prep with tools/prepare_tts.py). Default: he if the dialogue has Hebrew letters, else en")
+    ap.add_argument("--language", choices=["he", "ar", "en"], help="he (Hebrew) or ar (Arabic, untested): the text is sent "
+                    "as written, markup removed; en: English speech prep with tools/prepare_tts.py. Default: he if the dialogue "
+                    "has Hebrew letters, ar if it has Arabic letters, else en")
     ap.add_argument("--per-section", action="store_true", help="one request per section (default: whole sections packed "
                     "into requests of up to --chunk-chars)")
     ap.add_argument("--check", action="store_true", help="transcribe the audio (Canary, local) and list the words that differ "
@@ -530,7 +532,8 @@ def main() -> None:
     except ValueError as e:
         sys.exit(f"{src}: {e}")
     if not a.language:
-        a.language = "he" if HEBREW.search(src.read_text(encoding="utf-8-sig")) else "en"
+        raw = src.read_text(encoding="utf-8-sig")
+        a.language = "he" if HEBREW.search(raw) else "ar" if ARABIC.search(raw) else "en"
         print(f"language: {a.language} (from the text; --language to override)")
     tables = P.load_table(HERE / "pronunciations.tsv")
     if a.pronunciations:

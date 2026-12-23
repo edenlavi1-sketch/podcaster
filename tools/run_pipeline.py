@@ -3,21 +3,23 @@
 
     python tools/run_pipeline.py source  book.pdf --work work/mybook [--skip 1] [--lang eng] [--dewarp]
         = OCR -> clean -> index. Skipped if the PDF and options are unchanged (use --force to redo).
-    python tools/run_pipeline.py import  lesson.docx --work work/lesson      (a .docx, .txt or text-layer .pdf, no OCR)
+    python tools/run_pipeline.py import  lesson.docx --work work/lesson      (a .docx, .pptx, .txt or text-layer .pdf, no OCR)
         = paragraphs (tools/import_text.py) -> batches (tools/flow.py batches). Word tables are not imported: the dialogue
         writer reads them from the original file. A .pdf first goes through tools/pdf_import.py (the PDF's own text layer ->
         <work>/source.txt, which you can read and correct; --pages, --keep-back-matter); a scan has no text layer: use `source`.
-    python tools/run_pipeline.py prompt --work work/lesson [--language he|en] [--out FILE]
+    python tools/run_pipeline.py prompt --work work/lesson [--language he|ar|en] [--out FILE]
         = ONE FILE TO PASTE INTO AN AI CHAT: the step-7 prompt, the length target per section (from the source size, as
         check-dialogue counts it) and every batch source -> <work>/dialogue/prompt.md. Hebrew by default (dialogue_he.txt),
-        whatever the source's language; --language en for an English dialogue (dialogue.txt).
-    python tools/run_pipeline.py dialogue --work work/mybook [--language he|en] [--engine gemini|speak|qwen] [--check]
+        whatever the source's language; --language en for an English dialogue (dialogue.txt), --language ar for an Arabic
+        one (dialogue_ar.txt; added 2026-12-23, untested).
+    python tools/run_pipeline.py dialogue --work work/mybook [--language he|ar|en] [--engine gemini|speak|qwen] [--check]
         = THE DIALOGUE AUDIO (step 7, two hosts). Default engine: Gemini cloud TTS (tools/render_gemini.py; key in .env, see
-        .env.example), both hosts in one request, cached per request. Reads dialogue/dialogue.txt (en) or dialogue/dialogue_he.txt
-        (he; picked first when both exist) -> audio_dialogue/dialogue_he_gemini.mp3 (dialogue_gemini.mp3).
+        .env.example), both hosts in one request, cached per request. Reads dialogue/dialogue_he.txt (he; picked first),
+        dialogue/dialogue_ar.txt (ar) or dialogue/dialogue.txt (en) -> audio_dialogue/dialogue_he_gemini.mp3 (dialogue_ar_gemini.mp3,
+        dialogue_gemini.mp3).
         --engine speak|qwen: the local engines (tools/render_dialogue.py, English only) -> audio_dialogue/dialogue.mp3.
     python tools/run_pipeline.py import-multi A.pdf B.docx [C D] --work work/class [--name Cohen --name Strier] [--topic "..."]
-    python tools/run_pipeline.py prompt-multi --work work/class [--stage ideas|dialogue] [--language he|en]
+    python tools/run_pipeline.py prompt-multi --work work/class [--stage ideas|dialogue] [--language he|ar|en]
         = MULTI-SOURCE MODE (tools/multi.py, design-multi-source.md): 2-4 documents for one class -> ideas per document, then
         one combined dialogue ([Tn: ids] theme sections, [CONNECT], [KEYS]); check with `python tools/multi.py check WORK`.
         A document may be an earlier work folder (its text and ideas are reused). `dialogue --work work/class` renders it.
@@ -110,7 +112,7 @@ def cmd_source(a, work: Path) -> None:
 
 def import_file(src: Path, work: Path, pages: str | None = None, keep_back_matter: bool = False,
                 translation: str | None = None, pdf_opts: list[str] | None = None) -> None:
-    """A .docx, .txt or text-layer .pdf -> clean/paragraphs.json and the batches (flow/). pdf_opts: pdf_import.py's repair
+    """A .docx, .pptx, .txt or text-layer .pdf -> clean/paragraphs.json and the batches (flow/). pdf_opts: pdf_import.py's repair
     options (--repair, --fixes FILE ...)."""
     if src.suffix.lower() == ".pdf":
         txt = work / "source.txt"
@@ -132,7 +134,8 @@ def cmd_import(a, work: Path) -> None:
     opts = (["--repair"] if a.repair else []) + [x for f in (a.fixes or []) for x in ("--fixes", str(Path(f).resolve()))]
     import_file(src, work, a.pages, a.keep_back_matter, a.translation, opts)
     print(f"\nnext: `run_pipeline.py prompt --work {a.work}` (one file for the AI chat), save its answer as "
-          f"{work / 'dialogue' / 'dialogue_he.txt'} (or dialogue.txt with --language en), `flow.py check-dialogue {work}`, then `dialogue`")
+          f"{work / 'dialogue' / 'dialogue_he.txt'} (dialogue.txt with --language en, dialogue_ar.txt with --language ar), "
+          f"`flow.py check-dialogue {work}`, then `dialogue`")
 
 
 # ------------------------------------------------------------------ multi-source mode (tools/multi.py, design-multi-source.md)
@@ -258,7 +261,7 @@ def cmd_prompt_multi(a, work: Path) -> None:
     out = Path(a.out) if a.out else work / "dialogue" / "prompt.md"
     out.write_text(text, encoding="utf-8")
     print(f"{out}: {len(text.split()):,} words. Paste it into an AI chat (or attach it), save the answer as "
-          f"{work / 'dialogue' / ('dialogue_he.txt' if a.language == 'he' else 'dialogue.txt')} and run "
+          f"{work / 'dialogue' / _load('flow').DIALOGUE_FILE[a.language]} and run "
           f"`python tools/multi.py check {work}`")
 
 
@@ -275,17 +278,20 @@ def build_prompt(work: Path, language: str, prompt_text: str) -> str:
     total = sum(F.words_of(t) for ps in per_batch.values() for _, t in ps)
     lo, hi, share, _ = F.dialogue_bounds(total)
     wpm = F.WORDS_PER_MIN
-    out_name = "dialogue_he.txt" if language == "he" else "dialogue.txt"
+    out_name = F.DIALOGUE_FILE[language]
     rows = []
     for b in batches:
         n = b["batch"]
         words = sum(F.words_of(t) for _, t in per_batch.get(n, []))
         rows.append(f"| [B{n}] | {', '.join(b.get('sections', [])) or '-'} | {words:,} | about {round(TARGET_SHARE * words, -1):,.0f} "
                     f"| {int(share * words):,} |")
+    top, end = F.language_lines(language, " ".join(p["text"] for p in pars))
     head = [
         f"# Write the two-host dialogue for `{work.name}`",
         "",
-        f"Write `dialogue/{out_name}` by following the prompt below{' and its HEBREW DIALOGUE section' if language == 'he' else ''}.",
+        *top,
+        f"Write `dialogue/{out_name}` by following the prompt below"
+        f"{f' and its {F.LANGUAGE_NAME[language].upper()} DIALOGUE section' if language != 'en' else ''}.",
         "The source is at the end of this file, already cut into batches: write one section [Bn] per batch, after an opening [B0],",
         "and close with [KEYS]. Each [Bn] may use only the numbers, names and quotes of its own batch (the paragraphs [Pn] listed",
         "under it); [B0] and [KEYS] may use the whole source. Answer with the dialogue file only, in the format the prompt gives.",
@@ -303,7 +309,7 @@ def build_prompt(work: Path, language: str, prompt_text: str) -> str:
         "",
         "---",
         "",
-        prompt_text.strip(),
+        F.prompt_view(prompt_text, language).strip(),
         "",
         "---",
         "",
@@ -322,7 +328,7 @@ def build_prompt(work: Path, language: str, prompt_text: str) -> str:
                 body += ["", f"### {p.get('section')}"]
                 last = p.get("section")
             body += ["", f"[P{i}] {p['text']}"]
-    return "\n".join(head + body) + "\n"
+    return "\n".join(head + body + end) + "\n"
 
 
 def cmd_prompt(a, work: Path) -> None:
@@ -334,22 +340,25 @@ def cmd_prompt(a, work: Path) -> None:
     text = build_prompt(work, a.language, prompt_text)
     out.write_text(text, encoding="utf-8")
     print(f"{out}: {len(text.split()):,} words. Paste it into an AI chat (or attach it), then save the answer as "
-          f"{work / 'dialogue' / ('dialogue_he.txt' if a.language == 'he' else 'dialogue.txt')} and run "
+          f"{work / 'dialogue' / _load('flow').DIALOGUE_FILE[a.language]} and run "
           f"`python tools/flow.py check-dialogue {work}`")
 
 
 def dialogue_file(work: Path, language: str | None) -> tuple[Path, str]:
-    """The dialogue to render and its language: dialogue/dialogue.txt is English, dialogue/dialogue_he.txt Hebrew.
-    With no --language, the one that exists (Hebrew if both do: Hebrew is the default language since 2026-12-14)."""
-    files = {"en": work / "dialogue" / "dialogue.txt", "he": work / "dialogue" / "dialogue_he.txt"}
+    """The dialogue to render and its language: dialogue/dialogue.txt is English, dialogue/dialogue_he.txt Hebrew,
+    dialogue/dialogue_ar.txt Arabic. With no --language, the one that exists: Hebrew first (the default language since
+    2026-12-14), then Arabic, then English."""
+    names = _load("flow").DIALOGUE_FILE
+    files = {k: work / "dialogue" / n for k, n in names.items()}
     if language:
         if not files[language].exists():
             sys.exit(f"no {files[language]}: write it first (skills/flow-step7-dialogue.md)")
         return files[language], language
-    for lang in ("he", "en"):
+    for lang in ("he", "ar", "en"):
         if files[lang].exists():
             return files[lang], lang
-    sys.exit(f"no dialogue in {work / 'dialogue'}: write dialogue_he.txt or dialogue.txt first (skills/flow-step7-dialogue.md)")
+    sys.exit(f"no dialogue in {work / 'dialogue'}: write dialogue_he.txt, dialogue_ar.txt or dialogue.txt first "
+             "(skills/flow-step7-dialogue.md)")
 
 
 def cmd_dialogue(a, work: Path) -> None:
@@ -476,7 +485,7 @@ def main() -> None:
     s.add_argument("--dewarp", action="store_true", help="straighten curled/photographed pages before OCR (see ocr_pdf.py)")
     s.add_argument("--force", action="store_true")
     s.add_argument("--renumber", action="store_true", help="allow re-running even though scripts already exist")
-    im = sub.add_parser("import", help="a .docx, .txt or text-layer .pdf source (no OCR) -> paragraphs and batches")
+    im = sub.add_parser("import", help="a .docx, .pptx, .txt or text-layer .pdf source (no OCR) -> paragraphs and batches")
     im.add_argument("file")
     im.add_argument("--translation", help="one line per paragraph (see tools/import_text.py)")
     im.add_argument("--pages", help=".pdf only: e.g. 2-13 (default: all)")
@@ -486,12 +495,12 @@ def main() -> None:
     im.add_argument("--fixes", action="append", help=".pdf only: the source's own fixes file (wrong<TAB>right, DROP, SPLIT, "
                     "HEAD rows); repeatable")
     pr = sub.add_parser("prompt", help="the step-7 prompt + length targets + batch sources in one file, for an AI chat")
-    pr.add_argument("--language", choices=["he", "en"], default="he",
-                    help="the dialogue's language (default he, also for an English source)")
+    pr.add_argument("--language", choices=["he", "ar", "en"], default="he",
+                    help="the dialogue's language (default he, also for an English source; ar is untested)")
     pr.add_argument("--out", help="default: <work>/dialogue/prompt.md")
     im.add_argument("--force", action="store_true", help="re-import even though a dialogue or scripts exist")
     imm = sub.add_parser("import-multi", help="2-4 documents for one class (files, or earlier work folders) -> docs/D1..D4")
-    imm.add_argument("files", nargs="+", help="a .docx, .txt or text-layer .pdf, or an earlier work folder (its text and "
+    imm.add_argument("files", nargs="+", help="a .docx, .pptx, .txt or text-layer .pdf, or an earlier work folder (its text and "
                      "ideas are reused; use that for a scan or a PDF that needs --pages)")
     imm.add_argument("--name", action="append", help="how the hosts call a document, in order (default: the file name); "
                      "repeat for each document")
@@ -499,12 +508,13 @@ def main() -> None:
     imm.add_argument("--force", action="store_true", help="replace a document that already has ideas for another text")
     pm = sub.add_parser("prompt-multi", help="multi-source: the ideas prompt, then the combined-dialogue prompt, for an AI chat")
     pm.add_argument("--stage", choices=["ideas", "dialogue"], help="default: ideas while a document lacks them, else dialogue")
-    pm.add_argument("--language", choices=["he", "en"], default="he", help="the dialogue's language (default he)")
+    pm.add_argument("--language", choices=["he", "ar", "en"], default="he", help="the dialogue's language (default he; "
+                    "ar is untested)")
     pm.add_argument("--topic", help="set or change the class topic (\"\" removes it)")
     pm.add_argument("--out", help="dialogue stage: default <work>/dialogue/prompt.md")
     dg = sub.add_parser("dialogue", help="the two-host dialogue audio (default: Gemini cloud TTS)")
-    dg.add_argument("--language", choices=["he", "en"], help="default: the dialogue file that exists, Hebrew first "
-                    "(dialogue_he.txt = he, dialogue.txt = en)")
+    dg.add_argument("--language", choices=["he", "ar", "en"], help="default: the dialogue file that exists, Hebrew first "
+                    "(dialogue_he.txt = he, dialogue_ar.txt = ar, dialogue.txt = en)")
     dg.add_argument("--engine", choices=["gemini", "speak", "qwen"], default="gemini",
                     help="gemini = cloud TTS, key in .env (default); speak = Kokoro, qwen = Qwen3-TTS (local, English only)")
     dg.add_argument("--voice-a")

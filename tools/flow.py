@@ -83,8 +83,149 @@ def is_hebrew(text: str) -> bool:
     return len(HEBREW_LETTER.findall(text)) > len(LATIN_LETTER.findall(text))
 
 
+# Arabic (added 2026-12-23, untested on a real dialogue): a third dialogue language, dialogue/dialogue_ar.txt.
+ARABIC_LETTER = re.compile(r"[\u0621-\u064a]")
+ARABIC_PUNCT = str.maketrans({"\u061f": "?", "\u060c": ",", "\u061b": ";"})     # ؟ ، ؛ -> ? , ;
+
+
+def is_arabic(text: str) -> bool:
+    """Mostly Arabic letters."""
+    return len(ARABIC_LETTER.findall(text)) > len(LATIN_LETTER.findall(text))
+
+
+def is_english(text: str) -> bool:
+    """Neither mostly Hebrew nor mostly Arabic: the English-only measures (contractions) apply."""
+    return not (is_hebrew(text) or is_arabic(text))
+
+
+def text_language(text: str) -> str:
+    """The language most of the letters are in (detect_language): any language, not only a script's he / ar / en."""
+    return detect_language(text)
+
+
+def latin_punct(text: str) -> str:
+    """Arabic question mark, comma and semicolon as their Latin forms, so the checks that look for "?" or split on "," read
+    an Arabic dialogue the same way."""
+    return text.translate(ARABIC_PUNCT)
+
+
+# The dialogue's file per language (run_pipeline.py, multi.py, check-dialogue and the app use the same names).
+DIALOGUE_FILE = {"he": "dialogue_he.txt", "ar": "dialogue_ar.txt", "en": "dialogue.txt"}
+
+# A source may be in any language (2026-12-23); a script is in he, ar or en. The language is told from the letters (the
+# alphabet), and for the Latin alphabet from common words; no download. "latin" / "cyrillic" when the alphabet is clear but
+# the language isn't.
+LANGUAGE_NAME = {"he": "Hebrew", "ar": "Arabic", "en": "English", "fa": "Persian", "ur": "Urdu", "ru": "Russian",
+                 "uk": "Ukrainian", "el": "Greek", "zh": "Chinese", "ja": "Japanese", "ko": "Korean", "hi": "Hindi",
+                 "th": "Thai", "hy": "Armenian", "ka": "Georgian", "fr": "French", "es": "Spanish", "de": "German",
+                 "it": "Italian", "pt": "Portuguese", "nl": "Dutch", "pl": "Polish", "tr": "Turkish", "sv": "Swedish",
+                 "latin": "a Latin-alphabet language", "cyrillic": "a Cyrillic-alphabet language"}
+ALPHABETS = [("he", r"[\u0590-\u05ff]"), ("ar", r"[\u0600-\u06ff\u0750-\u077f]"), ("cyrillic", r"[\u0400-\u04ff]"),
+             ("el", r"[\u0370-\u03ff]"), ("zh", r"[\u3400-\u4dbf\u4e00-\u9fff]"), ("ja", r"[\u3040-\u30ff]"),
+             ("ko", r"[\uac00-\ud7af]"), ("hi", r"[\u0900-\u097f]"), ("th", r"[\u0e00-\u0e7f]"),
+             ("hy", r"[\u0530-\u058f]"), ("ka", r"[\u10a0-\u10ff]"), ("latin", r"[A-Za-z\u00c0-\u024f]")]
+ALPHABETS = [(k, re.compile(p)) for k, p in ALPHABETS]
+COMMON_WORDS = {   # frequent short words, for Latin-alphabet text
+    "en": "the and of is that with this are was for from have not but which they",
+    "fr": "le les des est et une dans pour pas sur qui du au avec ce sont",
+    "es": "el los las del es una por con para como más pero sus está entre",
+    "de": "der die das und ist nicht ein eine mit den auf sich auch wird",
+    "it": "il che è per non sono della gli con del delle anche nel alla",
+    "pt": "os não uma com para dos das são mais também pelo pela ao foi",
+    "nl": "het een van niet dat op zijn voor met ook wordt maar bij aan",
+    "pl": "nie się jest że na do jak dla są oraz przez który tak od",
+    "tr": "ve bir bu için ile çok olarak gibi daha olan ama kadar sonra değil",
+    "sv": "och att det som är på för med inte av till den har ett",
+}
+COMMON_WORDS = {k: set(v.split()) for k, v in COMMON_WORDS.items()}
+
+
+def detect_language(text: str) -> str:
+    """A language code (LANGUAGE_NAME) for most of TEXT's letters; "en" when there are none."""
+    counts = {k: len(p.findall(text)) for k, p in ALPHABETS}
+    kind = max(counts, key=counts.get)
+    if not counts[kind]:
+        return "en"
+    if kind == "ar":
+        return "fa" if re.search("[\u067e\u0686\u0698\u06af]", text) and not re.search("[\u0679\u0688\u0691\u06ba\u06d2]", text) \
+            else "ur" if re.search("[\u0679\u0688\u0691\u06ba\u06d2]", text) else "ar"
+    if kind == "cyrillic":
+        return "uk" if re.search("[\u0456\u0457\u0454\u0491]", text) else "ru" if re.search("[\u044b\u044d]", text) else "cyrillic"
+    if kind == "zh" and counts["ja"]:
+        return "ja"
+    if kind != "latin":
+        return kind
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    hits = {k: sum(w in ws for w in words) for k, ws in COMMON_WORDS.items()}
+    best = max(hits, key=hits.get)
+    second = sorted(hits.values())[-2]
+    return best if hits[best] >= 2 and hits[best] > 1.5 * second else "latin"
+
+
+def alphabet_of(code: str) -> str:
+    """The alphabet a language code is written in: languages in one alphabet spell names the same way."""
+    return {"fa": "ar", "ur": "ar", "ru": "cyrillic", "uk": "cyrillic"}.get(code) or (
+        "latin" if code in COMMON_WORDS or code == "latin" else code)
+
+
+def translated(script: str, source: str) -> bool:
+    """The script is in another language than its source: quotes and key phrases can't be compared word for word."""
+    return detect_language(script) != detect_language(source)
+
+
+PROMPT_SKIP = re.compile(r"^<!-- prompt:skip\b.*?^<!-- /prompt:skip -->[ \t]*\n?", re.M | re.S)
+PROMPT_LANG = re.compile(r"^<!-- prompt:lang (\w+) -->[ \t]*\n(.*?)^<!-- /prompt:lang -->[ \t]*\n?", re.M | re.S)
+
+
+def prompt_view(skill: str, language: str) -> str:
+    """A skill file as the chat gets it (2026-12-23: a 49,000-character prompt was cut at 32,000 characters when pasted).
+    Left out: <!-- prompt:skip --> blocks (notes for whoever runs the tools: commands, settings, test history), and the
+    <!-- prompt:lang xx --> sections of the other output languages. Every rule the chat follows stays word for word."""
+    text = PROMPT_SKIP.sub("", skill)
+    text = PROMPT_LANG.sub(lambda m: m.group(2) if m.group(1) == language else "", text)
+    return re.sub(r"\n{3,}", "\n\n", text)
+
+
+def language_lines(language: str, source_text: str) -> tuple[list[str], list[str]]:
+    """The output language, said outright, for the top and the very end of a dialogue prompt. Reported 2026-12-23: with the
+    podcast language set to English and a Hebrew source, the chat wrote Hebrew; the prompt named the language only by the
+    file name, and the step-7 rules call Hebrew the default. -> (lines for the top, lines for the end)."""
+    code = detect_language(source_text)
+    out, other = LANGUAGE_NAME[language], code != language
+    src = LANGUAGE_NAME[code] if code not in ("latin", "cyrillic") else f"another language than {out}"
+    top = [f"## OUTPUT LANGUAGE: {out.upper()}",
+           f"Write the whole script in {out}: every turn, the opening, [KEYS] and the title. "
+           + (f"The source below is in {src}: translate as you write (names in {out} spelling, each quote translated once "
+              f"and then reused word for word). " if other else f"The source below is in {src} too. ")
+           + f"Any part of the source in yet another language is translated into {out} as well. "
+           + "This overrides anything in the prompt below that names another language."
+           + (f" Follow its {out.upper()} DIALOGUE section." if language != "en" else ""),
+           ""]
+    end = ["", "---", "",
+           f"REMINDER: write the script in {out} only" + (f", although the source above is in {src}." if other else ".")]
+    return top, end
+
+
+def find_dialogue(work: Path) -> Path | None:
+    """The dialogue read when none is named: Hebrew first (the default language), then Arabic, then English."""
+    return next((p for p in (work / "dialogue" / DIALOGUE_FILE[k] for k in ("he", "ar", "en")) if p.exists()), None)
+
+
+# Chinese, Japanese and Thai don't put spaces between words: their letters are counted as words at an average word length
+# (about 1.7 characters a word for Chinese and Japanese, 5 for Thai), so a source's size, and with it the dialogue's length
+# bounds, come out right in any language (2026-12-23). Korean puts spaces between words, as the alphabets do.
+NO_SPACE = ((re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]"), 1.7), (re.compile(r"[\u0e00-\u0e7f]"), 5.0))
+
+
 def words_of(t: str) -> int:
-    return len(t.split())
+    if not any(p.search(t) for p, _ in NO_SPACE):
+        return len(t.split())
+    rest = t
+    n = 0.0
+    for p, per_word in NO_SPACE:
+        n += len(p.findall(rest)) / per_word
+        rest = p.sub(" ", rest)
+    return round(n) + sum(1 for w in rest.split() if re.search(r"\w", w))    # punctuation left alone is no word
 
 
 def extract_facts(text: str) -> list[dict]:
@@ -115,6 +256,11 @@ def number_values(text: str) -> set[float]:
     """Numbers >= 10 mentioned in text, as digits or as English number words (one..nine are ignored: too casual)."""
     vals: set[float] = set()
     t = V.strip_noise(text)
+    # other languages' number formats (2026-12-23): 1 234 567 with (narrow) no-break or thin spaces, 1.234.567, 1'234,
+    # and a decimal comma (20,5 or 3,14: a comma not followed by exactly three digits)
+    t = re.sub(r"(?<=\d)[\u00a0\u202f\u2009'](?=\d{3}(?!\d))", "", t)
+    t = re.sub(r"\b\d{1,3}(?:\.\d{3}){2,}\b", lambda m: m.group(0).replace(".", ""), t)
+    t = re.sub(r"(?<!\d)(\d+),(\d{1,2}|\d{4,})(?!\d)", r"\1.\2", t)
     for m in re.finditer(r"\d[\d,]*(?:\.\d+)?", t):
         s = m.group(0).replace(",", "").rstrip(".")
         try:
@@ -172,6 +318,8 @@ def new_facts(source: str, script: str) -> tuple[list[str], list[str]]:
     new_nums = sorted(v for v in scr_vals if v not in src_vals)
     src_low = source.lower()
     new_names = []
+    if source.strip() and alphabet_of(detect_language(source)) != alphabet_of(detect_language(clean)):
+        return [str(int(v)) if v == int(v) else str(v) for v in new_nums], []   # names are spelled in another alphabet
     for n in V.names_in(clean):
         from_alias = any(alias == n and key.lower() in src_low for key, alias in V.ALIASES.items())  # "UK" for "United Kingdom"
         if n.lower() in src_low or from_alias or n.lower() in ("english", "british", "britain", "covid"):
@@ -597,7 +745,7 @@ def cmd_check_summary(a, work: Path) -> int:
             if len(s.split()) > 35:
                 bad.append(f"B{n}: sentence of {len(s.split())} words is too long to follow by ear: \"{s[:50]}...\"")
         recs = work / "flow" / f"ideas_{n:02d}.txt"
-        if recs.exists():
+        if recs.exists() and not translated(body, src):     # a translation can't hold the key phrases word for word
             keys = [x for r in parse_ideas(recs).values() for x in r["key"]]
             norm = lambda t: re.sub(r"\W+", " ", t.lower()).strip()
             hit = [x for x in keys if norm(x) in norm(body)]
@@ -609,11 +757,12 @@ def cmd_check_summary(a, work: Path) -> int:
             warn.append(f"batch {n} is finished but has no summary section")
     c = len(L.CONTRACTION.findall(re.sub(r"\{[^}]*\}|\[B\d+\]", " ", txt)))
     rate = 100 * c / max(1, total)
-    hebrew = is_hebrew(txt)     # contractions are an English measure: Hebrew has none to count
-    if rate < 1.0 and not hebrew:
+    english = is_english(txt)   # contractions are an English measure: Hebrew and Arabic have none to count
+    if rate < 1.0 and english:
         bad.append(f"voice: {rate:.1f} contractions per 100 words (need 1.0 or more)")
     print(f"summary: {total} words over {len(seen)} batch(es) (about {total / 215:.1f} min spoken); "
-          + ("Hebrew, no contraction count" if hebrew else f"contractions {rate:.1f}/100"))
+          + (f"contractions {rate:.1f}/100" if english else
+             f"{'Hebrew' if is_hebrew(txt) else 'Arabic'}, no contraction count"))
     for x in bad:
         print("ERROR", x)
     for x in warn:
@@ -680,16 +829,19 @@ GLUED_TURN = re.compile(r"(?:^|\s)[AB]:\s")
 
 def check_turn_text(turns) -> tuple[list[str], list[str]]:
     """ERROR: a turn marker inside a turn ("... of the profession. A: and after ..."), two turns glued on one line by an edit.
-    WARN: Latin letters in a Hebrew dialogue (HEBREW DIALOGUE: no Latin letters; audio tags <...> and marks {...} aside)."""
+    WARN: Latin letters in a Hebrew or Arabic dialogue (HEBREW / ARABIC DIALOGUE: no Latin letters; audio tags <...> and
+    marks {...} aside)."""
     bad, warn = [], []
-    hebrew = is_hebrew(" ".join(t for *_, t in turns))
+    joined = " ".join(t for *_, t in turns)
+    lang = "Hebrew" if is_hebrew(joined) else "Arabic" if is_arabic(joined) else None
     for j, (sec, spk, text) in enumerate(turns, 1):
         heard = re.sub(r"<[^>]*>", " ", spoken_turn(text))
         if GLUED_TURN.search(heard):
             bad.append(f"{RD.section_label(sec)} {spk} (turn {j}): another turn's 'A:' / 'B:' inside this turn; put it on its own line")
-        latin = re.findall(r"[A-Za-z]{2,}", heard) if hebrew else []
+        latin = re.findall(r"[A-Za-z]{2,}", heard) if lang else []
         if latin:
-            warn.append(f"{RD.section_label(sec)} {spk} (turn {j}): Latin letters in a Hebrew dialogue: {' '.join(latin[:5])}")
+            warn.append(f"{RD.section_label(sec)} {spk} (turn {j}): Latin letters in {'an' if lang == 'Arabic' else 'a'} {lang} "
+                        f"dialogue: {' '.join(latin[:5])}")
     return bad, warn
 
 
@@ -716,13 +868,19 @@ SIGNPOST_MAX_WORDS = 45    # a section's first turn: a short signpost, not the w
 # Each pattern also has the Hebrew forms (Hebrew is the default dialogue language since 2026-12-14). A Hebrew word may carry
 # a one-letter prefix (ו and, ש that, כ as, ל to, ב in, מ from, ה the), so HE_PREFIX allows one.
 HE_PREFIX = r"(?:וכש|כש|[ושכלבמה])?"
+# Arabic (2026-12-23, untested): a word may carry و (and) or ف (so) in front; possessive endings (كتابي) are not counted.
+AR_PREFIX = r"(?:[وف])?"
 PERSON = re.compile(r"\b(?:i|i'm|i'd|i've|i'll|me|my|we|we're|we've|we'll|we'd|us|our|you|you're|you've|you'd|you'll|your)\b"
                     r"|\b" + HE_PREFIX + r"(?:אני|אנחנו|אתם|אתן|את|אתה|לי|לנו|לכם|לך|שלי|שלנו|שלכם|שלך|אותי|אותנו|אתכם|"
-                    r"אותך|איתי|איתנו|איתכם|איתך)(?!\w)", re.I)
-STOCK_OPEN = re.compile(r"^(?:exactly|absolutely|great point|good point|precisely|indeed|בדיוק|בהחלט|לגמרי|נקודה טובה)(?!\w)", re.I)
-DEEP_Q = re.compile(r"(?:\b(?:why|how)\b|\b" + HE_PREFIX + r"(?:למה|איך|מדוע|כיצד)(?!\w))[^?.!]*\?", re.I)
+                    r"אותך|איתי|איתנו|איתכם|איתך)(?!\w)"
+                    r"|\b" + AR_PREFIX + r"(?:أنا|نحن|أنت|أنتم|أنتن|لي|لنا|لكم|لك|معي|معنا|معكم|معك)(?!\w)", re.I)
+STOCK_OPEN = re.compile(r"^(?:exactly|absolutely|great point|good point|precisely|indeed|בדיוק|בהחלט|לגמרי|נקודה טובה|"
+                        r"بالضبط|تمامًا|تماما|بالتأكيد|نقطة جيدة)(?!\w)", re.I)
+DEEP_Q = re.compile(r"(?:\b(?:why|how)\b|\b" + HE_PREFIX + r"(?:למה|איך|מדוע|כיצד)(?!\w)|\b" + AR_PREFIX
+                    + r"(?:لماذا|كيف)(?!\w))[^?.!]*\?", re.I)
 PARAPHRASE = re.compile(r"\b(?:so you're saying|you mean|in other words|so what you're saying|if i follow|במילים אחרות|"
-                        r"אם הבנתי|זאת אומרת ש|אז את אומרת|אז אתה אומר|את מתכוונת|אתה מתכוון)(?!\w)", re.I)
+                        r"אם הבנתי|זאת אומרת ש|אז את אומרת|אז אתה אומר|את מתכוונת|אתה מתכוון|"
+                        r"بعبارة أخرى|إذا فهمت|تقصد|تقصدين|يعني أنك)(?!\w)", re.I)
 
 
 REPLY_OPEN = re.compile(r"^(?:yes|yeah|yep|no|right|okay|ok|exactly|true|well|oh|huh|hm+|wait|so|sure|pretty much|"
@@ -732,7 +890,10 @@ REPLY_OPEN = re.compile(r"^(?:yes|yeah|yep|no|right|okay|ok|exactly|true|well|oh
                         # added 2026-12-20, the first multi-source dialogue), and "מה" (what) opening a reply question
                         r"|^ו?(?:כן|לא|נכון|בדיוק|אז|רגע|אוקיי|טוב|אה|וואו|נו|כלומר|זה|זאת|זו|כי|קרוב|גם|אבל|למה|איך|"
                         r"ממש|יפה|מעניין|הוגן|כמו|מה|אולי|למשל|מסכים|מסכימה|ניחשת|שוב|הבנתי|ברור|חזק|שאלה טובה|"
-                        r"הערה טובה)(?!\w)", re.I)
+                        r"הערה טובה)(?!\w)"
+                        # Arabic (2026-12-23, untested), also with و / ف in front
+                        r"|^[وف]?(?:نعم|لا|صحيح|بالضبط|إذن|طيب|حسنًا|حسنا|آه|انتظر|انتظري|يعني|لأن|لكن|لماذا|كيف|ماذا|ما|"
+                        r"ربما|مثلًا|مثلا|فعلًا|فعلا|أوافق|أوافقك|بالطبع|تمامًا|تماما|سؤال جيد|مثير للاهتمام)(?!\w)", re.I)
 AUDIO_TAG_START = re.compile(r"^(?:<[^>]{1,30}>\s*)+")      # <sigh>, <chuckle>: Gemini audio tags, never words
 
 
@@ -870,12 +1031,11 @@ def cmd_check_dialogue(a, work: Path) -> int:
     the dialogue, quotes verbatim in the source, number claims that match their source sentence, rare words (info)."""
     if getattr(a, "file", None):
         path = Path(a.file)
-    else:   # Hebrew is the default dialogue language (since 2026-12-14): dialogue_he.txt first, else dialogue.txt
-        path = next((p for p in (work / "dialogue" / "dialogue_he.txt", work / "dialogue" / "dialogue.txt") if p.exists()),
-                    work / "dialogue" / "dialogue_he.txt")
+    else:   # Hebrew is the default dialogue language (since 2026-12-14): dialogue_he.txt, then dialogue_ar.txt, dialogue.txt
+        path = find_dialogue(work) or work / "dialogue" / DIALOGUE_FILE["he"]
     print(f"info  checking {path.name}")
     try:
-        turns = RD.parse_dialogue(path.read_text(encoding="utf-8-sig"))
+        turns = RD.parse_dialogue(latin_punct(path.read_text(encoding="utf-8-sig")))
     except ValueError as e:
         print("ERROR", e)
         return 1
@@ -913,6 +1073,10 @@ def cmd_check_dialogue(a, work: Path) -> int:
     qb, qw = check_quotes(turns, per_batch, whole)
     cw = check_claims(turns, per_batch, whole, getattr(a, "claim_overlap", CLAIM_OVERLAP))
     vw, vinfo = check_conversation(heard)
+    note = translation_note(heard, whole)
+    if note:
+        qb, qw = [], []
+        info.append(note)
     bad, warn, info = bad + kb + tb + qb, warn + kw + qw + cw + vw, info + tinfo + vinfo
     print(f"dialogue: {len(turns)} turns, about {sum(words_of(t) for *_, t in heard) / WORDS_PER_MIN:.1f} min at "
           f"{WORDS_PER_MIN} words/min (plus pauses)" + (", with a closing [KEYS] section" if any(s == RD.KEYS for s, *_ in turns) else ""))
@@ -1442,6 +1606,15 @@ def check_dialogue_terms(turns, previews: dict[str, str] | None = None) -> tuple
     return bad, [f"{n} explained term(s) {{T:}} checked in the dialogue"] + accepted
 
 
+def translation_note(heard, whole: list) -> str | None:
+    """When the script is in another language than its source: the info line that says quotes weren't compared."""
+    script, source = " ".join(t for *_, t in heard), " ".join(t for _, t in whole)
+    if not translated(script, source):
+        return None
+    return (f"quotes not compared word for word: the script is in {LANGUAGE_NAME[detect_language(script)]}, the source in "
+            f"{LANGUAGE_NAME[detect_language(source)]} (check the quotes by hand)")
+
+
 def check_quotes(turns, per_batch: dict, whole: list) -> tuple[list[str], list[str]]:
     """Text in double quotes in a turn is a citation: it must be in that section's batch source (whole source for [B0] and
     [KEYS]), verbatim as whole words, case and punctuation ignored; "..." splits a quote into parts that must each occur.
@@ -1481,7 +1654,8 @@ def claim_stems(t: str) -> set[str]:
     t = t.lower().replace("per cent", "percent")
     plural = lambda w: w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w     # rates = rate
     return ({plural(w)[:5] for w in re.findall(r"[a-z]+", t) if len(w) >= 4 and w not in _CLAIM_STOP}
-            | {s for s in map(he_stem, re.findall(r"[א-ת]+", t)) if len(s) >= 3 and s not in HE_STOP})
+            | {s for s in map(he_stem, re.findall(r"[א-ת]+", t)) if len(s) >= 3 and s not in HE_STOP}
+            | {s for s in map(ar_stem, re.findall(r"[\u0621-\u064a]+", AR_MARKS.sub("", t))) if len(s) >= 3})
 
 
 # Hebrew (the default dialogue language since 2026-12-14): function words dropped, and a crude stem: one prefix letter
@@ -1489,6 +1663,29 @@ def claim_stems(t: str) -> set[str]:
 HE_STOP = set("""את של על עם זה זו זאת הוא היא הם הן גם כל לא כן יש אין אבל או אם כי מה מי איך למה כמו רק עוד כבר אז
     היה היתה הייתה היו להיות אחד אחת בין לפי אצל כדי אני אנחנו אתם אתה הרי כלומר בעצם נכון רגע ממש מאוד יותר פחות
     הזה הזאת היום עוד בעוד""".split())
+
+
+# Arabic (2026-12-23, untested): marks (tashkeel, tatweel) dropped, alef forms joined, function words dropped, the article or
+# one prefix letter (و and, ف so, ب in, ل to, ك as) off a longer word, then the first 4 letters. As crude as the others.
+AR_MARKS = re.compile("[\u064b-\u0652\u0640]")
+AR_LETTERS = str.maketrans({"\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627", "\u0629": "\u0647",
+                            "\u0649": "\u064a"})
+AR_STOP = set("""في من على الي عن مع هذا هذه ذلك تلك التي الذي الذين هو هي هم انا نحن انت انتم ان كان كانت لا ما لم لن قد كل
+    بعض او ثم لكن بل حتي اذا اذن اي كما عند بين هنا هناك نعم يعني جدا اكثر اقل ايضا فقط هل كيف لماذا ماذا""".split())
+
+
+def ar_stem(w: str) -> str:
+    w = w.translate(AR_LETTERS)
+    if w in AR_STOP:
+        return ""
+    for pre in ("وال", "فال", "بال", "كال", "لل", "ال"):
+        if w.startswith(pre) and len(w) - len(pre) >= 3:
+            w = w[len(pre):]
+            break
+    else:
+        if len(w) > 4 and w[0] in "وفبلك":
+            w = w[1:]
+    return w[:4]
 
 
 def he_stem(w: str) -> str:
@@ -1499,7 +1696,19 @@ def he_stem(w: str) -> str:
 
 
 def split_sentences(t: str) -> list[str]:
-    return [x.strip() for x in re.split(r"(?<=[.!?])[\"”’]?\s+(?=[\"“‘(]?[A-Z0-9א-ת])", t) if x.strip()]
+    """Sentences: after . ! ? and a space, unless the next word starts lower case (an abbreviation, "e.g. this"); after
+    Chinese and Japanese 。！？ without a space. Any alphabet: a letter without case (Hebrew, Arabic) starts a sentence."""
+    out: list[str] = []
+    for part in re.split(r"(?<=[.!?])[\"”’]?\s+|(?<=[。！？])", t):
+        part = part.strip()
+        if not part:
+            continue
+        first = part.lstrip("\"“‘(")[:1]
+        if out and first.islower():
+            out[-1] += " " + part
+        else:
+            out.append(part)
+    return out
 
 
 def claim_window(sentence: str, v: float, need: int) -> set[str]:
@@ -1596,7 +1805,8 @@ def main() -> None:
     ck = sub.add_parser("check-keys", help="key phrases of step 2 spoken verbatim in each batch's talk-through")
     ck.add_argument("work")
     ck.add_argument("n", type=int, nargs="?", help="one batch (default: every batch with an ideas file)")
-    cd = sub.add_parser("check-dialogue", help="extended summary: two hosts (dialogue/dialogue_he.txt, else dialogue.txt)")
+    cd = sub.add_parser("check-dialogue", help="extended summary: two hosts (dialogue/dialogue_he.txt, else "
+                        "dialogue_ar.txt, else dialogue.txt)")
     cd.add_argument("work")
     cd.add_argument("--file")
     cd.add_argument("--max-share", type=float, help="a section may be this share of its batch (default 0.7)")

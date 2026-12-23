@@ -44,6 +44,59 @@ class Prompt(unittest.TestCase):
         self.assertIn("`dialogue/dialogue_he.txt`", text)
         self.assertIn("HEBREW DIALOGUE", text)
 
+    def test_output_language_said_outright_at_the_top_and_the_end(self):
+        """Reported 2026-12-23: podcast language English, a Hebrew source, and the chat wrote Hebrew. The prompt now names
+        the output language at the top and again after the source."""
+        with tempfile.TemporaryDirectory() as d:
+            work = work_folder(Path(d))
+            text = rp.build_prompt(work, "en", "LANGUAGE: Hebrew by default")
+        top = text[: text.index("LANGUAGE: Hebrew by default")]
+        self.assertIn("## OUTPUT LANGUAGE: ENGLISH", top)
+        self.assertIn("This overrides anything in the prompt below that names another language.", top)
+        self.assertIn("REMINDER: write the script in English only", text.rstrip().splitlines()[-1])
+        F = rp._load("flow")
+        top, end = F.language_lines("en", "The study shows that welfare states are not the same in the north and the south.")
+        self.assertIn("The source below is in English too.", top[1])
+        self.assertEqual(end[-1], "REMINDER: write the script in English only.")
+        top, end = F.language_lines("en", "מאז פרוץ המלחמה אנחנו חווים עלייה גדולה")
+        self.assertIn("The source below is in Hebrew: translate as you write", top[1])
+        self.assertEqual(end[-1], "REMINDER: write the script in English only, although the source above is in Hebrew.")
+        top, _ = F.language_lines("he", "Hello there, a source in English.")
+        self.assertIn("Follow its HEBREW DIALOGUE section.", top[1])
+
+    def test_prompt_leaves_out_operator_notes_and_other_languages(self):
+        """2026-12-23: the chat gets the writing rules, not the notes for whoever runs the tools, nor the other languages'
+        sections. The real step-7 prompt: every rule line the chat needs is still there, word for word."""
+        skill = (Path(__file__).resolve().parent.parent / "skills" / "flow-step7-dialogue.md").read_text(encoding="utf-8")
+        F = rp._load("flow")
+        for lang in ("en", "he", "ar"):
+            view = F.prompt_view(skill, lang)
+            self.assertNotIn("<!--", view)
+            for gone in ("render_gemini.py turns the score", "Request settings (tools/render_gemini.py)", "FIRST USE",
+                         "RENDER (local)", "Kokoro only", "INPUT: flow/ideas_NN.txt", "LANGUAGE: Hebrew by default"):
+                self.assertNotIn(gone, view)
+            for kept in ("THE CRITICAL READER", "CONTROVERSY METER", "81-100 sharply contested", "WRITING FOR GEMINI",
+                         "<short pause>", "QUOTES: double quotes mean a citation", "CLOSING [KEYS]", "SUBJECT MATTER",
+                         "OUTPUT: dialogue/dialogue_he.txt", "TRANSLATED SOURCES"):
+                self.assertIn(kept, view)
+            self.assertEqual("HEBREW DIALOGUE (" in view, lang == "he")
+            self.assertEqual("ARABIC DIALOGUE (" in view, lang == "ar")
+            self.assertLess(len(view), len(skill) - 6000)
+        demo = "a\n<!-- prompt:skip -->\nnote\n<!-- /prompt:skip -->\n<!-- prompt:lang he -->\nheb\n<!-- /prompt:lang -->\nb\n"
+        self.assertEqual(F.prompt_view(demo, "he"), "a\nheb\nb\n")
+        self.assertEqual(F.prompt_view(demo, "en"), "a\nb\n")
+
+    def test_arabic_names_the_arabic_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = rp.build_prompt(work_folder(Path(d)), "ar", "x")
+        self.assertIn("`dialogue/dialogue_ar.txt`", text)
+        self.assertIn("ARABIC DIALOGUE", text)
+
+    def test_the_skill_has_the_arabic_rules(self):
+        skill = (Path(__file__).resolve().parent.parent / "skills" / "flow-step7-dialogue.md").read_text(encoding="utf-8")
+        self.assertIn("ARABIC DIALOGUE", skill)
+        self.assertIn("dialogue/dialogue_ar.txt", skill)
+
 
 if __name__ == "__main__":
     unittest.main()

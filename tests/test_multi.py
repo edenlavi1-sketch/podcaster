@@ -200,6 +200,8 @@ class Prompt(unittest.TestCase):
             text = M.dialogue_prompt(w, meta, docs, "he", "MULTI BODY", "STEP 7 BODY")
         total = sum(dd["words"] for dd in docs)
         self.assertIn("Write `dialogue/dialogue_he.txt`", text)
+        self.assertIn("## OUTPUT LANGUAGE: HEBREW", text)
+        self.assertIn("REMINDER: write the script in Hebrew only", text)
         self.assertIn("| D1 | Cohen | A |", text)
         self.assertIn("| D2 | Strier | B |", text)
         self.assertIn("Class topic (from the user", text)

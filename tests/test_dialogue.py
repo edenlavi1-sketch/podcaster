@@ -115,6 +115,98 @@ class Hebrew(unittest.TestCase):
         self.assertEqual(len(F.split_sentences("זו ירידה דרמטית. והיא מראה שמניעה עובדת.")), 2)
 
 
+class Arabic(unittest.TestCase):
+    """Arabic (added 2026-12-23, untested on a real dialogue): read as Arabic, its punctuation as Latin, no English-only
+    measures."""
+
+    def test_language_and_punctuation(self):
+        self.assertTrue(F.is_arabic("A: مرحبًا، كيف حالك؟ B: بخير، OK."))
+        self.assertFalse(F.is_english("A: مرحبًا، كيف حالك؟"))
+        self.assertEqual(F.text_language("שלום לכולם"), "he")
+        self.assertEqual(F.text_language("مرحبًا بالجميع"), "ar")
+        self.assertEqual(F.text_language("The hosts said that this is the end of the show."), "en")
+        self.assertEqual(F.latin_punct("لماذا؟ لأن، ببساطة؛ هكذا."), "لماذا? لأن, ببساطة; هكذا.")
+
+    def test_conversation_measures_read_arabic(self):
+        self.assertTrue(F.picks_up("الحملة مكلفة جدًا.", "صحيح، ومع ذلك تصل إلى الجميع."))
+        self.assertTrue(F.picks_up("في ألمانيا نجحت الحملة.", "والحملة هذه تموَّل اليوم في دول أخرى."))  # a shared stem, with a prefix
+        self.assertEqual(len(F.PERSON.findall("أنا أعتقد أنكم ستوافقون، ونحن لنا دور.")), 3)
+        self.assertEqual(len(F.DEEP_Q.findall(F.latin_punct("ولماذا الرجال بالذات؟ لأن طلب المساعدة صعب عليهم."))), 1)
+        self.assertTrue(F.STOCK_OPEN.match("بالضبط، هذا هو الأمر."))
+        self.assertEqual(len(F.split_sentences("هذا انخفاض كبير. وهو يبيّن أن الوقاية تنجح.")), 2)
+
+    def test_latin_letters_warn_in_arabic(self):
+        _, warn = F.check_turn_text([(1, "A", "هذا ما يسمى empowerment في العمل الاجتماعي."), (1, "B", "صحيح، التمكين.")])
+        self.assertTrue(any("Latin letters in an Arabic dialogue: empowerment" in w for w in warn), warn)
+
+    def test_dialogue_file_order(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            work = Path(d)
+            (work / "dialogue").mkdir()
+            self.assertIsNone(F.find_dialogue(work))
+            (work / "dialogue" / "dialogue.txt").write_text("[B0]\nA: Hi.\n", encoding="utf-8")
+            self.assertEqual(F.find_dialogue(work).name, "dialogue.txt")
+            (work / "dialogue" / "dialogue_ar.txt").write_text("[B0]\nA: مرحبًا.\n", encoding="utf-8")
+            self.assertEqual(F.find_dialogue(work).name, "dialogue_ar.txt")
+            (work / "dialogue" / "dialogue_he.txt").write_text("[B0]\nA: שלום.\n", encoding="utf-8")
+            self.assertEqual(F.find_dialogue(work).name, "dialogue_he.txt")
+
+
+class AnyLanguage(unittest.TestCase):
+    """A source in any language (2026-12-23): its language is told, its size and numbers read right, and a translated
+    script isn't faulted for quotes, key phrases or names it can't hold word for word."""
+
+    def test_languages_told_from_the_text(self):
+        samples = {"Les États-providence sont différents dans les pays du Nord et pour les autres.": "fr",
+                   "Los estados de bienestar son distintos en los países del norte y por eso.": "es",
+                   "Der Wohlfahrtsstaat ist nicht überall gleich, und das ist auch gut so.": "de",
+                   "Государство всеобщего благосостояния существует в разных формах.": "ru",
+                   "Держава загального добробуту існує в різних формах.": "uk",
+                   "福利国家在不同国家有不同的形式。": "zh", "福祉国家は国によって異なる形をとります。": "ja",
+                   "دولت رفاه در کشورهای مختلف شکل‌های گوناگونی دارد و پژوهش": "fa", "Η κοινωνική πολιτική": "el",
+                   "The study shows that welfare states are not the same.": "en", "שלום לכולם": "he"}
+        for text, code in samples.items():
+            self.assertEqual(F.detect_language(text), code, text)
+        self.assertEqual(F.alphabet_of("fr"), F.alphabet_of("en"))
+        self.assertNotEqual(F.alphabet_of("ru"), F.alphabet_of("en"))
+
+    def test_words_without_spaces(self):
+        self.assertEqual(F.words_of("福利国家在不同国家有不同的形式。"), 9)       # 15 characters / 1.7
+        self.assertEqual(F.words_of("Two words"), 2)
+        self.assertEqual(F.words_of("Le mot 福利国家"), 4)
+
+    def test_number_formats(self):
+        self.assertEqual(sorted(F.number_values("20,5 % und 1.234.567 Euro, 1 234 personnes, 3,14")),
+                         [3.14, 20.5, 1234.0, 1234567.0])
+        self.assertEqual(sorted(F.number_values("1,234 people in 2010")), [1234.0, 2010.0])
+        self.assertEqual(F.new_facts("Le taux est de 20,5 %.", "The rate is 20.5 percent.")[0], [])
+
+    def test_sentences_in_any_alphabet(self):
+        self.assertEqual(F.split_sentences("Это первое. Это второе."), ["Это первое.", "Это второе."])
+        self.assertEqual(F.split_sentences("第一句。第二句。"), ["第一句。", "第二句。"])
+        self.assertEqual(len(F.split_sentences("See e.g. this one. Next.")), 2)
+
+    def test_translated_script_quotes_and_names(self):
+        heard = [(1, "A", 'Esping-Andersen calls them "three worlds of welfare capitalism", and Sweden is one.')]
+        whole = [(1, "Esping-Andersen parle des « trois mondes de l'État-providence » et la Suède en fait partie pour les "
+                     "auteurs.")]
+        self.assertIn("the script is in English, the source in French", F.translation_note(heard, whole))
+        self.assertIsNone(F.translation_note(heard, [(1, "Esping-Andersen speaks of the three worlds of the welfare "
+                                                         "state, and that is the main idea of the book.")]))
+        self.assertEqual(F.new_facts("אספינג-אנדרסן מדבר על שלושה עולמות", "Esping-Andersen and Sweden")[1], [])
+        self.assertEqual(F.new_facts("Esping-Andersen parle de la Suède et du Danemark.", "Esping-Andersen and Norway")[1],
+                         ["Norway"])        # one alphabet: a new name is still caught
+
+    def test_prompt_for_any_source(self):
+        top, end = F.language_lines("en", "Государство всеобщего благосостояния существует в разных формах.")
+        self.assertIn("The source below is in Russian: translate as you write", top[1])
+        self.assertEqual(end[-1], "REMINDER: write the script in English only, although the source above is in Russian.")
+        top, _ = F.language_lines("he", "Kiswahili ni lugha ya Afrika Mashariki.")
+        self.assertIn("The source below is in another language than Hebrew: translate as you write", top[1])
+        self.assertIn("Any part of the source in yet another language is translated into Hebrew as well.", top[1])
+
+
 class QwenNotes(unittest.TestCase):
     def test_notes_tsv_with_header_and_comments(self):
         self.assertEqual(R.load_notes("turn\tnote\n# a comment\n1\tsurprised question\n\n3\tlanding the conclusion\n"),
