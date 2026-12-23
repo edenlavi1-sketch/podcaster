@@ -157,6 +157,7 @@ const WORDS = {
     su_title: "Welcome to Podcaster", su_steps: ["Languages", "Gemini key", "Voices", "Folder", "Extra tools", "Check"],
     su_lang_sub: "Choose the language of the screens and of the podcasts you'll make.",
     su_key_sub: "The voices come from Google's Gemini. Each person uses their own free key.",
+    skip_now: "Skip for now", su_key_skip: "No key yet? Skip it for now: reading the article, the prompts, the script check and a summary's text all work without one. Only the audio needs the key, and you can add it any time in Settings.",
     su_folder_sub: "Your podcasts, their scripts and audio are kept in this folder.",
     su_extras_sub: "Optional and large. The app works without them; they make the audio more even and can check it by listening.",
     su_extras_find: "Use files already on this PC", su_extras_get: "Download the chosen tools",
@@ -336,6 +337,7 @@ const WORDS = {
     su_title: "ברוכים הבאים ל-Podcaster", su_steps: ["שפות", "מפתח Gemini", "קולות", "תיקייה", "כלים נוספים", "בדיקה"],
     su_lang_sub: "בוחרים את שפת הממשק ואת שפת הפודקאסטים שתפיקו.",
     su_key_sub: "הקולות מגיעים מ-Gemini של Google. כל אחד משתמש במפתח חינמי משלו.",
+    skip_now: "דילוג בינתיים", su_key_skip: "אין עדיין מפתח? אפשר לדלג בינתיים: קריאת המאמר, הפרומפטים, בדיקת התסריט וטקסט של סיכום עובדים בלעדיו. רק השמע צריך את המפתח, ואפשר להוסיף אותו בכל זמן בהגדרות.",
     su_folder_sub: "הפודקאסטים, התסריטים והשמע נשמרים בתיקייה הזו.",
     su_extras_sub: "רשות, וגדולים. האפליקציה עובדת גם בלעדיהם; הם הופכים את השמע לאחיד יותר ויכולים לבדוק אותו בהאזנה.",
     su_extras_find: "שימוש בקבצים שכבר במחשב", su_extras_get: "הורדת הכלים שנבחרו",
@@ -519,6 +521,7 @@ const WORDS = {
     su_title: "مرحبًا بك في Podcaster", su_steps: ["اللغات", "مفتاح Gemini", "الأصوات", "المجلد", "أدوات إضافية", "الفحص"],
     su_lang_sub: "اختر لغة الشاشات ولغة الحلقات التي ستنتجها.",
     su_key_sub: "الأصوات تأتي من Gemini من Google. يستخدم كل شخص مفتاحه المجاني الخاص.",
+    skip_now: "تخطٍّ الآن", su_key_skip: "لا مفتاح بعد؟ تخطَّ هذه الخطوة الآن: قراءة المقال والموجِّهات وتدقيق النص ونص الملخص تعمل كلها بدونه. الصوت وحده يحتاج إلى المفتاح، ويمكنك إضافته في أي وقت من الإعدادات.",
     su_folder_sub: "تُحفظ حلقاتك ونصوصها وأصواتها في هذا المجلد.",
     su_extras_sub: "اختيارية وكبيرة الحجم. يعمل التطبيق بدونها؛ وهي تجعل الصوت أكثر توازنًا ويمكنها فحصه بالاستماع.",
     su_extras_find: "استخدام ملفات موجودة على هذا الحاسوب", su_extras_get: "تنزيل الأدوات المختارة",
@@ -1572,12 +1575,14 @@ async function renderSetup(v) {
       + (failedHere("check") ? problemBox() : "");
   }
   const nextLabel = n === 5 ? (DL.running ? t("dl_start_now") : S.checkDone ? t("su_done") : t("su_check_run"))
-    : n === 1 && !S.keys.length ? t("skip") : t("next");
+    : n === 1 && !S.keys.length ? t("skip_now") : t("next");
+  const noKeyYet = n === 1 && !S.keys.length;
   v.innerHTML = `<div class="setup"><div class="brandline"><img src="icon.svg" alt="" width="44" height="44"><h1>${t("su_title")}</h1></div>${dots}
     <div class="panel"><p>${sub}</p>${body}</div>
+    ${noKeyYet ? `<p class="small muted">${t("su_key_skip")}</p>` : ""}
     <div class="row">${n ? `<button id="suback" type="button" class="ghost" ${JOB.id ? "disabled" : ""}>${t("back")}</button>` : ""}<span class="spacer"></span>
       ${n === 1 && S.keys.length ? `<span class="small gonext">${t("key_next")}</span>` : ""}
-      <button id="sunext" type="button" class="primary big${n === 1 && S.keys.length ? " ready" : ""}" ${JOB.id ? "disabled" : ""}>${nextLabel}${n === 1 && S.keys.length ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}</button></div></div>`;
+      <button id="sunext" type="button" class="${noKeyYet ? "" : "primary big"}${n === 1 && S.keys.length ? " ready" : ""}" ${JOB.id ? "disabled" : ""}>${nextLabel}${noKeyYet ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}${n === 1 && S.keys.length ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}</button></div></div>`;
   const seg = (id, key) => document.querySelectorAll(`#${id} button`).forEach((b) => (b.onclick = async () => {
     S.settings = await api("/api/settings", { [key]: b.dataset.v }); setLang(S.settings.ui_lang); render(); }));
   if (n === 0) { seg("uiseg", "ui_lang"); seg("podseg", "podcast_lang"); }
