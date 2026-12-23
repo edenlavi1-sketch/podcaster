@@ -110,20 +110,48 @@ class Updates(unittest.TestCase):
         real = server.latest_release
         try:
             u.state["current"] = "0.20261222.4"
-            server.latest_release = lambda: "0.20261223.1"
+            server.latest_release = lambda channel="release": ("0.20261223.1", server.REPO_URL + "/releases/latest")
             s = u.check()
-            self.assertEqual((s["status"], s["version"]), ("manual", "0.20261223.1"))
+            self.assertEqual((s["status"], s["version"], s["channel"]), ("manual", "0.20261223.1", "release"))
             self.assertTrue(s["url"].endswith("/releases/latest"))
-            server.latest_release = lambda: "0.20261222.4"
+            server.latest_release = lambda channel="release": ("0.20261222.4", "")
             self.assertEqual(u.check()["status"], "none")
             self.assertEqual(u.apply(None)["status"], "none")   # nothing to apply: nothing starts
-            def offline():
+            def offline(channel="release"):
                 raise urllib.error.URLError("no internet")
             server.latest_release = offline
             self.assertEqual(u.check()["status"], "error")
         finally:
             server.latest_release = real
         self.assertGreater(server.version_key("0.20261222.10"), server.version_key("0.20261222.9"))
+
+    def test_channels_release_and_beta(self):
+        """2026-12-23: two update channels. The setting wins, else the channel the build came from, else release; beta
+        shows the beta features; the zip on beta is offered the newest pre-release, and back on release the latest release
+        even when its number is lower than the beta's."""
+        real = (server.build_channel, server.latest_release)
+        try:
+            server.build_channel = lambda: ""
+            store.save({"update_channel": ""})
+            self.assertEqual((server.update_channel(), server.beta_features()), ("release", os.environ.get("PODCASTER_BETA") == "1"))
+            server.build_channel = lambda: "beta"                  # installed from the beta download
+            self.assertEqual(server.update_channel(), "beta")
+            self.assertTrue(server.beta_features())
+            store.save({"update_channel": "release"})               # the user's choice wins
+            self.assertEqual(server.update_channel(), "release")
+            self.assertEqual(store.save({"update_channel": "nightly"})["update_channel"], "")   # unknown: the build's own
+            u = server.Updates()
+            u.state["current"] = "1.2.20-beta"
+            store.save({"update_channel": "beta"})
+            server.latest_release = lambda channel="release": (("1.2.25-beta", "beta-page") if channel == "beta" else ("1.1.18", "rel"))
+            s = u.check()
+            self.assertEqual((s["status"], s["version"], s["url"], s["channel"]), ("manual", "1.2.25-beta", "beta-page", "beta"))
+            store.save({"update_channel": "release"})
+            s = u.check()
+            self.assertEqual((s["status"], s["version"]), ("manual", "1.1.18"))   # back to the release, a lower number
+        finally:
+            server.build_channel, server.latest_release = real
+            store.save({"update_channel": ""})
 
 
 class Script(unittest.TestCase):
@@ -645,6 +673,41 @@ class Api(unittest.TestCase):
         job.req_done_at = time.time() - 20
         self.assertAlmostEqual(server.audio_eta_left(job), 15, delta=1)            # the steps after: never under 15 s
         self.assertGreater(server.after_seconds(10, listen_check=True), server.after_seconds(10))
+
+    def test_report_can_carry_the_article_and_script(self):
+        """2026-12-23: a problem report can include the article's text and the script (a box, on by default), so the
+        author can reproduce the problem. The form takes text only (no file without a Google sign-in), at most 50,000
+        characters a cell: the text goes in "source" rows of 40,000, each naming its report. Never in the GitHub link."""
+        name = self.lesson("attach.txt", "## אחת\nפסקה ראשונה על בדידות.\n\nפסקה שנייה.\n")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        self.wait(self.api(f"/api/work/{w}/import", {}))
+        (folder / "dialogue").mkdir(exist_ok=True)
+        (folder / "dialogue" / "dialogue_he.txt").write_text("[B0]\nA: שלום.\nB: שלום לך.\n", encoding="utf-8")
+        src = server.report_source(folder)
+        self.assertIn("=== THE ARTICLE (as the tools read it) ===\n[P1] ", src)
+        self.assertIn("=== THE SCRIPT ===\n[B0]", src)
+        self.assertNotIn("attach.txt", src)                         # no file names
+        rows = []
+        real = (server.post_form, server.form_config)
+        server.form_config = lambda: {"form_url": "x", "field": "e", "report_field": "r"}
+        server.post_form = lambda fields, done=None: rows.append(fields) or True
+        try:
+            self.assertTrue(server.send_report("the report"))
+            self.assertEqual(rows, [{"e": "report", "r": "the report"}])   # the box off: the report alone
+            rows.clear()
+            self.assertTrue(server.send_report("the report", "x" * (server.SOURCE_CHUNK + 5)))
+            self.assertEqual([r["e"] for r in rows], ["report", "source", "source"])
+            rid = rows[0]["r"].split(":")[0]
+            self.assertTrue(rows[1]["r"].startswith(rid + ", part 1 of 2\n") and rows[2]["r"].startswith(rid + ", part 2 of 2\n"))
+            r = self.api(f"/api/work/{w}/check_report", {})
+            self.assertEqual(r["attach_chars"], len(src))
+            self.assertNotIn("בדידות", urllib.parse.unquote(r["issue_url"]))   # the public link: never the text
+            rows.clear()
+            self.api(f"/api/work/{w}/check_report", {"send": True, "attach": True})
+            self.assertIn("source", [r["e"] for r in rows])
+        finally:
+            server.post_form, server.form_config = real
 
     def test_finding_keys_ignore_the_numbers(self):
         self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),

@@ -130,6 +130,7 @@ const WORDS = {
     err_title: (x) => `Something went wrong while ${x.toLowerCase()}.`, err_sub: "A self-check often shows why. If it keeps happening, report it.",
     err_check: "Run the self-check", err_report: "Report the problem", err_details: "Show what happened", err_close: "Close",
     rep_title: "What the report contains", rep_sub: "Only this is sent: what failed, the Windows version, and this PC's processor, memory and graphics. No lesson text, no script, no keys, no file names. Nothing leaves this PC until you press a button below.",
+    rep_attach: (n) => `Also send the article's text and the script (${n} characters), so the author can reproduce the problem. Only to the author, never in a GitHub issue.`,
     rep_send: "Send to the author", rep_sent: "Sent. Thank you!", rep_not_sent: "It couldn't be sent from here: copy the report instead.",
     rep_copy: "Copy the report", rep_github: "Open a GitHub issue with it", rep_copied: "Copied. Paste it into an email or a message to the author.",
     set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
@@ -157,6 +158,7 @@ const WORDS = {
     su_title: "Welcome to Podcaster", su_steps: ["Languages", "Gemini key", "Voices", "Folder", "Extra tools", "Check"],
     su_lang_sub: "Choose the language of the screens and of the podcasts you'll make.",
     su_key_sub: "The voices come from Google's Gemini. Each person uses their own free key.",
+    skip_now: "Skip for now", su_key_skip: "No key yet? Skip it for now: reading the article, the prompts, the script check and summaries all work without one. Only a podcast's audio needs the key, and you can add it any time in Settings.",
     su_folder_sub: "Your podcasts, their scripts and audio are kept in this folder.",
     su_extras_sub: "Optional and large. The app works without them; they make the audio more even and can check it by listening.",
     su_extras_find: "Use files already on this PC", su_extras_get: "Download the chosen tools",
@@ -180,6 +182,10 @@ const WORDS = {
     upd_get: "Download it", upd_dl: (p) => `Downloading the update… ${p}%`, upd_restart: "Installing the update: Podcaster restarts in a new tab. You can close this one.",
     upd_busy: "Wait for the running step to finish, then update.", set_version: "Version", upd_check: "Check for updates",
     upd_none: "You have the latest version.", upd_err: "Couldn't check for updates (no internet?).", upd_dev: "a development copy (no updates)",
+    set_updates: "Version and updates", upd_channel: "Updates from", ch_release: "Release (recommended)",
+    ch_beta: "Beta: new features first, may have rough edges",
+    ch_note: "Beta gets new features before everyone else. Switching back to Release installs the latest release, even if its number is lower than your beta's.",
+    upd_badge: "⬆ Update",
     seconds: (s) => `~${s} s`,
     machine_title: "This PC", machine_wait: "Looking at this PC…", machine_nogpu: "no graphics card found",
     machine_cpu: (n, c, th) => `Processor: ${n} (${c} cores, ${th} threads)`, machine_ram: (x) => `Memory: ${x}`,
@@ -307,6 +313,7 @@ const WORDS = {
     err_title: (x) => `משהו השתבש בזמן: ${x}.`, err_sub: "בדיקה עצמית מראה לרוב למה. אם זה חוזר, מדווחים.",
     err_check: "הרצת בדיקה עצמית", err_report: "דיווח על הבעיה", err_details: "מה קרה", err_close: "סגירה",
     rep_title: "מה הדיווח כולל", rep_sub: "רק זה נשלח: מה נכשל, גרסת Windows, והמעבד, הזיכרון והגרפיקה של המחשב. בלי טקסט מהשיעור, בלי התסריט, בלי מפתחות ובלי שמות קבצים. שום דבר לא יוצא מהמחשב עד שלוחצים על כפתור למטה.",
+    rep_attach: (n) => `לשלוח גם את טקסט המאמר ואת התסריט (${n} תווים), כדי שאפשר יהיה לשחזר את הבעיה. רק למפתח, אף פעם לא בדיווח ב-GitHub.`,
     rep_send: "שליחה למפתח", rep_sent: "נשלח. תודה!", rep_not_sent: "אי אפשר לשלוח מכאן: מעתיקים את הדיווח במקום.",
     rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
     set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
@@ -332,6 +339,7 @@ const WORDS = {
     su_title: "ברוכים הבאים ל-Podcaster", su_steps: ["שפות", "מפתח Gemini", "קולות", "תיקייה", "כלים נוספים", "בדיקה"],
     su_lang_sub: "בוחרים את שפת הממשק ואת שפת הפודקאסטים שתפיקו.",
     su_key_sub: "הקולות מגיעים מ-Gemini של Google. כל אחד משתמש במפתח חינמי משלו.",
+    skip_now: "דילוג בינתיים", su_key_skip: "אין עדיין מפתח? אפשר לדלג בינתיים: קריאת המאמר, הפרומפטים, בדיקת התסריט וסיכומים עובדים בלעדיו. רק השמע של פודקאסט צריך את המפתח, ואפשר להוסיף אותו בכל זמן בהגדרות.",
     su_folder_sub: "הפודקאסטים, התסריטים והשמע נשמרים בתיקייה הזו.",
     su_extras_sub: "רשות, וגדולים. האפליקציה עובדת גם בלעדיהם; הם הופכים את השמע לאחיד יותר ויכולים לבדוק אותו בהאזנה.",
     su_extras_find: "שימוש בקבצים שכבר במחשב", su_extras_get: "הורדת הכלים שנבחרו",
@@ -355,6 +363,10 @@ const WORDS = {
     upd_get: "להורדה", upd_dl: (p) => `העדכון יורד… ${p}%`, upd_restart: "העדכון מותקן: Podcaster ייפתח מחדש בלשונית חדשה. אפשר לסגור את הלשונית הזו.",
     upd_busy: "מחכים שהשלב הנוכחי יסתיים, ואז מעדכנים.", set_version: "גרסה", upd_check: "בדיקת עדכונים",
     upd_none: "יש לך את הגרסה האחרונה.", upd_err: "לא הצלחנו לבדוק עדכונים (אין אינטרנט?).", upd_dev: "עותק פיתוח (בלי עדכונים)",
+    set_updates: "גרסה ועדכונים", upd_channel: "עדכונים מ־", ch_release: "גרסה יציבה (מומלץ)",
+    ch_beta: "בטא: פיצ'רים חדשים קודם, אולי עם תקלות",
+    ch_note: "בבטא מקבלים פיצ'רים חדשים לפני כולם. חזרה לגרסה היציבה מתקינה את הגרסה היציבה האחרונה, גם אם המספר שלה נמוך מזה של הבטא שלך.",
+    upd_badge: "⬆ עדכון",
     seconds: (s) => `~${s} שנ'`,
     machine_title: "המחשב הזה", machine_wait: "בודקים את המחשב…", machine_nogpu: "לא נמצא כרטיס גרפי",
     machine_cpu: (n, c, th) => `מעבד: ${n} (${c} ליבות, ${th} תהליכונים)`, machine_ram: (x) => `זיכרון: ${x}`,
@@ -486,6 +498,7 @@ const WORDS = {
     err_title: (x) => `حدث خطأ أثناء: ${x}.`, err_sub: "غالبًا ما يُظهر الفحص الذاتي السبب. إن تكرّر الأمر، أبلِغ عنه.",
     err_check: "تشغيل الفحص الذاتي", err_report: "الإبلاغ عن المشكلة", err_details: "ماذا حدث", err_close: "إغلاق",
     rep_title: "ما يتضمنه البلاغ", rep_sub: "يُرسَل هذا فقط: ما الذي فشل، وإصدار Windows، ومعالج هذا الحاسوب وذاكرته ورسومياته. لا نص من الدرس، ولا النص الحواري، ولا مفاتيح، ولا أسماء ملفات. لا يغادر شيء هذا الحاسوب حتى تضغط زرًا في الأسفل.",
+    rep_attach: (n) => `أرسل أيضًا نص المقال والنص الحواري (${n} حرفًا)، ليتمكن المطوّر من إعادة إنتاج المشكلة. إلى المطوّر فقط، ولا يظهر أبدًا في بلاغ GitHub.`,
     rep_send: "إرسال إلى المطوّر", rep_sent: "أُرسل. شكرًا!", rep_not_sent: "تعذّر الإرسال من هنا: انسخ البلاغ بدلًا من ذلك.",
     rep_copy: "نسخ البلاغ", rep_github: "فتح بلاغ في GitHub", rep_copied: "تم النسخ. الصقه في رسالة بريد أو رسالة إلى المطوّر.",
     set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
@@ -511,6 +524,7 @@ const WORDS = {
     su_title: "مرحبًا بك في Podcaster", su_steps: ["اللغات", "مفتاح Gemini", "الأصوات", "المجلد", "أدوات إضافية", "الفحص"],
     su_lang_sub: "اختر لغة الشاشات ولغة الحلقات التي ستنتجها.",
     su_key_sub: "الأصوات تأتي من Gemini من Google. يستخدم كل شخص مفتاحه المجاني الخاص.",
+    skip_now: "تخطٍّ الآن", su_key_skip: "لا مفتاح بعد؟ تخطَّ هذه الخطوة الآن: قراءة المقال والموجِّهات وتدقيق النص والملخصات تعمل كلها بدونه. صوت البودكاست وحده يحتاج إلى المفتاح، ويمكنك إضافته في أي وقت من الإعدادات.",
     su_folder_sub: "تُحفظ حلقاتك ونصوصها وأصواتها في هذا المجلد.",
     su_extras_sub: "اختيارية وكبيرة الحجم. يعمل التطبيق بدونها؛ وهي تجعل الصوت أكثر توازنًا ويمكنها فحصه بالاستماع.",
     su_extras_find: "استخدام ملفات موجودة على هذا الحاسوب", su_extras_get: "تنزيل الأدوات المختارة",
@@ -534,6 +548,10 @@ const WORDS = {
     upd_get: "تنزيله", upd_dl: (p) => `جارٍ تنزيل التحديث… ${p}%`, upd_restart: "يجري تثبيت التحديث: سيُفتح Podcaster من جديد في علامة تبويب جديدة. يمكنك إغلاق هذه.",
     upd_busy: "انتظر حتى تنتهي الخطوة الجارية، ثم حدّث.", set_version: "الإصدار", upd_check: "التحقق من التحديثات",
     upd_none: "لديك أحدث إصدار.", upd_err: "تعذّر التحقق من التحديثات (لا يوجد إنترنت؟).", upd_dev: "نسخة تطوير (بلا تحديثات)",
+    set_updates: "الإصدار والتحديثات", upd_channel: "التحديثات من", ch_release: "الإصدار المستقر (موصى به)",
+    ch_beta: "تجريبي: ميزات جديدة أولًا، وقد تكون فيها أعطال",
+    ch_note: "في الإصدار التجريبي تصلك الميزات الجديدة قبل الجميع. العودة إلى الإصدار المستقر تثبّت أحدث إصدار مستقر، حتى لو كان رقمه أقل من رقم نسختك التجريبية.",
+    upd_badge: "⬆ تحديث",
     seconds: (s) => `~${s} ث`,
     machine_title: "هذا الحاسوب", machine_wait: "نفحص هذا الحاسوب…", machine_nogpu: "لم يُعثر على بطاقة رسوميات",
     machine_cpu: (n, c, th) => `المعالج: ${n} (${c} أنوية، ${th} خيوط)`, machine_ram: (x) => `الذاكرة: ${x}`,
@@ -604,6 +622,7 @@ const S = { settings: {}, keys: [], works: [], extras: [], plan: [], route: HASH
 async function refresh() {
   const st = await api("/api/state");
   Object.assign(S, { settings: st.settings, keys: st.keys, keyUsage: st.key_usage || [], works: st.works, extras: st.extras, plan: st.plan, layout: st.layout,
+    channel: st.channel || "release", beta: !!st.beta,   // beta: features still in beta (the modes) are shown
     folders: st.folders, drive: st.drive, phone: st.phone });
   if (!S.voices) { try { S.voices = await api("/api/voices"); } catch { S.voices = { voices: [], featured: 8 }; } }
   setLang(st.settings.ui_lang); setTheme(st.settings.theme);
@@ -648,20 +667,27 @@ async function checkUpdate() {
   clearTimeout(UPD.timer);
   if (UPD.s.status === "downloading") UPD.timer = setTimeout(checkUpdate, 1000);
 }
+// The green bar (under the top) has its button right beside the words; the top's "⬆ Update" badge shows on every screen;
+// Settings has the same button in its first panel (2026-12-23: the button was hard to find).
+const updOffered = () => UPD.s.status === "available" || UPD.s.status === "manual";
 function paintUpdate() {
   const bar = $("#updbar"), s = UPD.s, btn = $("#updbtn"); if (!bar) return;
   const text = { available: () => t("upd_ready", s.version, s.mb), manual: () => t("upd_manual", s.version),
     downloading: () => t("upd_dl", s.percent || 0), restarting: () => t("upd_restart") }[s.status];
+  const badge = $("#updbadge");
+  if (badge) { badge.hidden = !updOffered(); badge.textContent = t("upd_badge"); }
   bar.hidden = !text; if (!text) return;
   $("#updtext").textContent = text();
-  btn.hidden = !(s.status === "available" || s.status === "manual");
+  btn.hidden = !updOffered();
   btn.textContent = s.status === "manual" ? t("upd_get") : t("upd_now");
 }
-$("#updbtn").onclick = async () => {
+async function applyUpdate() {
   if (UPD.s.status === "manual") return window.open(UPD.s.url, "_blank", "noopener");
   try { UPD.s = await api("/api/update/apply", {}); paintUpdate(); checkUpdate(); }
   catch (e) { toast(e.status === 409 ? t("upd_busy") : e.message, true); }
-};
+}
+$("#updbtn").onclick = applyUpdate;
+$("#updbadge").onclick = applyUpdate;
 window.addEventListener("offline", () => { NET.why = "offline"; paintNet(); clearTimeout(NET.timer); NET.timer = setTimeout(() => checkNet(true), 20000); });
 function setTheme(v) {
   if (v === "light" || v === "dark") document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
@@ -741,12 +767,13 @@ function wireProblem() {
   $("#errdetails").onclick = () => { $("#jobbar").hidden = false; $("#joblog").hidden = false; };
   $("#errclose").onclick = () => { S.dismissed = f.id; S.failed = null; render(); };
   $("#errreport").onclick = () => showReport($("#reportbox"), () => api(`/api/job/${f.id}/report`, { step: String(f.step) }),
-    () => api(`/api/job/${f.id}/report/send`, { step: String(f.step) }));
+    (attach) => api(`/api/job/${f.id}/report/send`, { step: String(f.step), attach }));
 }
 async function showReport(box, get, sendIt) {
   let r; try { r = await get(); } catch (e) { return fail(e); }
   box.innerHTML = `<div class="small" style="margin-top:10px"><strong>${t("rep_title")}</strong><br>${t("rep_sub")}</div>
     <pre class="report" dir="ltr">${esc(r.text)}</pre>
+    ${r.can_send && r.attach_chars ? `<label class="row small"><input type="checkbox" id="repattach" checked> ${t("rep_attach", r.attach_chars.toLocaleString(LOCALE[LANG]))}</label>` : ""}
     <div class="row">${r.can_send ? `<button id="repsend" type="button" class="primary">${t("rep_send")}</button>` : ""}
       <button id="repcopy" type="button" class="${r.can_send ? "" : "primary"}">${t("rep_copy")}</button>
       <a class="fakebtn" href="${esc(r.issue_url)}" target="_blank" rel="noopener">${t("rep_github")}</a></div>`;
@@ -755,7 +782,7 @@ async function showReport(box, get, sendIt) {
   const send = $("#repsend");
   if (send) send.onclick = async () => {
     send.disabled = true;
-    try { const s = await sendIt(); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
+    try { const s = await sendIt(!!$("#repattach")?.checked); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
     catch (e) { send.disabled = false; fail(e); }
   };
 }
@@ -785,7 +812,7 @@ function loopNotes(d) {
 function wireLoop(W) {
   const r = $("#stuckreport");
   if (r) r.onclick = () => showReport($("#stuckbox"), () => api(`/api/work/${W}/check_report`, {}),
-    () => api(`/api/work/${W}/check_report`, { send: true }));
+    (attach) => api(`/api/work/${W}/check_report`, { send: true, attach }));
   const a = $("#stuckanyway");
   if (a) a.onclick = () => api(`/api/work/${W}/anyway`, {}).then(() => setTimeout(render, 400)).catch(fail);
 }
@@ -1552,12 +1579,14 @@ async function renderSetup(v) {
       + (failedHere("check") ? problemBox() : "");
   }
   const nextLabel = n === 5 ? (DL.running ? t("dl_start_now") : S.checkDone ? t("su_done") : t("su_check_run"))
-    : n === 1 && !S.keys.length ? t("skip") : t("next");
+    : n === 1 && !S.keys.length ? t("skip_now") : t("next");
+  const noKeyYet = n === 1 && !S.keys.length;
   v.innerHTML = `<div class="setup"><div class="brandline"><img src="icon.svg" alt="" width="44" height="44"><h1>${t("su_title")}</h1></div>${dots}
     <div class="panel"><p>${sub}</p>${body}</div>
+    ${noKeyYet ? `<p class="small muted">${t("su_key_skip")}</p>` : ""}
     <div class="row">${n ? `<button id="suback" type="button" class="ghost" ${JOB.id ? "disabled" : ""}>${t("back")}</button>` : ""}<span class="spacer"></span>
       ${n === 1 && S.keys.length ? `<span class="small gonext">${t("key_next")}</span>` : ""}
-      <button id="sunext" type="button" class="primary big${n === 1 && S.keys.length ? " ready" : ""}" ${JOB.id ? "disabled" : ""}>${nextLabel}${n === 1 && S.keys.length ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}</button></div></div>`;
+      <button id="sunext" type="button" class="${noKeyYet ? "" : "primary big"}${n === 1 && S.keys.length ? " ready" : ""}" ${JOB.id ? "disabled" : ""}>${nextLabel}${noKeyYet ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}${n === 1 && S.keys.length ? ` ${RTL.has(LANG) ? "←" : "→"}` : ""}</button></div></div>`;
   const seg = (id, key) => document.querySelectorAll(`#${id} button`).forEach((b) => (b.onclick = async () => {
     S.settings = await api("/api/settings", { [key]: b.dataset.v }); setLang(S.settings.ui_lang); render(); }));
   if (n === 0) { seg("uiseg", "ui_lang"); seg("podseg", "podcast_lang"); }
@@ -1607,7 +1636,16 @@ async function renderBin(v) {
 function renderSettings(v) {
   const s = S.settings;
   loadMachine();
+  const ch = S.settings.update_channel || S.channel || "release";
   v.innerHTML = `<h1>${t("set_title")}</h1>
+    <div class="panel updpanel"><h2>${t("set_updates")}</h2>
+      <div class="row small"><span>${t("set_version")}: <bdi dir="ltr">${esc(UPD.s.current || t("upd_dev"))}</bdi></span>
+        ${UPD.s.current ? `<button id="updcheck" type="button" class="ghost small">${t("upd_check")}</button>` : ""}
+        ${updOffered() ? `<button id="updnow" type="button" class="big">${UPD.s.status === "manual" ? t("upd_get") : t("upd_now")}</button>` : ""}</div>
+      <div class="field"><label>${t("upd_channel")}</label><select id="updchannel">
+        <option value="release" ${ch === "release" ? "selected" : ""}>${t("ch_release")}</option>
+        <option value="beta" ${ch === "beta" ? "selected" : ""}>${t("ch_beta")}</option></select>
+        <span class="small muted">${t("ch_note")}</span></div></div>
     <div class="panel"><div class="field"><label>${t("set_ui")}</label><select id="uilang"><option value="en">English</option><option value="he">עברית</option><option value="ar">العربية</option></select></div>
       <div class="field"><label>${t("set_podcast")}</label><select id="podlang"><option value="en">${t("lang_en")}</option><option value="he">${t("lang_he")}</option><option value="ar">${t("lang_ar")}</option></select>
         <span class="small muted">${t("set_podcast_note")}</span>${arNote()}</div>
@@ -1639,8 +1677,7 @@ function renderSettings(v) {
     <div class="panel"><h2>${t("set_extras")}</h2>${DL.running ? dlBox() : JOB.id && JOB.step === "extras" ? liveBox() : extrasPanel()}</div>
     ${COFFEE_URL ? `<div class="panel">${coffeeBox()}</div>` : ""}
     <div class="panel"><h2>${t("set_check")}</h2>
-      <div class="row small"><span>${t("set_version")}: <bdi dir="ltr">${esc(UPD.s.current || t("upd_dev"))}</bdi></span>
-        ${UPD.s.current ? `<button id="updcheck" type="button" class="ghost small">${t("upd_check")}</button>` : ""}</div>${machineBox()}${failedHere("check") ? problemBox() : ""}
+      ${machineBox()}${failedHere("check") ? problemBox() : ""}
       ${S.checkView ? checkPanel(S.checkView) : ""}
       ${DL.running ? `<p class="small muted">${t("dl_check_busy")}</p>` : ""}
       <div class="row"><button id="doctor" type="button" ${JOB.id || DL.running ? "disabled" : ""}>${t("run_check")}</button><button id="resetup" type="button" class="ghost">${t("rerun_setup")}</button>
@@ -1670,6 +1707,12 @@ function renderSettings(v) {
   if (!(JOB.id && JOB.step === "extras") && !DL.running) wireExtras(() => renderSettings(v));
   $("#doctor").onclick = () => { S.checkView = {}; run("/api/doctor", {}, (ok, lines) => { S.checkView = parseChecks(lines); }, { step: "check" }); };
   wireProblem();
+  const un = $("#updnow"); if (un) un.onclick = applyUpdate;
+  $("#updchannel").onchange = async (e) => {   // the server looks for that channel's newest version at once
+    try { await api("/api/settings", { update_channel: e.target.value }); await refresh(); toast(t("saved_settings")); }
+    catch (err) { return fail(err); }
+    setTimeout(async () => { await checkUpdate(); renderSettings(v); }, 2500);
+  };
   const uc = $("#updcheck"); if (uc) uc.onclick = async () => {
     try { UPD.s = await api("/api/update/check", {}); paintUpdate();
       if (UPD.s.status === "none") toast(t("upd_none")); else if (UPD.s.status === "error") toast(t("upd_err"), true); }

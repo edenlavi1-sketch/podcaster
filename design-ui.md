@@ -170,6 +170,14 @@ The source stays in the GitHub repo and nothing else is hosted: GitHub Actions b
 files, and the app asks GitHub for the latest version. There is no server to push a message to the users, so the app **polls**:
 on start and every few hours while it is open. The pop-up shows within hours of the push, not seconds.
 
+**Two channels (2026-12-23).** `main` builds the release (Velopack's default channel, `win`); the `beta` branch builds a
+GitHub pre-release on the `beta` channel (`MAJOR.MINOR.RUN-beta`). Settings -> "Version and updates" -> "Updates from:
+Release / Beta" (`update_channel`; empty = the channel the build came from, in `build-info.json`). The updater asks for
+that channel (`UpdateOptions(ExplicitChannel=...)`, pre-releases read only on beta) and allows a downgrade, so going back
+to Release installs the latest release. Beta-only features check `beta_features()`. The update offer shows in three places:
+the green bar under the top with its button beside the words, a "⬆ Update" badge in the top bar on every screen, and the
+first panel of Settings.
+
 ```
 git push main --> GitHub Actions (Windows runner): tests -> lay out the app folder -> vpk pack -> Release "v1.0.N" (app/VERSION + the run number)
                                                                      (Setup.exe, portable zip, full + delta package, feed file)

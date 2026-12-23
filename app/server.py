@@ -986,16 +986,39 @@ def app_version() -> str:
         return ""
 
 
+def build_channel() -> str:
+    """The channel this build came from ("release" or "beta", written by app/build_app.py); "" in a repo checkout."""
+    try:
+        return json.loads((appenv.ROOT / "build-info.json").read_text(encoding="utf-8")).get("channel") or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def update_channel() -> str:
+    """Where updates come from: the user's choice in Settings, else the channel this build came from (a beta installer
+    stays on beta), else release."""
+    return store.load().get("update_channel") or build_channel() or "release"
+
+
+def beta_features() -> bool:
+    """Features still in beta (the modes, 2026-12-23) show on the beta channel; PODCASTER_BETA=1 shows them in a dev copy."""
+    return update_channel() == "beta" or os.environ.get("PODCASTER_BETA") == "1"
+
+
 def version_key(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", v or ""))
 
 
-def latest_release() -> str:
-    """The newest release's version on GitHub (no token: 60 checks an hour per address, plenty for one every 6 hours)."""
-    req = urllib.request.Request(f"https://api.github.com/repos/{REPO_URL.split('github.com/')[1]}/releases/latest",
+def latest_release(channel: str = "release") -> tuple[str, str]:
+    """The newest version on GitHub and its page: the latest release, or on the beta channel the newest of the releases
+    and pre-releases (no token: 60 checks an hour per address, plenty for one every 6 hours)."""
+    api = f"https://api.github.com/repos/{REPO_URL.split('github.com/')[1]}/releases"
+    req = urllib.request.Request(api + ("?per_page=20" if channel == "beta" else "/latest"),
                                  headers={"Accept": "application/vnd.github+json", "User-Agent": "Podcaster"})
     with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read()).get("tag_name", "").lstrip("v")
+        data = json.loads(r.read())
+    rel = max((x for x in data if not x.get("draft")), key=lambda x: version_key(x.get("tag_name", "")), default={})         if isinstance(data, list) else data
+    return rel.get("tag_name", "").lstrip("v"), rel.get("html_url") or REPO_URL + "/releases/latest"
 
 
 class Updates:
@@ -1015,25 +1038,32 @@ class Updates:
         if not appmain.installed_by_velopack():
             return None
         import velopack
-        return velopack.UpdateManager(velopack.GithubSource(REPO_URL))
+        # the release channel is Velopack's default ("win"); beta builds are pre-releases packed with --channel beta.
+        # A downgrade is allowed: going back from beta to release installs the latest release, which may be older.
+        beta = update_channel() == "beta"
+        options = velopack.UpdateOptions(AllowVersionDowngrade=True, MaximumDeltasBeforeFallback=10,
+                                         ExplicitChannel="beta" if beta else "win")
+        return velopack.UpdateManager(velopack.GithubSource(REPO_URL, None, beta), options)
 
     def check(self) -> dict:
         with self.lock:
             if self.state["status"] in ("downloading", "restarting"):
                 return dict(self.state)
             self.checked = time.time()
-            base = {"current": self.state["current"], "checked": self.checked}
+            base = {"current": self.state["current"], "checked": self.checked, "channel": update_channel()}
             try:
                 um = self.manager()
                 if um:
                     self.info = um.check_for_updates()
                     target = self.info.TargetFullRelease if self.info else None
                     self.state = base | ({"status": "available", "version": target.Version, "mb": round(target.Size / 2**20)}
-                                         if target else {"status": "none"})
+                                         if target and target.Version != base["current"] else {"status": "none"})
                 elif base["current"]:
-                    latest = latest_release()
-                    self.state = base | ({"status": "manual", "version": latest, "url": REPO_URL + "/releases/latest"}
-                                         if version_key(latest) > version_key(base["current"]) else {"status": "none"})
+                    latest, url = latest_release(base["channel"])
+                    newer = version_key(latest) > version_key(base["current"])
+                    # the zip on the release channel after a beta: the latest release counts too, though its number is lower
+                    other = base["channel"] == "release" and "beta" in base["current"] and latest and latest != base["current"]
+                    self.state = base | ({"status": "manual", "version": latest, "url": url} if newer or other else {"status": "none"})
                 else:
                     self.state = base | {"status": "none"}
             except Exception as e:  # noqa: BLE001 (offline, GitHub busy...: try again later)
@@ -1238,12 +1268,52 @@ def can_send_report() -> bool:
     return bool(cfg.get("form_url") and cfg.get("field") and cfg.get("report_field"))
 
 
-def send_report(report: str) -> bool:
-    """A problem report row: event "report" and the cleaned report the user saw (problem_report), only on their press."""
+SOURCE_CHUNK = 40000     # characters per "source" row: a form answer lands in one sheet cell (at most 50,000 characters)
+SOURCE_MAX_PARTS = 12    # about 480,000 characters at most; a longer text goes cut, and says so
+
+
+def report_source(w: Path | None) -> str:
+    """The podcast's own texts for a problem report, when the user leaves "include the article's text" on (2026-12-23): the
+    article as the tools read it ([Pn] paragraphs), the script and a summary. No file names, keys or paths. "" if none."""
+    if not w or not w.is_dir():
+        return ""
+    parts = []
+    for para in sorted(w.rglob("clean/paragraphs.json")):
+        try:
+            rows = json.loads(para.read_text(encoding="utf-8"))
+            parts.append("=== THE ARTICLE (as the tools read it) ===\n" + "\n\n".join(f"[P{r.get('id')}] {r.get('text', '')}" for r in rows))
+        except (OSError, ValueError, AttributeError):
+            continue
+    if not parts:
+        for f in (w / "source_he.txt", w / "source.txt"):
+            if f.is_file():
+                parts.append("=== THE ARTICLE ===\n" + f.read_text(encoding="utf-8", errors="replace"))
+                break
+    for label, folder in (("THE SCRIPT", "dialogue"), ("THE SUMMARY", "summary")):
+        for f in sorted((w / folder).glob("*.txt")) if (w / folder).is_dir() else []:
+            if not f.name.endswith(".bak") and f.stat().st_size:
+                parts.append(f"=== {label} ===\n" + f.read_text(encoding="utf-8-sig", errors="replace"))
+    return "\n\n".join(parts)
+
+
+def send_report(report: str, source: str = "") -> bool:
+    """A problem report row: event "report" and the cleaned report the user saw (problem_report), only on their press.
+    With SOURCE (the user left "include the article's text and the script" on): more rows, event "source", each starting
+    "Report <id>, part i of n", so tools/read_form.py can put them together. Only to the author's form, never to GitHub."""
     cfg = form_config()
     if not can_send_report():
         return False
-    return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
+    if not source:
+        return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
+    rid = secrets.token_hex(4)
+    chunks = [source[i:i + SOURCE_CHUNK] for i in range(0, len(source), SOURCE_CHUNK)]
+    cut = len(chunks) > SOURCE_MAX_PARTS
+    chunks = chunks[:SOURCE_MAX_PARTS]
+    head = f"Report {rid}: the article's text and the script follow in {len(chunks)} 'source' row(s)" + (" (cut)" if cut else "")
+    ok = post_form({cfg["field"]: "report", cfg["report_field"]: (head + "\n\n" + report)[:6000]})
+    for i, c in enumerate(chunks, 1):
+        post_form({cfg["field"]: "source", cfg["report_field"]: f"Report {rid}, part {i} of {len(chunks)}\n" + c})
+    return ok
 
 
 RUNNABLE = {"import", "reuse_from", "fixes", "prompt", "save", "check", "audio"}
@@ -1885,6 +1955,7 @@ def make_handler(app: App):
                                            "phone": app.phone_url,
                                            "works": app.works(), "app_dir": str(appenv.ROOT),
                                            "job": app.current.state(10**9) if app.current else None,
+                                           "channel": update_channel(), "beta": beta_features(),
                                            "download": (app.download.state(10**9) | {"progress": download_progress(app.download)}
                                                         if app.download else None),
                                            "bin": len(bin_items(app.output())),
@@ -1947,7 +2018,11 @@ def make_handler(app: App):
                 if p == "/api/upload":
                     return self.upload()
                 if p == "/api/settings":
-                    return self.send(200, store.save(self.body()))
+                    before = update_channel()
+                    saved = store.save(self.body())
+                    if update_channel() != before:   # another channel: look for its newest version now
+                        threading.Thread(target=app.updates.check, daemon=True).start()
+                    return self.send(200, saved)
                 if p == "/api/keys/test":
                     ok, why = test_key(self.body().get("key", ""))
                     return self.send(200, {"ok": ok, "why": why})
@@ -2040,12 +2115,15 @@ def make_handler(app: App):
                     job = app.jobs.get(m.group(1))
                     if not job:
                         return self.send(404, {"error": "no job"})
-                    report = problem_report(job, self.body().get("step", "?"), [x["id"] for x in extras.status() if x["installed"]])
+                    b = self.body()
+                    report = problem_report(job, b.get("step", "?"), [x["id"] for x in extras.status() if x["installed"]])
+                    work = (getattr(job, "where", None) or {}).get("work")
+                    source = report_source(app.output() / work) if work else ""
                     if m.group(2):
-                        return self.send(200, {"sent": send_report(report)})
+                        return self.send(200, {"sent": send_report(report, source if b.get("attach") else "")})
                     title = f"Problem: {job.title} (exit {job.code})"
                     url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": title, "labels": "bug", "body": report[:6000]})
-                    return self.send(200, {"text": report, "issue_url": url, "can_send": can_send_report()})
+                    return self.send(200, {"text": report, "issue_url": url, "can_send": can_send_report(), "attach_chars": len(source)})
                 if p == "/api/quit":
                     self.send(200, {"ok": True})
                     threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -2102,11 +2180,12 @@ def make_handler(app: App):
                 return self.send(200, {"ok": True})
             if action == "check_report":   # the chat couldn't fix the script in ROUND_LIMIT rounds: a report (send: to the form)
                 text = check_report(w, app.detail(w))
+                source = report_source(w)
                 if b.get("send"):
-                    return self.send(200, {"sent": send_report(text)})
+                    return self.send(200, {"sent": send_report(text, source if b.get("attach") else "")})
                 url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": "Script check: not fixed after several rounds",
                                                                    "labels": "bug", "body": text[:6000]})
-                return self.send(200, {"text": text, "issue_url": url, "can_send": can_send_report()})
+                return self.send(200, {"text": text, "issue_url": url, "can_send": can_send_report(), "attach_chars": len(source)})
             if action == "anyway":   # make the podcast although the check found must-fix items (after ROUND_LIMIT rounds)
                 set_meta(w, anyway=True, quick_failed=None)
                 app.advance(w)
