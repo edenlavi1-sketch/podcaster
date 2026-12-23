@@ -321,7 +321,7 @@ class App:
                 "rating": m.get("rating"), "rating_comment": m.get("rating_comment"),
                 "course": m.get("course"), "tags": m.get("tags") or [], "listened": bool(m.get("listened")),
                 "copied_to": m.get("copied_to"), "quota_until": m.get("quota_until"), "quick_failed": bool(m.get("quick_failed")),
-                "anyway": bool(m.get("anyway")), "part": part,
+                "anyway": bool(m.get("anyway")), "part": part, "rounds": m.get("rounds") or 0, "round_limit": ROUND_LIMIT,
                 "audio_running": bool(m.get("audio_job")), "audio_resumed": m.get("audio_resumed"),
                 "final": m.get("final") if m.get("final") and (w / m["final"]).is_file() else None,
                 "check": m.get("check") if m.get("check", {}).get("script_mtime") == (dlg.stat().st_mtime if dlg.is_file() else None) else None,
@@ -804,6 +804,46 @@ def parse_check(lines: list[str]) -> dict:
             "items": found, "short": short, "at": time.time()}
 
 
+ROUND_LIMIT = 3   # improvement rounds after which a finding left is likely Podcaster's problem, not the chat's (2026-12-23)
+DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def finding_key(text: str) -> str:
+    """A finding without its numbers (word counts, turn numbers move between rounds): the same problem in two checks."""
+    return DIGITS.sub("#", text.split("\n", 1)[0]).strip()
+
+
+def mark_repeats(check: dict, before: dict | None) -> None:
+    """Each finding's "rounds": how many checks in a row have found it (1 = new). A finding found again after the chat's
+    fix is what a loop is made of (2026-12-23: a [KEYS] length no script could meet, asked for four times)."""
+    seen = {finding_key(i["text"]): i.get("rounds", 1) for i in (before or {}).get("items", [])}
+    for i in check.get("items", []):
+        i["rounds"] = seen.get(finding_key(i["text"]), 0) + 1
+
+
+def check_report(w: Path, d: dict) -> str:
+    """The report for a script the chat couldn't fix in ROUND_LIMIT rounds: the checker's findings, scrubbed like a
+    problem report's lines (no names, quotes or lesson text), with the rounds and the lengths."""
+    check = d.get("check") or {}
+    version = "development (repo checkout)"
+    info = appenv.ROOT / "build-info.json"
+    if info.is_file():
+        try:
+            version = json.loads(info.read_text(encoding="utf-8")).get("built", version)
+        except ValueError:
+            pass
+    est = d.get("estimate") or {}
+    lines = [f"Step: 3 (the script check: still not fixed after {meta(w).get('rounds') or 0} improvement round(s))",
+             f"App build: {version}", f"Podcast language: {store.load()['podcast_lang']}",
+             f"Source: {d.get('paragraphs')} paragraphs, {d.get('batches')} batch(es); script: {est.get('words')} words "
+             f"(about {est.get('minutes')} min)", "", "Findings (level, checks in a row that found it, text):"]
+    for i in check.get("items", []):
+        first, *rest = i["text"].split("\n")
+        lines.append(f"{i['level']} x{i.get('rounds', 1)}: {scrub(first)}")
+        lines += [f"    {scrub(x)}" for x in rest[:5]]
+    return "\n".join(lines)
+
+
 def improvement_request(check: dict, lang: str) -> str:
     """What the user pastes back into the same chat: the checker's findings and how to answer."""
     must = [i["text"] for i in check.get("items", []) if i["level"] == "ERROR"]
@@ -1155,7 +1195,9 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         """The check's findings go in the podcast's notes. The check exits 1 when it finds must-fix items: that is its
         result, not a failure, so the job counts as done (reported twice, 2026-12-23: the page said "Something went wrong
         while checking the script" over a list of findings). A crash (a Python traceback) stays a failure."""
-        set_meta(w, check={**parse_check(job.lines), "script_mtime": app.dialogue_file(w).stat().st_mtime})
+        check = parse_check(job.lines)
+        mark_repeats(check, meta(w).get("check"))   # findings still there after the chat's last fix (the loop, 2026-12-23)
+        set_meta(w, check={**check, "script_mtime": app.dialogue_file(w).stat().st_mtime})
         if job.code == 1 and not any(line.startswith("Traceback (most recent call last)") for line in job.lines):
             job.code = 0
     record_check.always = True   # the check exits 1 when it finds errors: record them anyway
@@ -1200,12 +1242,19 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         title, text = split_title(b.get("text") or "")
         if len(text.strip()) < 20:
             raise ValueError("empty")
+        m = meta(w)
+        old = f.read_text(encoding="utf-8-sig", errors="replace") if f.is_file() else None
+        # an improvement round: a script after a check that found something (the round limit counts them, 2026-12-23)
+        rounds = (m.get("rounds") or 0) + 1 if old is not None and (m.get("check") or {}).get("items") else 0
+        if old is not None and " ".join(old.split()) == " ".join(text.split()):
+            set_meta(w, rounds=rounds)
+            raise ValueError("same")   # the chat sent back the very same script: say so, don't check it again
         if title:
             set_meta(w, title=title)
         if f.is_file():
             shutil.copy2(f, f.with_suffix(".txt.bak"))
         f.write_text(text, encoding="utf-8")
-        set_meta(w, anyway=None)   # a new script is checked afresh
+        set_meta(w, anyway=None, rounds=rounds)   # a new script is checked afresh
         if meta(w).get("sample"):   # a new script: the old sample doesn't fit it any more
             (w / "audio_dialogue" / "sample.mp3").unlink(missing_ok=True)
             set_meta(w, sample=None, sample_script=None)
@@ -1662,7 +1711,14 @@ def make_handler(app: App):
                 set_meta(w, quick_failed=None, quota_until=None)
                 app.advance(w)
                 return self.send(200, {"ok": True})
-            if action == "anyway":   # quick mode: make the podcast although the check found must-fix items
+            if action == "check_report":   # the chat couldn't fix the script in ROUND_LIMIT rounds: a report (send: to the form)
+                text = check_report(w, app.detail(w))
+                if b.get("send"):
+                    return self.send(200, {"sent": send_report(text)})
+                url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": "Script check: not fixed after several rounds",
+                                                                   "labels": "bug", "body": text[:6000]})
+                return self.send(200, {"text": text, "issue_url": url, "can_send": can_send_report()})
+            if action == "anyway":   # make the podcast although the check found must-fix items (after ROUND_LIMIT rounds)
                 set_meta(w, anyway=True, quick_failed=None)
                 app.advance(w)
                 return self.send(200, {"ok": True})

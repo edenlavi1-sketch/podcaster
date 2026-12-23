@@ -564,6 +564,43 @@ class Api(unittest.TestCase):
         self.assertIsNone(d["part"])
         self.assertFalse((w / "audio_dialogue" / "part.mp3").exists())
 
+    def test_improvement_loop_rounds_repeats_and_report(self):
+        """2026-12-23: the improvement step looped four times on a warning no script could meet. Now each finding says how
+        many checks in a row found it, the very same script pasted again is refused with a message, the rounds are
+        counted (round_limit: then a report and "make it as it is"), and the report holds the findings without lesson text."""
+        name = self.lesson("loop.txt")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        self.wait(self.api(f"/api/work/{w}/import", {}))         # the article, read: the check compares the script with it
+        first = "[B0]\nA: שלום לכולם, היום נדבר על בדידות.\nB: נושא חשוב מאוד.\n"
+        self.wait(self.api(f"/api/work/{w}/save", {"text": first}))
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual(d["rounds"], 0)
+        self.assertEqual(d["round_limit"], server.ROUND_LIMIT)
+        self.assertTrue(d["check"]["items"])                     # a one-line script: the check finds things
+        self.assertTrue(all(i["rounds"] == 1 for i in d["check"]["items"]))
+        with self.assertRaises(urllib.error.HTTPError) as e:     # the chat sent back the same script
+            self.api(f"/api/work/{w}/save", {"text": first.replace("\n", "\r\n") + "\n"})
+        self.assertEqual(json.loads(e.exception.read())["error"], "same")
+        self.assertEqual(self.api(f"/api/work/{w}")["rounds"], 1)   # it counts as a round
+        self.wait(self.api(f"/api/work/{w}/save", {"text": first + "A: ועוד משפט אחד קצר.\nB: נכון.\n"}))
+        d = self.api(f"/api/work/{w}")
+        self.assertEqual(d["rounds"], 2)
+        self.assertTrue(any(i["rounds"] == 2 for i in d["check"]["items"]))   # found again after the fix
+        r = self.api(f"/api/work/{w}/check_report", {})
+        self.assertIn("Findings (level, checks in a row that found it, text):", r["text"])
+        self.assertIn("x2:", r["text"])
+        self.assertNotIn("בדידות", r["text"])                   # no lesson text in a report
+        self.assertIn("issues/new", r["issue_url"])
+        self.assertTrue((folder / "dialogue" / "dialogue_he.txt").is_file())
+
+    def test_finding_keys_ignore_the_numbers(self):
+        self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),
+                         server.finding_key("KEYS: 55 words is 16% of the dialogue"))
+        c = {"items": [{"level": "WARN", "text": "KEYS: 50 words is 15%"}, {"level": "ERROR", "text": "B1: new"}]}
+        server.mark_repeats(c, {"items": [{"level": "WARN", "text": "KEYS: 61 words is 18%", "rounds": 2}]})
+        self.assertEqual([i["rounds"] for i in c["items"]], [3, 1])
+
     def test_prompt_saved_as_a_file_whole(self):
         """2026-12-23: a 49,000-character prompt reached three chats cut at 32,000 characters after copy and paste. The
         "Save as a file" link gives the very same text as Copy, whole, to attach in the chat."""

@@ -401,6 +401,20 @@ class DialogueKeys(unittest.TestCase):
         ok = [(1, "A", "word " * 900), ("KEYS", "A", "word " * 40), ("KEYS", "B", "word " * 40)]
         self.assertEqual(f.check_keys(ok, "", [])[1], [])
 
+    def test_keys_length_can_be_met_in_a_short_dialogue(self):
+        """2026-12-23: a 344-word dialogue looped in the app's improvement step: [KEYS] had to be 60 words or more and also
+        under 12% (41 words). The minimum now gives way: half of 12% up to 12%."""
+        self.assertEqual(f.keys_range(344), (20, 41))
+        self.assertEqual(f.keys_range(2000), (60, 240))
+        for total in range(50, 3000, 7):
+            lo, hi = f.keys_range(total)
+            self.assertLessEqual(lo, hi)
+        body = [(1, "A", "word " * 150), (1, "B", "word " * 133)]
+        self.assertEqual(f.check_keys(body + [("KEYS", "A", "word " * 15), ("KEYS", "B", "word " * 15)], "", [])[1], [])
+        _, warn, _ = f.check_keys(body + [("KEYS", "A", "word " * 31), ("KEYS", "B", "word " * 30)], "", [])
+        self.assertEqual(len(warn), 1)
+        self.assertIn("20-41 words", warn[0])
+
     def test_keys_needs_both_hosts_and_no_closing_question(self):
         bad, _ = f.check_dialogue_turns([(1, "A", "Hi."), (1, "B", "Yes."), ("KEYS", "A", "One."), ("KEYS", "A", "So what?")], 0, 99)
         self.assertTrue(any(x.startswith("KEYS: only one host") for x in bad))

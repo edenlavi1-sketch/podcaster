@@ -1526,7 +1526,7 @@ def cmd_check_keys(a, work: Path) -> int:
 
 # --------------------------------------------------------------------------------------- dialogue: keys, terms, quotes, claims
 KEYS_MAX_SHARE = 0.12     # [KEYS] longer than this share of the dialogue's words: warn
-KEYS_MIN_WORDS = 60       # shorter than this: warn
+KEYS_MIN_WORDS = 60       # shorter than this: warn (lowered for a short dialogue: keys_range)
 QUOTE_ERROR_WORDS = 4     # a quote of this many words that is not in the source is an error; shorter ones (scare quotes) warn
 CLAIM_OVERLAP = 0.30      # a number whose dialogue words share less than this with the words around the same number in every
                           # source sentence of the batch: warn. Tuned 2026-11-25 on four dialogues (doel, jy_ch11, strier,
@@ -1567,11 +1567,19 @@ def dialogue_texts(turns) -> tuple[list[tuple[int, str]], dict[int, str]]:
     return texts, {i: RD.section_label(sec) for i, sec in enumerate(order)}
 
 
+def keys_range(total: int) -> tuple[int, int]:
+    """The [KEYS] length a dialogue of TOTAL words allows: (min, max) words. Max is KEYS_MAX_SHARE of the dialogue; min is
+    KEYS_MIN_WORDS, but never more than half the max. Before 2026-12-23 the min stayed 60 while 12% of a dialogue under 500
+    words is less than that, so no [KEYS] passed: the app's improvement loop asked the chat four times for the impossible."""
+    hi = int(KEYS_MAX_SHARE * total)
+    return min(KEYS_MIN_WORDS, hi // 2), hi
+
+
 def check_keys(turns, whole_source: str, section_names: list[str], allowed: set[str] = frozenset()
                ) -> tuple[list[str], list[str], list[str]]:
     """The optional closing [KEYS] section: the key points in short, keyed on the article title or the section names.
-    Its numbers must be somewhere in the source (error), its names should be (warn). Length: warn under KEYS_MIN_WORDS
-    or over KEYS_MAX_SHARE of the dialogue. (Both hosts, no closing question: check_dialogue_turns, as for every section.)
+    Its numbers must be somewhere in the source (error), its names should be (warn). Length: warn outside keys_range
+    (KEYS_MIN_WORDS up to KEYS_MAX_SHARE of the dialogue, the min lowered for a short dialogue). (Both hosts, no closing question: check_dialogue_turns, as for every section.)
     Info: which batch section names (batches.json "sections") it mentions."""
     body = " ".join(spoken_turn(t) for s, _, t in turns if s == RD.KEYS)
     if not body:
@@ -1585,11 +1593,12 @@ def check_keys(turns, whole_source: str, section_names: list[str], allowed: set[
         warn.append(f"KEYS: names not in the source: {nm}")
     words = words_of(body)
     total = sum(words_of(spoken_turn(t)) for _, _, t in turns)
-    if words > KEYS_MAX_SHARE * total:
+    lo, hi = keys_range(total)
+    if words > hi:
         warn.append(f"KEYS: {words} words is {words / max(1, total):.0%} of the dialogue (keep it under "
-                    f"{KEYS_MAX_SHARE:.0%}: the key points only)")
-    if words < KEYS_MIN_WORDS:
-        warn.append(f"KEYS: only {words} words (aim for {KEYS_MIN_WORDS} or more: each key point in a sentence)")
+                    f"{KEYS_MAX_SHARE:.0%}: {lo}-{hi} words for this dialogue, the key points only)")
+    elif words < lo:
+        warn.append(f"KEYS: only {words} words (aim for {lo}-{hi} words: each key point in a sentence)")
     names = [n for n in dict.fromkeys(section_names) if norm_words(n).strip()]
     hit = [n for n in names if norm_words(n) in norm_words(body)]
     info.append(f"KEYS: {words} words; mentions {len(hit)} of {len(names)} section names" + (f": {'; '.join(hit)}" if hit else ""))

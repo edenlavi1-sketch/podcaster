@@ -13,7 +13,10 @@ Sorted by urgency, then difficulty (2026-12-23).
 the app); .pptx import (`import_text.py`); sources in any language (the prompt's OUTPUT LANGUAGE lines, language detection,
 number formats, word counts without spaces, and the checks that skip quotes, key phrases and other-alphabet names in a
 translated script: `flow.py`, `multi.py`); a slimmer prompt (`flow.py prompt_view`, `prompt:skip` / `prompt:lang` markers in
-`skills/`); `read_form.py` (the form's rows, for the author).
+`skills/`); `read_form.py` (the form's rows, for the author). Later the same day (after release, the improvement-loop report): the
+[KEYS] length rule could not be met by a dialogue under 500 words (60 words or more, and under 12%), so the app's
+improvement step looped; `flow.py keys_range` lowers the minimum to half of 12% there, the prompt's Length part gives the
+numbers (`run_pipeline.py`), and `skills/flow-step7-dialogue.md` / `multi-source-dialogue.md` say the same.
 
 | # | Change | Urgency | Difficulty | Tool files touched | Blocked on |
 |---|---|---|---|---|---|

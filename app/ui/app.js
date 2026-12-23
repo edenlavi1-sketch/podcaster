@@ -31,6 +31,12 @@ const WORDS = {
     script_saved: (n, title) => `Script saved: ${n} turns${title ? ` · “${title}”` : ""}.`, new_answer: "Paste a new answer instead",
     empty_answer: "Paste the AI's answer first.",
     imp_ready: "Your script is ready: it passed every check.",
+    must_title: "Must fix before the audio", should_title: "Should fix (you can go on to the audio without them)",
+    again_n: (n) => `found ${n} times in a row`, rounds_note: (n, lim) => `Improvement round ${n} of ${lim}.`,
+    same_script: "The chat sent back the same script, word for word: nothing changed. If you pasted its newest answer, the chat can't fix what's listed: see the list.",
+    should_repeat: "The chat didn't manage these suggestions. That's fine: go on to the audio (step 4).",
+    stuck_title: (n) => `Still not fixed after ${n} rounds`,
+    stuck_sub: "By now the chat should have fixed these, so the problem is most likely in Podcaster's check, not in your script or the chat. Please send a report: it holds only the check's findings (no names, quotes or text from the article). Then you can make the podcast as it is.",
     imp_found: (n) => `We found ${n} way${n === 1 ? "" : "s"} to make your script better.`,
     imp_must: (m) => `${m} of them must be fixed before the audio.`, imp_optional: "All of them are optional: you can make the audio now.",
     imp_copy: "Copy the improvement request", imp_how: "Paste it into the same conversation as the first prompt, then paste the improved script below.", imp_same_chat: "Important: send this request in the same chat conversation where you sent the first prompt (pasted, or attached as a file), not in a new chat. Only that conversation has the article and the rules the script was written from.",
@@ -106,7 +112,7 @@ const WORDS = {
     rep_send: "Send to the author", rep_sent: "Sent. Thank you!", rep_not_sent: "It couldn't be sent from here: copy the report instead.",
     rep_copy: "Copy the report", rep_github: "Open a GitHub issue with it", rep_copied: "Copied. Paste it into an email or a message to the author.",
     set_theme: "Theme", theme_system: "Like Windows", theme_light: "Light", theme_dark: "Dark",
-    errors_first: "Fix the must-fix items in step 3 first, or the audio may read mistakes.",
+    errors_first: "The audio waits for the must-fix items in step 3, or the audio would read mistakes.",
     // settings
     set_title: "Settings", set_ui: "Language of the app's screens", set_podcast: "Language of the podcasts",
     set_podcast_note: "The podcasts stay in this language whatever the screens or the document are in.",
@@ -180,6 +186,12 @@ const WORDS = {
     script_saved: (n, title) => `התסריט נשמר: ${n} תורות${title ? ` · „${title}”` : ""}.`, new_answer: "הדבקת תשובה חדשה במקומו",
     empty_answer: "קודם מדביקים את התשובה של ה-AI.",
     imp_ready: "התסריט מוכן: הוא עבר את כל הבדיקות.",
+    must_title: "חייב תיקון לפני השמע", should_title: "כדאי לתקן (אפשר להמשיך לשמע גם בלי)",
+    again_n: (n) => `נמצא ${n} פעמים ברצף`, rounds_note: (n, lim) => `סבב שיפור ${n} מתוך ${lim}.`,
+    same_script: "הצ'אט החזיר את אותו תסריט בדיוק: שום דבר לא השתנה. אם הדבקתם את התשובה האחרונה שלו, הצ'אט לא מצליח לתקן את מה שברשימה: ראו את הרשימה.",
+    should_repeat: "הצ'אט לא הצליח לטפל בהצעות האלה. זה בסדר: אפשר להמשיך לשמע (שלב 4).",
+    stuck_title: (n) => `עדיין לא תוקן אחרי ${n} סבבים`,
+    stuck_sub: "עד עכשיו הצ'אט היה אמור לתקן את זה, אז כנראה הבעיה בבדיקה של Podcaster, לא בתסריט שלך או בצ'אט. נשמח לדיווח: יש בו רק את ממצאי הבדיקה (בלי שמות, ציטוטים או טקסט מהמאמר). אחר כך אפשר להפיק את הפודקאסט כמו שהוא.",
     imp_found: (n) => (n === 1 ? "מצאנו דרך אחת לשפר את התסריט." : `מצאנו ${n} דרכים לשפר את התסריט.`),
     imp_must: (m) => `${m} מהן חייבות תיקון לפני השמע.`, imp_optional: "כולן רשות: אפשר להפיק את השמע כבר עכשיו.",
     imp_copy: "העתקת בקשת השיפור", imp_how: "מדביקים אותה באותה שיחה שאליה נשלח הפרומפט הראשון, ואת התסריט המשופר מדביקים למטה.", imp_same_chat: "חשוב: שולחים את הבקשה הזו באותה שיחה בצ'אט שאליה נשלח הפרומפט הראשון (הודבק או צורף כקובץ), לא בצ'אט חדש. רק בשיחה ההיא יש את המאמר ואת הכללים שלפיהם נכתב התסריט.",
@@ -255,7 +267,7 @@ const WORDS = {
     rep_send: "שליחה למפתח", rep_sent: "נשלח. תודה!", rep_not_sent: "אי אפשר לשלוח מכאן: מעתיקים את הדיווח במקום.",
     rep_copy: "העתקת הדיווח", rep_github: "פתיחת דיווח ב-GitHub", rep_copied: "הועתק. מדביקים במייל או בהודעה למפתח.",
     set_theme: "מראה", theme_system: "כמו ב-Windows", theme_light: "בהיר", theme_dark: "כהה",
-    errors_first: "קודם מתקנים בשלב 3 את מה שחייב תיקון, אחרת השמע עלול להקריא טעויות.",
+    errors_first: "השמע מחכה לתיקון מה שחייב תיקון בשלב 3, אחרת הוא יקריא טעויות.",
     set_title: "הגדרות", set_ui: "שפת המסכים של האפליקציה", set_podcast: "שפת הפודקאסטים",
     set_podcast_note: "הפודקאסטים נשארים בשפה הזו, בלי קשר לשפת המסכים או המסמך.",
     ar_untested: "פודקאסטים בערבית הם חדשים ועוד לא נבדקו: אף דובר ערבית לא סקר עדיין אף אחד מהם. נשמח שתדרגו כל פודקאסט בערבית ותכתבו בכמה מילים איך נשמעה הערבית (ניסוח, הגייה, קולות). הביקורת שלכם קובעת מה יתוקן.",
@@ -331,6 +343,12 @@ const WORDS = {
     script_saved: (n, title) => `تم حفظ النص الحواري: ${n} مداخلة${title ? ` · «${title}»` : ""}.`, new_answer: "لصق إجابة جديدة بدلًا منه",
     empty_answer: "الصق إجابة الذكاء الاصطناعي أولًا.",
     imp_ready: "النص الحواري جاهز: اجتاز كل الفحوص.",
+    must_title: "يجب إصلاحه قبل الصوت", should_title: "يُستحسن إصلاحه (يمكنك المتابعة إلى الصوت من دونه)",
+    again_n: (n) => `وُجد ${n} مرات متتالية`, rounds_note: (n, lim) => `جولة التحسين ${n} من ${lim}.`,
+    same_script: "أعادت المحادثة النص نفسه حرفيًا: لم يتغير شيء. إن كنت قد لصقت أحدث إجابة لها، فهي لا تستطيع إصلاح ما في القائمة: انظر القائمة.",
+    should_repeat: "لم تتمكن المحادثة من تطبيق هذه الاقتراحات. لا بأس: تابع إلى الصوت (الخطوة 4).",
+    stuck_title: (n) => `لم يُصلَح بعد ${n} جولات`,
+    stuck_sub: "كان ينبغي أن تصلح المحادثة هذا حتى الآن، فالمشكلة على الأرجح في تدقيق Podcaster، لا في نصك أو في المحادثة. نرجو إرسال بلاغ: فيه نتائج التدقيق فقط (بلا أسماء أو اقتباسات أو نص من المقال). بعدها يمكنك إنتاج البودكاست كما هو.",
     imp_found: (n) => (n === 1 ? "وجدنا طريقة واحدة لتحسين النص الحواري." : `وجدنا ${n} طرق لتحسين النص الحواري.`),
     imp_must: (m) => `${m} منها يجب إصلاحها قبل الصوت.`, imp_optional: "كلها اختيارية: يمكنك إنتاج الصوت الآن.",
     imp_copy: "نسخ طلب التحسين", imp_how: "الصقه في المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق النص المحسَّن في الأسفل.", imp_same_chat: "مهم: أرسل هذا الطلب في محادثة الدردشة نفسها التي أرسلت فيها الموجِّه الأول (ملصقًا أو مرفقًا كملف)، لا في محادثة جديدة. تلك المحادثة وحدها فيها المقال والقواعد التي كُتب النص وفقها.",
@@ -406,7 +424,7 @@ const WORDS = {
     rep_send: "إرسال إلى المطوّر", rep_sent: "أُرسل. شكرًا!", rep_not_sent: "تعذّر الإرسال من هنا: انسخ البلاغ بدلًا من ذلك.",
     rep_copy: "نسخ البلاغ", rep_github: "فتح بلاغ في GitHub", rep_copied: "تم النسخ. الصقه في رسالة بريد أو رسالة إلى المطوّر.",
     set_theme: "المظهر", theme_system: "مثل Windows", theme_light: "فاتح", theme_dark: "داكن",
-    errors_first: "أصلح أولًا في الخطوة 3 ما يجب إصلاحه، وإلا فقد يقرأ الصوت أخطاء.",
+    errors_first: "ينتظر الصوت إصلاح ما يجب إصلاحه في الخطوة 3، وإلا فسيقرأ أخطاء.",
     set_title: "الإعدادات", set_ui: "لغة شاشات التطبيق", set_podcast: "لغة البودكاست",
     set_podcast_note: "تبقى الحلقات بهذه اللغة مهما كانت لغة الشاشات أو المستند.",
     ar_untested: "الحلقات بالعربية جديدة ولم تُختبر بعد: لم يراجع أيّ متحدث بالعربية أيًّا منها حتى الآن. يُرجى تقييم كل حلقة بالعربية وكتابة بضع كلمات عن العربية فيها (الصياغة والنطق والأصوات). مراجعتك تحدّد ما سيُصلَح.",
@@ -635,7 +653,8 @@ $("#jobtoggle").onclick = () => ($("#joblog").hidden = !$("#joblog").hidden);
 $("#jobcancel").onclick = () => JOB.id && api(`/api/job/${JOB.id}/cancel`, {});
 async function run(path, body, done, where) {
   try { const s = await api(path, body); follow(s, done, where); return s; }
-  catch (e) { if (e.data && e.data.error === "nokey") toast(t("nokey"), true); else if (e.data && e.data.error === "empty") toast(t("empty_answer"), true); else fail(e); }
+  catch (e) { if (e.data && e.data.error === "nokey") toast(t("nokey"), true); else if (e.data && e.data.error === "empty") toast(t("empty_answer"), true);
+    else if (e.data && e.data.error === "same") { toast(t("same_script"), true); render(); } else fail(e); }
 }
 const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
 const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
@@ -653,23 +672,54 @@ function wireProblem() {
   $("#errcheck").onclick = () => { S.dismissed = f.id; S.failed = null; run("/api/doctor", {}, null, { step: "check" }); S.route = "settings"; render(); };
   $("#errdetails").onclick = () => { $("#jobbar").hidden = false; $("#joblog").hidden = false; };
   $("#errclose").onclick = () => { S.dismissed = f.id; S.failed = null; render(); };
-  $("#errreport").onclick = async () => {
-    let r; try { r = await api(`/api/job/${f.id}/report`, { step: String(f.step) }); } catch (e) { return fail(e); }
-    const box = $("#reportbox");
-    box.innerHTML = `<div class="small" style="margin-top:10px"><strong>${t("rep_title")}</strong><br>${t("rep_sub")}</div>
-      <pre class="report" dir="ltr">${esc(r.text)}</pre>
-      <div class="row">${r.can_send ? `<button id="repsend" type="button" class="primary">${t("rep_send")}</button>` : ""}
-        <button id="repcopy" type="button" class="${r.can_send ? "" : "primary"}">${t("rep_copy")}</button>
-        <a class="fakebtn" href="${esc(r.issue_url)}" target="_blank" rel="noopener">${t("rep_github")}</a></div>`;
-    box.hidden = false;
-    $("#repcopy").onclick = async () => { if (await copyText(r.text)) toast(t("rep_copied")); };
-    const send = $("#repsend");
-    if (send) send.onclick = async () => {
-      send.disabled = true;
-      try { const s = await api(`/api/job/${f.id}/report/send`, { step: String(f.step) }); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
-      catch (e) { send.disabled = false; fail(e); }
-    };
+  $("#errreport").onclick = () => showReport($("#reportbox"), () => api(`/api/job/${f.id}/report`, { step: String(f.step) }),
+    () => api(`/api/job/${f.id}/report/send`, { step: String(f.step) }));
+}
+async function showReport(box, get, sendIt) {
+  let r; try { r = await get(); } catch (e) { return fail(e); }
+  box.innerHTML = `<div class="small" style="margin-top:10px"><strong>${t("rep_title")}</strong><br>${t("rep_sub")}</div>
+    <pre class="report" dir="ltr">${esc(r.text)}</pre>
+    <div class="row">${r.can_send ? `<button id="repsend" type="button" class="primary">${t("rep_send")}</button>` : ""}
+      <button id="repcopy" type="button" class="${r.can_send ? "" : "primary"}">${t("rep_copy")}</button>
+      <a class="fakebtn" href="${esc(r.issue_url)}" target="_blank" rel="noopener">${t("rep_github")}</a></div>`;
+  box.hidden = false;
+  $("#repcopy").onclick = async () => { if (await copyText(r.text)) toast(t("rep_copied")); };
+  const send = $("#repsend");
+  if (send) send.onclick = async () => {
+    send.disabled = true;
+    try { const s = await sendIt(); toast(s.sent ? t("rep_sent") : t("rep_not_sent"), !s.sent); }
+    catch (e) { send.disabled = false; fail(e); }
   };
+}
+
+// ------------------------------------------------------------------ the script check's findings (the improvement loop, 2026-12-23)
+// Must fix (the checker's errors) holds the audio back; should fix (warnings) doesn't. A finding found again after the chat's fix
+// is marked; after round_limit rounds the app stops asking: a report (the findings only), and "make it as it is".
+function findingsHtml(check) {
+  const items = check.items || [];
+  const li = (i) => { const [first, ...rest] = i.text.split("\n");
+    return `<li><span dir="auto">${esc(first)}</span>${i.rounds > 1 ? ` <span class="pill again">${t("again_n", i.rounds)}</span>` : ""}
+      ${rest.length ? `<div class="small muted" dir="auto">${rest.slice(0, 6).map(esc).join("<br>")}</div>` : ""}</li>`; };
+  const must = items.filter((i) => i.level === "ERROR"), should = items.filter((i) => i.level !== "ERROR");
+  return `${must.length ? `<div class="findings must"><strong>${t("must_title")}</strong><ul>${must.map(li).join("")}</ul></div>` : ""}
+    ${should.length ? `<div class="findings should"><strong>${t("should_title")}</strong><ul>${should.map(li).join("")}</ul></div>` : ""}`;
+}
+const stuckLoop = (d) => !!(d.check && d.check.items && d.check.items.length && d.rounds >= d.round_limit);
+function loopNotes(d) {
+  const c = d.check, repeated = !c.errors && c.items.some((i) => i.rounds > 1);
+  return `${repeated && !stuckLoop(d) ? `<p class="note">${t("should_repeat")}</p>` : ""}
+    ${stuckLoop(d) ? `<div class="problem"><strong>${t("stuck_title", d.rounds)}</strong><div class="small">${t("stuck_sub")}</div>
+      <div class="row" style="margin-top:8px"><button id="stuckreport" type="button">${t("err_report")}</button>
+        ${c.errors && !d.anyway ? `<button class="primary" id="stuckanyway" type="button">${t("q_anyway")}</button>` : ""}</div>
+      <div id="stuckbox" hidden></div></div>` : ""}
+    ${d.rounds && !stuckLoop(d) ? `<p class="small muted">${t("rounds_note", d.rounds, d.round_limit)}</p>` : ""}`;
+}
+function wireLoop(W) {
+  const r = $("#stuckreport");
+  if (r) r.onclick = () => showReport($("#stuckbox"), () => api(`/api/work/${W}/check_report`, {}),
+    () => api(`/api/work/${W}/check_report`, { send: true }));
+  const a = $("#stuckanyway");
+  if (a) a.onclick = () => api(`/api/work/${W}/anyway`, {}).then(() => setTimeout(render, 400)).catch(fail);
 }
 const liveBox = () => `<div class="live" id="live"><span class="spinner"></span><strong>${esc(jt(JOB.title))}</strong>
   <span class="t muted">${fmtTime(JOB.seconds)}</span><div class="last muted small" dir="auto">${esc(lastLine())}</div></div>`;
@@ -831,13 +881,14 @@ async function renderWork(v, name) {
     ${d.has_dialogue ? `<p>${t("script_saved", turnCount(d.dialogue), d.title)} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}</p>` : ""}
     ${showAnswerBox ? pasteBox("answer", t("paste_answer"), t("save_answer")) : ""}`;
 
-  // 3. improve: a number and one request to paste back, not the checker's list
+  // 3. improve: a number, the list (must fix / should fix), and one request to paste back
   let b3 = "";
   if (d.has_dialogue && !runningHere(3)) {
     if (!check) b3 = `<p class="muted small">${t("imp_waiting")}</p><button id="docheck" type="button" ${dis}>${t("check_again")}</button>`;
     else if (found === 0) b3 = `<p class="good">✓ ${t("imp_ready")}</p>`;
     else b3 = `<p class="headline">${t("imp_found", found)}</p>
       <p class="small ${check.errors ? "warn" : "muted"}">${check.errors ? t("imp_must", check.errors) : t("imp_optional")}</p>
+      ${findingsHtml(check)}${loopNotes(d)}
       <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${t("imp_how")}</span></div>
       <p class="note">${t("imp_same_chat")}</p>
       ${pasteBox("improved", t("imp_paste"), t("imp_save"))}`;
@@ -851,17 +902,18 @@ async function renderWork(v, name) {
   const canListen = ex.audiocpp && (lang === "en" ? ex.canary : ex.crisperwhisper);
   const finalSrc = d.final ? `/api/audio/${W}/${encodeURIComponent(d.final)}?t=${TOKEN}` : null;
   const plan = d.audio_plan, fitOk = canFit(plan), over = !!(plan && !plan.fits);
+  const held = !!(check && check.errors && !d.anyway);   // must-fix items left: no audio yet (until "make it as it is")
   const resumedNote = d.audio_resumed && d.audio_running ? `<p class="note">${t("resumed")}</p>` : "";
   const b4 = !d.has_dialogue ? "" : runningHere(4) ? resumedNote : `${resumedNote}${S.keys.length ? "" : `<p>${t("nokey")} <button data-go="settings" type="button">${t("add_key")}</button></p>`}
-    ${check && check.errors ? `<p class="small warn">${t("errors_first")}</p>` : ""}
+    ${held ? `<p class="small warn">${t("errors_first")}</p>` : ""}
     ${check && check.short ? `<p class="small warn">${t("short_note", check.short.minutes, check.short.min)}</p>` : ""}
     <p class="small">${t("est", Math.max(1, Math.round(est.minutes)), est.requests)} <span class="muted">${t("free_note")}</span></p>
     ${planHtml(d)}
     ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.5)))}</p>` : ""}
     ${canListen ? `<label class="row small"><input type="checkbox" id="listen"> ${t("listen_check", Math.max(1, Math.round(est.minutes * (lang === "en" ? 0.3 : 1.6))))}</label>` : ""}
-    <div class="row" style="margin-top:10px"><button id="audiosample" type="button" ${S.keys.length && !busy ? "" : "disabled"}>▶ ${t("sample_btn")}</button>
-      ${fitOk ? `<button class="primary" id="audiofit" type="button" ${busy ? "disabled" : ""}>${t("fit_btn", Math.max(1, Math.round(plan.part_minutes)), plan.part_sections, plan.all_sections)}</button>` : ""}
-      <button class="${fitOk ? "" : "primary"}" id="audioall" type="button" ${S.keys.length && !busy ? "" : "disabled"}>${t(over ? "all_later" : "audio_all")}</button>
+    <div class="row" style="margin-top:10px"><button id="audiosample" type="button" ${S.keys.length && !busy && !held ? "" : "disabled"}>▶ ${t("sample_btn")}</button>
+      ${fitOk ? `<button class="primary" id="audiofit" type="button" ${busy || held ? "disabled" : ""}>${t("fit_btn", Math.max(1, Math.round(plan.part_minutes)), plan.part_sections, plan.all_sections)}</button>` : ""}
+      <button class="${fitOk ? "" : "primary"}" id="audioall" type="button" ${S.keys.length && !busy && !held ? "" : "disabled"}>${t(over ? "all_later" : "audio_all")}</button>
       <button id="openaudio" type="button" class="ghost" ${d.final || d.audio.length ? "" : "hidden"}>${t("open_folder")}</button></div>
     ${over ? `<p class="small muted">${t("fit_sub")}</p>` : ""}
     <p class="small muted">${t("sample_note", Math.max(1, Math.round(est.sample_minutes || 1)))} ${t("audio_note")}</p>
@@ -910,7 +962,7 @@ async function renderWork(v, name) {
   v.innerHTML = quickDone ? `${head}${finalCard}<div class="row">${modeLink}</div>` : `${head}${finished ? finalCard : ""}
     ${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}${finished ? "" : finalCard}
     <div class="row">${modeLink}</div>`;
-  wireProblem(); wireOrganise(W, name);
+  wireProblem(); wireOrganise(W, name); wireLoop(W);
   wirePlayers(() => api(`/api/work/${W}/listened`, { value: true }).catch(() => null));
 
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
@@ -1092,11 +1144,10 @@ async function renderQuick(v, d, name) {
   } else if (!check) {
     stage = 2; body = `<p>${t("q_checking")}</p>`;
   } else if (check.errors > 0 && !d.anyway) {
-    stage = 2; body = `<p>${t("q_fix", check.errors)}</p><p class="note">${t("imp_same_chat")}</p>
+    stage = 2; body = `<p>${t("q_fix", check.errors)}</p>${findingsHtml(check)}${loopNotes(d)}<p class="note">${t("imp_same_chat")}</p>
       <div class="copyrow"><button class="big" id="qfix" type="button">⧉ ${t("imp_copy")}</button></div>
       <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("imp_paste")}"></textarea>
-      <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button>
-        <button class="linkish small" id="qanyway" type="button">${t("q_anyway")}</button></div>`;
+      <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button></div>`;
   } else if (check.short && !d.anyway) {
     stage = 2; body = `<p class="note">${t("q_short", check.short.minutes, check.short.min)}</p><p class="small muted">${t("imp_same_chat")}</p>
       <div class="row"><button class="primary big" id="qanyway" type="button" ${JOB.id ? "disabled" : ""}>${t("q_short_ok")}</button>
@@ -1123,7 +1174,7 @@ async function renderQuick(v, d, name) {
       ${mine ? liveBox() : ""}${failedStep ? problemBox() : ""}
       ${d.quick_failed && !mine ? `<p class="small warn">${t("q_failed")} <button type="button" id="qretry">${t("q_retry")}</button></p>` : ""}${body}</div>
     <div class="row"><button class="linkish small" id="tosteps" type="button">${t("show_steps")}</button></div>`;
-  wireProblem();
+  wireProblem(); wireLoop(W);
   if (!S.keys.length && stage === 3) wireKeyPanel(async () => { await api(`/api/work/${W}/retry`, {}).catch(() => null); render(); });
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
   on("qcopy", async () => { try { const p = await api(`/api/work/${W}/prompt`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); } });
