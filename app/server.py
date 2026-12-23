@@ -156,7 +156,7 @@ class App:
             return ("check", {})
         if ((d["check"]["errors"] or d["check"].get("short")) and not m.get("anyway")) or d["final"] or not store.keys():
             return None
-        if m.get("quota_until", 0) > time.time():
+        if (m.get("quota_until") or 0) > time.time():   # the notes hold null once a wait is over (a crash on "Try again", 2026-12-23)
             return None
         return ("audio", {"fit": True})   # more than today's requests left: the whole sections that fit, the rest later
 
@@ -195,7 +195,8 @@ class App:
             elif REQ_DONE.match(line):
                 job.req_done_at = time.time()
         if job.title != "Making the audio" or not (REQUEST_LINE.match(line) or SWITCH_LINE.match(line)
-                                                   or "daily request limit is used up" in line):
+                                                   or "daily request limit is used up" in line
+                                                   or line.startswith("Gemini API error 4")):
             return
         keys = store.keys()
         now = requests_by_key(job.lines, len(keys))
@@ -331,7 +332,7 @@ class App:
                 "anyway": bool(m.get("anyway")), "part": part, "rounds": m.get("rounds") or 0, "round_limit": ROUND_LIMIT,
                 "audio_running": bool(m.get("audio_job")), "audio_resumed": m.get("audio_resumed"),
                 "final": m.get("final") if m.get("final") and (w / m["final"]).is_file() else None,
-                "check": m.get("check") if m.get("check", {}).get("script_mtime") == (dlg.stat().st_mtime if dlg.is_file() else None) else None,
+                "check": m.get("check") if (m.get("check") or {}).get("script_mtime") == (dlg.stat().st_mtime if dlg.is_file() else None) else None,
                 "batches": len(list((w / "flow").glob("batch_*.source.md"))) if (w / "flow").is_dir() else 0,
                 "has_text": n_para > 0, "has_prompt": (w / "dialogue" / "prompt.md").is_file(),
                 "prompt_chars": len(full_prompt(w)) if (w / "dialogue" / "prompt.md").is_file() else 0,
@@ -458,6 +459,8 @@ def requests_by_key(lines: list[str], n_keys: int) -> list[tuple[int, bool]]:
             full[k], used[k], used[i] = True, max(0, used[k] - 1), used[i] + 1
         elif "daily request limit is used up" in line:
             full[i], used[i] = True, max(0, used[i] - 1)
+        elif line.startswith("Gemini API error 4"):   # refused (a key that doesn't work...): not one of the day's requests
+            used[i] = max(0, used[i] - 1)
     return list(zip(used, full))
 
 
@@ -1918,6 +1921,14 @@ def make_handler(app: App):
                 return self.send(404, {"error": "not found"})
             except LookupError as e:
                 return self.send(404, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001 - an answer, not a dropped connection (the page said "network error")
+                return self.internal(e)
+
+        def internal(self, e: Exception):
+            """A bug on the server: its trace in the console, and a 500 answer the page shows as an error."""
+            import traceback
+            traceback.print_exc()
+            return self.send(500, {"error": f"internal error: {type(e).__name__}: {e}"[:300]})
 
         # ---- POST
         def do_POST(self):
@@ -2042,6 +2053,8 @@ def make_handler(app: App):
                 return self.send(404, {"error": str(e)})
             except RuntimeError as e:
                 return self.send(409, {"error": str(e)})
+            except Exception as e:  # noqa: BLE001
+                return self.internal(e)
 
         def upload(self):
             name = urllib.parse.unquote(self.headers.get("X-Filename", "lesson.txt"))

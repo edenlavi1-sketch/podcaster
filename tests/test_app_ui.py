@@ -596,6 +596,34 @@ class Api(unittest.TestCase):
         self.assertIn("issues/new", r["issue_url"])
         self.assertTrue((folder / "dialogue" / "dialogue_he.txt").is_file())
 
+    def test_try_again_after_a_failed_audio_step(self):
+        """2026-12-23: in quick mode, "Try again" after a failed audio step crashed the server (the notes' quota_until was
+        null, compared with a time) and the page said "network error". Now it answers; and any server bug comes back
+        as a 500 with its reason instead of a dropped connection."""
+        name = self.lesson("retry.txt")
+        w = urllib.parse.quote(name)
+        folder = self.out / name
+        server.set_meta(folder, mode="quick", quick_failed=True, quota_until=None)
+        detail = {"has_text": True, "has_prompt": True, "has_dialogue": True, "check": {"errors": 0, "items": []}, "final": None}
+        real = (self.app.detail, store.keys, self.app.run_action)
+        started = []
+        self.app.detail = lambda _w: detail
+        store.keys = lambda: ["AIzaFAKE-test-key"]
+        self.app.run_action = lambda *a: started.append(a[1:])
+        try:
+            self.assertEqual(self.api(f"/api/work/{w}/retry", {}), {"ok": True})
+            self.assertEqual(started, [("audio", {"fit": True})])
+            self.app.run_action = lambda *a: 1 / 0                 # a bug: an answer, not a dropped connection
+            server.set_meta(folder, quick_failed=None)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                self.api(f"/api/work/{w}/retry", {})
+            self.assertEqual(e.exception.code, 500)
+            self.assertIn("ZeroDivisionError", json.loads(e.exception.read())["error"])
+        finally:
+            self.app.detail, store.keys, self.app.run_action = real
+        lines = ["[B0] 3 turns, 99 chars -> m", 'Gemini API error 400: {"error": "API key not valid"}']
+        self.assertEqual(server.requests_by_key(lines, 1), [(0, False)])   # refused: not one of the day's requests
+
     def test_audio_timer(self):
         """The time left of an audio job (2026-12-23): requests left x this PC's time per request (learned), the request
         in flight counted down, then the steps after the requests."""
