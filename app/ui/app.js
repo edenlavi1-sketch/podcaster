@@ -110,6 +110,9 @@ const WORDS = {
     q_failed: "Quick mode stopped here.", q_retry: "Try again",
     listened: "Listened", search_ph: "Search titles, courses, tags and scripts", all_courses: "All", unlistened: "Not listened yet",
     course: "Course", tags: "Tags (comma-separated)", organise: "Course and tags", no_course: "No course",
+    sem_title: "Semesters", sem_all: "All semesters", sem_now: "now", sem_add: "+ Add a semester", sem_rename: "Rename",
+    sem_rename_ph: "Semester name (empty: the default name)", semester: "Semester",
+    sem_default: (term, y) => ({ a: `Fall semester ${y}`, b: `Spring semester ${y}`, summer: `Summer semester ${y}` }[term] || `${y}`),
     set_copy: "Also copy finished podcasts to a folder", copy_none: "No copy", copy_drive: (x) => `Google Drive: ${x}`,
     copy_other: "Another folder:", copy_note: "Google Drive for desktop (or OneDrive) syncs this folder, so finished podcasts reach your phone's Drive app.",
     copied_to: "Also copied to:",
@@ -293,6 +296,9 @@ const WORDS = {
     q_failed: "המצב המהיר נעצר כאן.", q_retry: "ניסיון חוזר",
     listened: "הושמע", search_ph: "חיפוש בכותרות, קורסים, תגיות ותסריטים", all_courses: "הכול", unlistened: "עוד לא הושמעו",
     course: "קורס", tags: "תגיות (מופרדות בפסיק)", organise: "קורס ותגיות", no_course: "בלי קורס",
+    sem_title: "סמסטרים", sem_all: "כל הסמסטרים", sem_now: "עכשיו", sem_add: "+ הוספת סמסטר", sem_rename: "שינוי שם",
+    sem_rename_ph: "שם הסמסטר (ריק: שם ברירת המחדל)", semester: "סמסטר",
+    sem_default: (term, y) => ({ a: `סמסטר א' ${y}`, b: `סמסטר ב' ${y}`, summer: `סמסטר קיץ ${y}` }[term] || `${y}`),
     set_copy: "להעתיק פודקאסטים מוכנים גם לתיקייה", copy_none: "בלי העתקה", copy_drive: (x) => `Google Drive: ${x}`,
     copy_other: "תיקייה אחרת:", copy_note: "Google Drive למחשב (או OneDrive) מסנכרן את התיקייה, כך שהפודקאסטים המוכנים מגיעים לאפליקציית Drive בטלפון.",
     copied_to: "הועתק גם אל:",
@@ -478,6 +484,9 @@ const WORDS = {
     q_failed: "توقّف الوضع السريع هنا.", q_retry: "إعادة المحاولة",
     listened: "تم الاستماع", search_ph: "البحث في العناوين والمساقات والوسوم والنصوص", all_courses: "الكل", unlistened: "لم يُستمع إليها بعد",
     course: "المساق", tags: "الوسوم (مفصولة بفواصل)", organise: "المساق والوسوم", no_course: "دون مساق",
+    sem_title: "الفصول الدراسية", sem_all: "كل الفصول", sem_now: "الآن", sem_add: "+ إضافة فصل", sem_rename: "إعادة التسمية",
+    sem_rename_ph: "اسم الفصل (فارغ: الاسم الافتراضي)", semester: "الفصل الدراسي",
+    sem_default: (term, y) => ({ a: `الفصل الأول ${y}`, b: `الفصل الثاني ${y}`, summer: `الفصل الصيفي ${y}` }[term] || `${y}`),
     set_copy: "نسخ الحلقات المكتملة إلى مجلد أيضًا", copy_none: "دون نسخ", copy_drive: (x) => `Google Drive: ${x}`,
     copy_other: "مجلد آخر:", copy_note: "يزامن Google Drive لسطح المكتب (أو OneDrive) هذا المجلد، فتصل الحلقات المكتملة إلى تطبيق Drive في هاتفك.",
     copied_to: "نُسخ أيضًا إلى:",
@@ -623,6 +632,7 @@ async function refresh() {
   const st = await api("/api/state");
   Object.assign(S, { settings: st.settings, keys: st.keys, keyUsage: st.key_usage || [], works: st.works, extras: st.extras, plan: st.plan, layout: st.layout,
     channel: st.channel || "release", beta: !!st.beta,   // beta: features still in beta (the modes) are shown
+    sems: st.semesters || null,   // beta: the semesters (app/semesters.py), newest first
     folders: st.folders, drive: st.drive, phone: st.phone });
   if (!S.voices) { try { S.voices = await api("/api/voices"); } catch { S.voices = { voices: [], featured: 8 }; } }
   setLang(st.settings.ui_lang); setTheme(st.settings.theme);
@@ -865,22 +875,57 @@ async function render() {
 }
 
 // ------------------------------------------------------------------ home
+// ------------------------------------------------------------------ semesters (beta): a sidebar of semesters, courses in each
+// A semester's default name follows the interface language (סמסטר א' 2026, Fall semester 2026); the user may rename it.
+// The semester picked here is the one shown, and new podcasts go into it (the server keeps it).
+const semName = (s) => (s ? s.name || t("sem_default", s.term, s.year) : "");
+const semById = (id) => (S.sems ? S.sems.semesters.find((s) => s.id === id) : null);
+function semSide() {
+  const G = S.sems, act = G.active, ren = S.open.semren;
+  const item = (s) => ren === s.id
+    ? `<div class="semren"><input id="semname" dir="auto" value="${esc(s.name || "")}" placeholder="${esc(t("sem_default", s.term, s.year))}" title="${t("sem_rename_ph")}">
+        <div class="row"><button class="primary small" id="semsave" type="button">${t("save")}</button><button class="ghost small" id="semcancel" type="button">${t("cancel")}</button></div></div>`
+    : `<div class="semitem"><button type="button" data-sem="${esc(s.id)}" class="${act === s.id ? "on" : ""}"><span dir="auto">${esc(semName(s))}</span>
+        ${s.id === G.current ? `<span class="pill now">${t("sem_now")}</span>` : ""}<span class="count">${s.count}</span></button>
+        ${act === s.id ? `<button type="button" class="ghost small" data-semren="${esc(s.id)}" title="${t("sem_rename")}" aria-label="${t("sem_rename")}">✎</button>` : ""}</div>`;
+  return `<aside class="semside" aria-label="${t("sem_title")}"><div class="semhead">${t("sem_title")}</div>
+    <div class="semitem"><button type="button" data-sem="" class="${!act ? "on" : ""}"><span>${t("sem_all")}</span><span class="count">${S.works.length}</span></button></div>
+    ${G.semesters.map(item).join("")}
+    <button type="button" class="linkish small" id="semadd">${t("sem_add")}</button></aside>`;
+}
+function wireSemesters() {
+  const pick = async (body, path) => { try { S.sems = await api(path, body); if (S.filter) S.filter.course = ""; render(); } catch (e) { fail(e); } };
+  document.querySelectorAll("[data-sem]").forEach((b) => (b.onclick = () => pick({ id: b.dataset.sem }, "/api/semesters/select")));
+  document.querySelectorAll("[data-semren]").forEach((b) => (b.onclick = () => { S.open.semren = b.dataset.semren; render(); }));
+  const add = $("#semadd"); if (add) add.onclick = () => pick({}, "/api/semesters/add");
+  const save = $("#semsave");
+  if (save) {
+    const id = S.open.semren, go = () => { S.open.semren = null; pick({ id, name: $("#semname").value }, "/api/semesters/rename"); };
+    save.onclick = go;
+    $("#semname").onkeydown = (e) => { if (e.key === "Enter") go(); if (e.key === "Escape") { S.open.semren = null; render(); } };
+    $("#semcancel").onclick = () => { S.open.semren = null; render(); };
+    $("#semname").focus();
+  }
+}
+
 function renderHome(v) {
   const F = S.filter || (S.filter = { q: "", course: "", unl: false, hits: null });
-  const courses = [...new Set(S.works.map((w) => w.course).filter(Boolean))].sort();
-  const shown = S.works.filter((w) => (!F.course || w.course === F.course) && (!F.unl || !w.listened)
+  const semOn = S.beta && S.sems, act = semOn ? S.sems.active : "";
+  const inSem = (w) => !act || w.semester === act;
+  const courses = act && semById(act) ? semById(act).courses : [...new Set(S.works.map((w) => w.course).filter(Boolean))].sort();
+  const shown = S.works.filter((w) => inSem(w) && (!F.course || w.course === F.course) && (!F.unl || !w.listened)
     && (!F.q || (F.hits ? F.hits.includes(w.name) : true)));
   const cards = shown.map((w) => `<div class="cardwrap">
     <button class="card ${w.final ? "" : "deletable"}" data-go="work" data-work="${esc(w.name)}" type="button">
       <div class="name" dir="auto">${esc(w.title || w.name)}${w.listened ? ` <span class="okmark" title="${t("listened")}">✓</span>` : ""}</div>
-      ${w.course || (w.tags && w.tags.length) ? `<div class="small muted" dir="auto">${esc(w.course || "")}${w.tags && w.tags.length ? " · " + esc(w.tags.join(", ")) : ""}</div>` : ""}
+      ${w.course || (w.tags && w.tags.length) || (semOn && !act) ? `<div class="small muted" dir="auto">${semOn && !act ? esc(semName(semById(w.semester))) + (w.course ? " · " : "") : ""}${esc(w.course || "")}${w.tags && w.tags.length ? " · " + esc(w.tags.join(", ")) : ""}</div>` : ""}
       <div class="muted small">${new Date(w.modified * 1000).toLocaleString(LOCALE[LANG])}</div>
       <div class="pills">
         <span class="pill ${w.has_text ? "done" : ""}">${t("pill_text")}</span><span class="pill ${w.has_dialogue ? "done" : ""}">${t("pill_script")}</span>
         <span class="pill ${w.check && !w.check.errors ? "done" : ""}">${t("pill_ready")}</span><span class="pill ${w.final || w.audio.length ? "done" : ""}">${t("pill_audio")}</span>
         ${w.sample && !w.final ? `<span class="pill sample">▶ ${t("pill_sample")}</span>` : ""}${w.rating ? starsHtml(w.rating, false) : ""}
       </div></button>${w.final ? "" : `<button class="dangerbtn small carddel" type="button" data-del="${esc(w.name)}" data-title="${esc(w.title || w.name)}">🗑 ${t("del_card")}</button>`}</div>`).join("");
-  v.innerHTML = `<h1>${t("home_title")}</h1><div class="muted">${t("home_sub")}</div>
+  const main = `<h1>${act ? esc(semName(semById(act))) : t("home_title")}</h1><div class="muted">${t("home_sub")}</div>
     <label class="drop" id="drop"><div>${t("drop")}</div><div style="margin-top:12px"><span class="fakebtn primary">${t("choose")}</span></div>
       <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt" hidden></label>
     ${S.works.length ? `<div class="filters"><input id="search" type="search" dir="auto" placeholder="${t("search_ph")}" value="${esc(F.q)}">
@@ -892,6 +937,8 @@ function renderHome(v) {
       <p class="small muted">${t("req_sub")}</p>
       <textarea id="reqtext" rows="4" dir="auto" maxlength="2000" placeholder="${t("req_ph")}">${esc(S.requestDraft || "")}</textarea>
       <div class="row"><button class="primary" id="reqsend" type="button">${t("req_send")}</button><span class="small muted">${t("req_note")}</span></div></details>`;
+  v.innerHTML = semOn ? `<div class="homegrid">${semSide()}<div class="homemain">${main}</div></div>` : main;
+  if (semOn) wireSemesters();
   const rq = $(".requests"); rq.ontoggle = () => { S.open.request = rq.open; };
   $("#reqtext").oninput = (e) => { S.requestDraft = e.target.value; };
   $("#reqsend").onclick = async () => {
@@ -1318,10 +1365,13 @@ function paintStars(box, v) {
 }
 
 function organiseLine(d, name) {
-  if (!S.open[name + ":org"]) return `<div class="orgline small muted"><span dir="auto">📁 ${esc(d.course || t("no_course"))}${d.tags && d.tags.length ? " · " + esc(d.tags.join(", ")) : ""}</span>
+  const semOn = S.beta && S.sems;
+  if (!S.open[name + ":org"]) return `<div class="orgline small muted"><span dir="auto">📁 ${semOn ? esc(semName(semById(d.semester))) + " · " : ""}${esc(d.course || t("no_course"))}${d.tags && d.tags.length ? " · " + esc(d.tags.join(", ")) : ""}</span>
     <button type="button" class="linkish small" id="orgedit">${t("organise")}</button></div>`;
-  const courses = [...new Set(S.works.map((w) => w.course).filter(Boolean))];
-  return `<div class="row orgline"><input id="orgcourse" list="courselist" dir="auto" placeholder="${t("course")}" value="${esc(d.course || "")}">
+  const sem = semOn ? semById(d.semester) : null;
+  const courses = sem ? sem.courses : [...new Set(S.works.map((w) => w.course).filter(Boolean))];
+  return `<div class="row orgline">${semOn ? `<select id="orgsem" title="${t("semester")}">${S.sems.semesters.map((s) => `<option value="${esc(s.id)}" ${s.id === d.semester ? "selected" : ""}>${esc(semName(s))}</option>`).join("")}</select>` : ""}
+    <input id="orgcourse" list="courselist" dir="auto" placeholder="${t("course")}" value="${esc(d.course || "")}">
     <datalist id="courselist">${courses.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
     <input id="orgtags" dir="auto" placeholder="${t("tags")}" value="${esc((d.tags || []).join(", "))}">
     <button type="button" class="primary" id="orgsave">${t("save")}</button><button type="button" class="ghost" id="orgcancel">${t("cancel")}</button></div>`;
@@ -1330,7 +1380,13 @@ function wireOrganise(W, name) {
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
   on("orgedit", () => { S.open[name + ":org"] = true; render(); });
   on("orgcancel", () => { S.open[name + ":org"] = false; render(); });
-  on("orgsave", async () => { try { await api(`/api/work/${W}/organise`, { course: $("#orgcourse").value, tags: $("#orgtags").value });
+  const os = $("#orgsem");
+  if (os) os.onchange = () => {   // the courses offered follow the semester picked
+    const sem = semById(os.value);
+    $("#courselist").innerHTML = (sem ? sem.courses : []).map((c) => `<option value="${esc(c)}">`).join("");
+  };
+  on("orgsave", async () => { try { await api(`/api/work/${W}/organise`, { course: $("#orgcourse").value, tags: $("#orgtags").value,
+      ...(os ? { semester: os.value } : {}) });
     S.open[name + ":org"] = false; await refresh(); render(); } catch (e) { fail(e); } });
 }
 const untilText = (ts) => new Date(ts * 1000).toLocaleString(LOCALE[LANG], { weekday: "short", hour: "2-digit", minute: "2-digit" });

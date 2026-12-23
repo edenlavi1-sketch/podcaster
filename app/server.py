@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import appenv  # noqa: E402
 import audio_plan  # noqa: E402
+import semesters  # noqa: E402
 import extras  # noqa: E402
 import store  # noqa: E402
 
@@ -328,6 +329,7 @@ class App:
         return {"name": w.name, "modified": w.stat().st_mtime, "paragraphs": n_para, "title": m.get("title"), "sample": sample,
                 "rating": m.get("rating"), "rating_comment": m.get("rating_comment"),
                 "course": m.get("course"), "tags": m.get("tags") or [], "listened": bool(m.get("listened")),
+                "semester": semesters.of_podcast(m, w),
                 "copied_to": m.get("copied_to"), "quota_until": m.get("quota_until"), "quick_failed": bool(m.get("quick_failed")),
                 "anyway": bool(m.get("anyway")), "part": part, "rounds": m.get("rounds") or 0, "round_limit": ROUND_LIMIT,
                 "audio_running": bool(m.get("audio_job")), "audio_resumed": m.get("audio_resumed"),
@@ -1948,12 +1950,14 @@ def make_handler(app: App):
                 if p == "/api/state":
                     s = store.load()
                     import main as appmain
+                    works = app.works()
                     return self.send(200, {"settings": s, "keys": [store.masked(k) for k in store.keys()],
+                                           "semesters": semesters.listing(app.output(), works) if beta_features() else None,
                                            "key_usage": key_usage(store.keys()),
                                            "extras": extras.status(), "plan": appmain.plan(app.env()),
                                            "folders": store.output_choices(), "drive": drive_folder(),
                                            "phone": app.phone_url,
-                                           "works": app.works(), "app_dir": str(appenv.ROOT),
+                                           "works": works, "app_dir": str(appenv.ROOT),
                                            "job": app.current.state(10**9) if app.current else None,
                                            "channel": update_channel(), "beta": beta_features(),
                                            "download": (app.download.state(10**9) | {"progress": download_progress(app.download)}
@@ -2124,6 +2128,16 @@ def make_handler(app: App):
                     title = f"Problem: {job.title} (exit {job.code})"
                     url = REPO_ISSUES + "?" + urllib.parse.urlencode({"title": title, "labels": "bug", "body": report[:6000]})
                     return self.send(200, {"text": report, "issue_url": url, "can_send": can_send_report(), "attach_chars": len(source)})
+                m = re.fullmatch(r"/api/semesters/(rename|add|select)", p)
+                if m:   # beta: the podcasts page's semesters (app/semesters.py)
+                    b = self.body()
+                    if m.group(1) == "rename":
+                        semesters.rename(app.output(), str(b.get("id", "")), str(b.get("name") or ""))
+                    elif m.group(1) == "add":
+                        semesters.select(app.output(), semesters.add_next(app.output()))
+                    else:
+                        semesters.select(app.output(), str(b.get("id") or ""))
+                    return self.send(200, semesters.listing(app.output(), app.works()))
                 if p == "/api/quit":
                     self.send(200, {"ok": True})
                     threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -2161,6 +2175,7 @@ def make_handler(app: App):
                     f.write(chunk)
                     h.update(chunk)
                     left -= len(chunk)
+            set_meta(w, semester=semesters.for_new_podcast(app.output()))   # the semester the podcasts page shows
             set_meta(w, source_sha256=h.hexdigest(), source_name=Path(name).name,
                      mode="quick" if store.load()["quick_mode"] else "detailed")   # quick: only what needs the user
             app.advance(w)   # quick mode reads the file at once
@@ -2192,7 +2207,12 @@ def make_handler(app: App):
                 return self.send(200, {"ok": True})
             if action == "organise":   # a course and tags, for the podcasts page
                 tags = [x.strip() for x in str(b.get("tags", "")).split(",") if x.strip()][:12]
-                set_meta(w, course=(b.get("course") or "").strip()[:80] or None, tags=tags)
+                course = (b.get("course") or "").strip()[:80] or None
+                set_meta(w, course=course, tags=tags)
+                sem = str(b.get("semester") or "")
+                if re.fullmatch(r"\d{4}-(a|b|summer)", sem):   # beta: the podcast's semester; its course belongs to it
+                    set_meta(w, semester=sem)
+                    semesters.add_course(app.output(), sem, course or "")
                 return self.send(200, app.detail(w))
             if action == "listened":
                 set_meta(w, listened=bool(b.get("value")))
@@ -2262,7 +2282,8 @@ def make_handler(app: App):
                 new.mkdir()
                 copy_article(w, new)
                 set_meta(new, reused_from=w.name, source_sha256=meta(w).get("source_sha256"),
-                         mode=meta(w).get("mode") or "detailed")   # the new podcast keeps its parent's mode
+                         mode=meta(w).get("mode") or "detailed",   # the new podcast keeps its parent's mode
+                         semester=semesters.of_podcast(meta(w), w))   # and its semester
                 job = app.start("Making the prompt", tools("run_pipeline.py", "prompt", "--work", new, "--language",
                                                            s["podcast_lang"]), new)
                 return self.send(200, {**job.state(), "work": new.name})

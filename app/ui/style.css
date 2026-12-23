@@ -297,3 +297,25 @@ table.fixes td.arrow { color: var(--muted); width: 1em; }
 table.fixes input { width: 100%; box-sizing: border-box; }
 .found { color: var(--ok); }
 .notfound { color: var(--warn); }
+
+/* semesters (beta): a sidebar of semesters beside the podcasts; a row of buttons on a narrow screen */
+.homegrid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 20px; align-items: start; }
+.semside { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; padding-inline-end: 12px;
+  border-inline-end: 1px solid var(--line); }
+.semhead { font-weight: 700; font-size: 13px; color: var(--muted); margin: 4px 10px 6px; }
+.semitem { display: flex; align-items: center; gap: 4px; }
+.semitem button[data-sem] { flex: 1; display: flex; align-items: center; gap: 6px; text-align: start; border: none;
+  background: transparent; padding: 7px 10px; border-radius: 8px; font-size: 14px; }
+.semitem button[data-sem] > span:first-child { flex: 1; }
+.semitem button[data-sem]:hover { background: var(--accent-soft); }
+.semitem button[data-sem].on { background: var(--accent-soft); font-weight: 700; }
+.semside .count { font-size: 12px; color: var(--muted); }
+.semside .pill.now { font-size: 11px; padding: 0 6px; }
+.semren { display: grid; gap: 6px; padding: 6px; }
+.semren input { width: 100%; }
+#semadd { margin: 8px 10px 0; text-align: start; }
+@media (max-width: 760px) {
+  .homegrid { grid-template-columns: minmax(0, 1fr); }
+  .semside { position: static; flex-direction: row; flex-wrap: wrap; border: none; padding: 0; }
+  .semhead { width: 100%; }
+}

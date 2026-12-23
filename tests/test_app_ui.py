@@ -709,6 +709,40 @@ class Api(unittest.TestCase):
         finally:
             server.post_form, server.form_config = real
 
+    def test_semesters_on_the_server(self):
+        """Beta (2026-12-23): the state lists the semesters only with beta on; a new podcast goes into the semester the page
+        shows; organise moves a podcast to a semester, and its course joins that semester's courses."""
+        import semesters
+        real = os.environ.get("PODCASTER_BETA")
+        os.environ["PODCASTER_BETA"] = "1"
+        try:
+            st = self.api("/api/state")
+            cur = st["semesters"]["current"]
+            self.assertIn(cur, [s["id"] for s in st["semesters"]["semesters"]])
+            g = self.api("/api/semesters/add", {})                 # the next semester, now the one shown
+            nxt = g["active"]
+            self.assertNotEqual(nxt, cur)
+            name = self.lesson("semester lesson.txt")
+            w = urllib.parse.quote(name)
+            self.assertEqual(self.api(f"/api/work/{w}")["semester"], nxt)
+            self.api("/api/semesters/rename", {"id": nxt, "name": "סמסטר ב' (שלי)"})
+            d = self.api(f"/api/work/{w}/organise", {"course": "Methods", "tags": "", "semester": cur})
+            self.assertEqual((d["semester"], d["course"]), (cur, "Methods"))
+            g = self.api("/api/semesters/select", {"id": ""})
+            sems = {s["id"]: s for s in g["semesters"]}
+            self.assertIn("Methods", sems[cur]["courses"])
+            self.assertEqual(sems[nxt]["name"], "סמסטר ב' (שלי)")
+            self.assertEqual(g["active"], "")
+            os.environ["PODCASTER_BETA"] = "0"
+            if server.update_channel() != "beta":
+                self.assertIsNone(self.api("/api/state")["semesters"])   # the release doesn't show them
+        finally:
+            if real is None:
+                os.environ.pop("PODCASTER_BETA", None)
+            else:
+                os.environ["PODCASTER_BETA"] = real
+            (self.out / semesters.FILE).unlink(missing_ok=True)
+
     def test_finding_keys_ignore_the_numbers(self):
         self.assertEqual(server.finding_key("KEYS: 61 words is 18% of the dialogue\n  turn 3"),
                          server.finding_key("KEYS: 55 words is 16% of the dialogue"))
