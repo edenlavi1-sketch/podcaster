@@ -1,4 +1,11 @@
-## What's new in 1.2
+## What's new in 1.3
+
+This is a **beta**: new features arrive here first and may have rough edges. Back to the regular version any time:
+Settings -> **Version and updates** -> **Updates from: Release**.
+
+- Everything in 1.2, on the beta update channel.
+
+## What was new in 1.2
 
 - **Modes for a new podcast:** add 1-4 files, then pick:
   - **Single file podcast:** as before.
