@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import appenv  # noqa: E402
 import audio_plan  # noqa: E402
+import chapters  # noqa: E402
 import semesters  # noqa: E402
 import extras  # noqa: E402
 import store  # noqa: E402
@@ -341,6 +342,7 @@ class App:
                 "anyway": bool(m.get("anyway")), "part": part, "rounds": m.get("rounds") or 0, "round_limit": ROUND_LIMIT,
                 "audio_running": bool(m.get("audio_job")), "audio_resumed": m.get("audio_resumed"),
                 "final": m.get("final") if m.get("final") and (w / m["final"]).is_file() else None,
+                "chapters": m.get("chapters") or [],   # the finished podcast's sections, for "jump to" (tbd.md S1)
                 "check": m.get("check") if (m.get("check") or {}).get("script_mtime") == (dlg.stat().st_mtime if dlg.is_file() else None) else None,
                 "batches": len(list((w / "flow").glob("batch_*.source.md"))) if (w / "flow").is_dir() else 0,
                 "has_text": n_para > 0, "has_prompt": (w / "dialogue" / "prompt.md").is_file(),
@@ -1998,16 +2000,19 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
             m = meta(w)
             if part:   # the first part: listenable now; the scheduler makes the rest after Google's reset
                 shutil.copy2(made, w / "audio_dialogue" / PART)
+                chs = add_chapters(made, w / "audio_dialogue" / PART, m.get("title") or w.name, s["podcast_lang"])
                 set_meta(w, part={"sections": part["part_sections"], "of": part["all_sections"],
-                                  "minutes": part["part_minutes"], "script": script_sha(app.dialogue_file(w))},
+                                  "minutes": part["part_minutes"], "script": script_sha(app.dialogue_file(w)),
+                                  "chapters": chs},
                          quota_until=quota_reset(""))
                 notify("Podcaster", f"The first part of your podcast is ready: {m.get('title') or w.name}")
                 return
             # the finished podcast, named by the chat, next to its folders; a copy in the chosen folder (Google Drive...)
             final = safe_filename(m.get("title") or "", w.name) + ".mp3"
             shutil.copy2(made, w / final)
+            chs = add_chapters(made, w / final, m.get("title") or w.name, s["podcast_lang"])   # before the copy out
             (w / "audio_dialogue" / PART).unlink(missing_ok=True)
-            set_meta(w, final=final, quota_until=None, part=None)
+            set_meta(w, final=final, quota_until=None, part=None, chapters=chs)
             copy_out(w, final)
             count_podcast(w)
             notify("Podcaster", f"Your podcast is ready: {m.get('title') or w.name}")
@@ -2034,6 +2039,21 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
             job.eta_info = {"requests": eta["requests"], "after": after_seconds(eta["minutes"], bool(b.get("listen_check")))}
         return job
     raise LookupError(f"unknown action {action}")
+
+
+def add_chapters(made: Path, target: Path, title: str, lang: str) -> list[dict]:
+    """The section times render_gemini.py wrote beside the audio it made (OUT.sections.json, from the same run) -> the
+    title and ID3 chapters in target (a copy of it); the chapters for the page's "jump to" list. [] when there are none."""
+    side = made.with_suffix(".sections.json")
+    try:
+        if not side.is_file() or side.stat().st_mtime < made.stat().st_mtime - 5:
+            return []
+        chs, duration = chapters.load_chapters(side, lang)
+        if chs:
+            chapters.write_chapters(target, title, chs, duration)
+        return chs
+    except OSError:   # the file in use (a player has it open): the podcast is fine without chapters
+        return []
 
 
 def audio_command(app: "App", w: Path, args: list) -> list[str]:

@@ -23,11 +23,10 @@ numbers (`run_pipeline.py`), and `skills/flow-step7-dialogue.md` / `multi-source
 | 1 | A-rest: the Arabic leftovers that need no sample: the language note in `skills/multi-source-dialogue.md` (A6), Arabic spellings evened out in the listening check (A4), the Hebrew-only names rule in `multi.py` (A3), the missing tests (A9) | high: Arabic is offered in the app now | small (1-2 h) | `multi.py`, `render_gemini.py`, `skills/multi-source-dialogue.md`, tests | the author's go |
 | 2 | A-measure: Arabic by ear and by clock: words a minute (A2), Gemini's Arabic voices, CrisperWhisper in Arabic (A4), Modern Standard Arabic or a dialect (A9) | high: decides whether Arabic stays "untested" | small code; needs one Arabic sample (2-3 Gemini requests) and an Arabic speaker's review | `flow.py` (a per-language rate) | a sample; reviews |
 | 3 | A7: Arabic documents in (OCR) | medium: Arabic users will bring Arabic PDFs | medium (half a day) | `app/build_app.py`, `.github/workflows/app-build.yml`, `app/main.py`; `pdf_text_layer.py` unchanged | `ara.traineddata` (about 1.4 MB, queued in `downloads.md` first) |
-| 4 | C: MP3 chapters, jump to a section | medium: long podcasts are hard to move around in | small in the tool, medium in the app (ID3 chapter writer, player list) | `render_gemini.py` | the author's go |
-| 5 | D: OCR review with the doubtful words marked on the page (the screen itself is built without it, 2026-12-23) | low | small for English scans, medium for Hebrew (a second OCR pass) | `ocr_pdf.py`; `pdf_text_layer.py` for Hebrew | the author's go |
-| 6 | B: check results as data (`--json`) | low: only if reading the printed check breaks | small | `flow.py`, `multi.py` | nothing broken yet |
-| 7 | E: keep the audio request in flight when the app closes (Gemini background mode) | low: one request a closing at most | small, plus one test request | `render_gemini.py` | the author's go (a test request) |
-| 8 | H: pages for text PDFs and Hebrew PDFs, so a summary paragraph says "(page 8, paragraph 5)" for them too | low-medium | small-medium | `pdf_import.py`, `pdf_text_layer.py`, `import_text.py` | the author's go |
+| 4 | D: OCR review with the doubtful words marked on the page (the screen itself is built without it, 2026-12-23) | low | small for English scans, medium for Hebrew (a second OCR pass) | `ocr_pdf.py`; `pdf_text_layer.py` for Hebrew | the author's go |
+| 5 | B: check results as data (`--json`) | low: only if reading the printed check breaks | small | `flow.py`, `multi.py` | nothing broken yet |
+| 6 | E: keep the audio request in flight when the app closes (Gemini background mode) | low: one request a closing at most | small, plus one test request | `render_gemini.py` | the author's go (a test request) |
+| 7 | H: pages for text PDFs and Hebrew PDFs, so a summary paragraph says "(page 8, paragraph 5)" for them too | low-medium | small-medium | `pdf_import.py`, `pdf_text_layer.py`, `import_text.py` | the author's go |
 
 ---
 
@@ -134,6 +133,12 @@ changes, a finding could be counted wrongly. If that happens:
 - App: `parse_check` uses `--json`.
 
 ## C. MP3 chapters and jump to a section
+**Done (beta 1.3):** `render_gemini.py` writes `OUT.sections.json` (each section's start, its `{C:n|name}` idea names, and
+whether the start is estimated: without the aligner, a section that starts inside a request is placed by its share of the
+request's characters); `render_dialogue.py join_wavs` takes an optional `starts` list for that. The app (`app/chapters.py`)
+writes ID3v2.3 `CHAP`/`CTOC` frames and the title into the finished MP3 (and the part made so far), and the player shows a
+"jump to a part" list. Chapter titles: Opening, Key points, else the section's first two idea names, else "Part n".
+The original plan:
 The finished MP3 has no chapters. To add them:
 - `tools/render_gemini.py`, after joining the audio (`join_turns` ~385, or `R.join_wavs` ~628): write
   `OUT.sections.json` with each section's start time, from the durations it already sums (~655-657: `start += dur +

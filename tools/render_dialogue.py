@@ -260,9 +260,10 @@ def level_to(x, target_db: float, peak: float = 0.95):
 
 
 def join_wavs(ff: str, files: list[tuple[int | str, Path]], turn_gap: float, section_gap: float, out: Path,
-              target_db: float = -20.0, pause_from: float = 0.3, keep: float = 0.5) -> int:
+              target_db: float = -20.0, pause_from: float = 0.3, keep: float = 0.5, starts: list | None = None) -> int:
     """Join the turn wavs: each turn trimmed with its long pauses shortened (tidy_turn) and brought to the same speech level
-    (level_to); silence between turns and a longer one between sections. Returns how many turns the peak cap held lower."""
+    (level_to); silence between turns and a longer one between sections. Returns how many turns the peak cap held lower.
+    starts, when given, gets (start, length) in seconds of each file in the joined audio (render_gemini.py's chapters)."""
     from array import array
     y, capped = array("h"), 0
     for k, (sec, wav) in enumerate(files):
@@ -271,6 +272,8 @@ def join_wavs(ff: str, files: list[tuple[int | str, Path]], turn_gap: float, sec
             y.extend(array("h", bytes(2 * round(gap * SR))))
         x, c = level_to(tidy_turn(read_wav(wav), pause_from=pause_from, keep=keep), target_db)
         capped += c
+        if starts is not None:
+            starts.append((len(y) / SR, len(x) / SR))
         y.extend(x)
     if out.suffix.lower() == ".mp3":
         tmp = Path(tempfile.mkdtemp(prefix="dialogue_")) / "joined.wav"

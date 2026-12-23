@@ -29,15 +29,16 @@ def dialogue(n_sections: int, turn_chars: int) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render(path: Path, cache: Path, sections: str | None = None) -> None:
-    """render_gemini.main() as run_pipeline.py dialogue runs it, offline: a fake answer for every request, no ffmpeg."""
-    pcm = base64.b64encode(b"\0\0" * 2400).decode()
-    argv = ["render_gemini.py", str(path), "--language", "he", "--out", str(cache.parent / "out.mp3"),
+def render(path: Path, cache: Path, sections: str | None = None, out: str = "out.mp3", split=0) -> None:
+    """render_gemini.main() as run_pipeline.py dialogue runs it, offline: a fake answer for every request, no ffmpeg.
+    split=None: as without the aligner (whole requests joined; give a .wav out, which needs no ffmpeg)."""
+    pcm = base64.b64encode(b"\x00\x20\x00\xe0" * 12000).decode()   # 1 s of a loud square wave: not cut as silence
+    argv = ["render_gemini.py", str(path), "--language", "he", "--out", str(cache.parent / out),
             "--voice-a", "Sulafat", "--voice-b", "Achird"] + (["--sections", sections] if sections else [])
     real = (sys.argv, G.call, G.split_and_join, sys.modules.get("imageio_ffmpeg"), os.environ.get("GEMINI_API_KEY"))
     sys.argv = argv
     G.call = lambda url, key, body=None, tries=5: {"steps": [{"content": [{"type": "audio", "data": pcm}]}]}
-    G.split_and_join = lambda *a, **k: 0
+    G.split_and_join = lambda *a, **k: split
     sys.modules["imageio_ffmpeg"] = types.SimpleNamespace(get_ffmpeg_exe=lambda: "ffmpeg")
     os.environ["GEMINI_API_KEY"] = "test-key-not-real"
     try:
@@ -76,6 +77,26 @@ class Plan(unittest.TestCase):
         made = {p.stem for p in self.cache.glob("*.wav")}
         self.assertEqual({r["hash"] for r in reqs}, made)
         self.assertTrue(all(r["cached"] for r in self.plan(path)))
+
+    def test_the_renderer_writes_where_each_section_starts(self):
+        """tbd.md S1: OUT.sections.json for the chapters. Without the aligner the requests are timed as joined, and a
+        section that starts inside a request gets an estimated start."""
+        import json
+        path = self.d / "dialogue_he.txt"
+        path.write_text(dialogue(4, 400), encoding="utf-8")       # two sections a request
+        render(path, self.cache, out="out.wav", split=None)
+        data = json.loads((self.d / "out.sections.json").read_text(encoding="utf-8"))
+        secs = data["sections"]
+        self.assertEqual([s["label"] for s in secs], ["B0", "B1", "B2", "B3"])
+        self.assertEqual([s["estimated"] for s in secs], [False, True, False, True])
+        self.assertEqual(secs[0]["start"], 0)
+        starts = [s["start"] for s in secs]
+        self.assertEqual(starts, sorted(starts))
+        self.assertGreater(secs[2]["start"], 0.5)                 # after the first request's audio
+        self.assertLessEqual(starts[-1], data["duration"])
+        self.assertEqual(secs[1]["ideas"], [])                    # the test dialogue's {C:30} mark has no name
+        render(path, self.cache, out="out.wav", split=0)          # the aligner "worked" but gave no times: no stale file
+        self.assertFalse((self.d / "out.sections.json").exists())
 
     def test_a_part_that_fits_is_reused_by_the_whole_podcast(self):
         """The part made today (whole sections, ending where a request ends) sends exactly the first requests of the full

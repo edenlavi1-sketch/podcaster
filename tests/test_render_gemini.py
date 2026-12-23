@@ -276,3 +276,37 @@ class DailyLimit(unittest.TestCase):
 class SoundEvents(unittest.TestCase):
     def test_transcriber_sound_labels_are_not_words(self):
         self.assertEqual(G.norm_words(G.SOUND_EVENT.sub(" ", "Right? [yawn] So one number.")), ["right", "so", "one", "number"])
+
+
+class Chapters(unittest.TestCase):
+    """OUT.sections.json: where each section starts in the joined audio (MP3 chapters)."""
+    # turns as main() builds them: (speaker, spoken text, style, turn number, section)
+    chunks = [[("A", "x" * 100, "", 1, 0), ("B", "x" * 100, "", 2, 0), ("A", "x" * 200, "", 3, 1)],
+              [("B", "x" * 50, "", 4, 1), ("A", "x" * 50, "", 5, "KEYS")]]
+
+    def test_per_turn_times_are_exact(self):
+        spans = [(0.0, 5.0), (5.0, 5.0), (11.0, 10.0), (21.0, 3.0), (25.0, 3.0)]
+        self.assertEqual(G.section_times(self.chunks, spans, True), [
+            {"sec": 0, "start": 0.0, "estimated": False}, {"sec": 1, "start": 11.0, "estimated": False},
+            {"sec": "KEYS", "start": 25.0, "estimated": False}])
+
+    def test_per_request_times_are_estimated_inside_a_request(self):
+        spans = [(0.0, 40.0), (41.0, 10.0)]   # B1 starts halfway through the first request's characters
+        self.assertEqual(G.section_times(self.chunks, spans, False), [
+            {"sec": 0, "start": 0.0, "estimated": False}, {"sec": 1, "start": 20.0, "estimated": True},
+            {"sec": "KEYS", "start": 46.0, "estimated": True}])
+        self.assertEqual(G.section_times(self.chunks, spans[:1], False), [])   # spans that don't match: no times
+
+    def test_sections_file_names_each_sections_ideas(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "pod.mp3"
+            ideas = [(1, 0, 20, "פתיחה"), (3, 1, 60, "the main claim"), (4, 1, 30, ""), (9, 7, 50, "not rendered")]
+            f = G.write_sections(out, self.chunks, [(0.0, 40.0), (41.0, 10.0)], False, ideas)
+            self.assertEqual(f, Path(d) / "pod.sections.json")
+            data = json.loads(f.read_text(encoding="utf-8"))
+            self.assertEqual(data["duration"], 51.0)
+            self.assertEqual([(s["label"], s["start"], s["ideas"]) for s in data["sections"]],
+                             [("B0", 0.0, ["פתיחה"]), ("B1", 20.0, ["the main claim"]), ("KEYS", 46.0, [])])
+            self.assertIsNone(G.write_sections(out, self.chunks, [], True, ideas))

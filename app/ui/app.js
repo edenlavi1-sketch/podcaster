@@ -73,7 +73,7 @@ const WORDS = {
     sample_file: "Your sample",
     count_label: "Add my finished podcasts to the project's public counter",
     count_note: "Only the word “podcast” is sent, once per finished podcast: nothing about you, the article or the script.", audio_note: "Each part is saved as it's made: running again only makes what changed.",
-    final_file: "Your podcast", test_file: "Earlier files",
+    final_file: "Your podcast", test_file: "Earlier files", jump_to: (n) => `Jump to a part (${n})`, jump_est: "~ about there",
     rename: "Rename", rename_save: "Save the name", renamed: "Renamed.",
     finished_title: "This podcast is finished.", another: "Make another podcast from this article",
     rate_q: "How was this podcast?", rate_thanks: (s) => `Thanks! You rated it ${s} of 5.`, rate_change: "Change",
@@ -312,7 +312,7 @@ const WORDS = {
     sample_file: "הדוגמה שלך",
     count_label: "להוסיף את הפודקאסטים שלי למונה הציבורי של הפרויקט",
     count_note: "נשלחת רק המילה „podcast”, פעם אחת לכל פודקאסט שהושלם: שום דבר עליך, על המאמר או על התסריט.", audio_note: "כל חלק נשמר כשהוא מוכן: הפעלה חוזרת מייצרת רק את מה שהשתנה.",
-    final_file: "הפודקאסט שלך", test_file: "קבצים קודמים",
+    final_file: "הפודקאסט שלך", test_file: "קבצים קודמים", jump_to: (n) => `מעבר לחלק (${n})`, jump_est: "~ בערך שם",
     rename: "שינוי שם", rename_save: "שמירת השם", renamed: "השם שונה.",
     finished_title: "הפודקאסט הזה הושלם.", another: "פודקאסט נוסף מאותו מאמר",
     rate_q: "איך היה הפודקאסט?", rate_thanks: (s) => `תודה! דירגת ${s} מתוך 5.`, rate_change: "שינוי",
@@ -554,7 +554,7 @@ const WORDS = {
     sample_file: "عيّنتك",
     count_label: "إضافة حلقاتي المكتملة إلى العدّاد العام للمشروع",
     count_note: "تُرسَل كلمة «podcast» فقط، مرة واحدة لكل حلقة مكتملة: لا شيء عنك أو عن المقال أو النص.", audio_note: "يُحفظ كل جزء عند صنعه: إعادة التشغيل تصنع ما تغيّر فقط.",
-    final_file: "البودكاست الخاص بك", test_file: "ملفات سابقة",
+    final_file: "البودكاست الخاص بك", test_file: "ملفات سابقة", jump_to: (n) => `الانتقال إلى جزء (${n})`, jump_est: "~ تقريبًا هناك",
     rename: "إعادة التسمية", rename_save: "حفظ الاسم", renamed: "تمت إعادة التسمية.",
     finished_title: "اكتمل هذا البودكاست.", another: "بودكاست آخر من المقال نفسه",
     rate_q: "كيف كان هذا البودكاست؟", rate_thanks: (s) => `شكرًا! قيّمته بـ ${s} من 5.`, rate_change: "تغيير",
@@ -1356,7 +1356,7 @@ async function renderWork(v, name) {
       ${finished ? `<button class="linkish small" id="unlock" type="button">${t("unlock")}</button>` : ""}</div></section>`;
   const finalCard = summ ? summaryCard : !d.final ? "" : `<section class="step finalcard"><div class="head"><span class="num">♪</span><h2>${t("finished_title")}</h2></div>
     <div class="body"><div class="final"><div><strong>${t("final_file")}:</strong> <bdi dir="auto">${esc(d.final.replace(/\.mp3$/i, ""))}</bdi> <span class="muted small">MP3</span></div>
-      ${playerHtml(finalSrc, name + "/" + d.final)}
+      ${playerHtml(finalSrc, name + "/" + d.final, d.chapters || [])}
       ${d.copied_to ? `<div class="small muted">${t("copied_to")} <bdi dir="ltr">${esc(d.copied_to)}</bdi></div>` : ""}</div>
       <div class="row"><button class="big" id="another" type="button" ${dis}>＋ ${t("another")}</button>
         <button id="openaudio2" type="button" class="ghost">${t("open_folder")}</button></div>
@@ -1669,10 +1669,17 @@ async function renderReview(v, name) {
 const SPEEDS = [1, 1.25, 1.5, 1.75];
 const store_ = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
-function playerHtml(src, key) {
+const clockOf = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+// chapters: the sections' starts (render_gemini.py's OUT.sections.json; also written into the MP3 as ID3 chapters, tbd.md S1)
+function playerHtml(src, key, chapters = []) {
   const sp = +(store_.get("podcaster-speed") || 1);
+  const list = chapters.length > 1 ? `<details class="chapters" data-ch="${esc(key)}" ${S.open["ch:" + key] ? "open" : ""}>
+      <summary class="small">${t("jump_to", chapters.length)}</summary><ol>${chapters.map((c) => `<li><button type="button" class="linkish"
+        data-at="${+c.start}" ${c.estimated ? `title="${t("jump_est")}"` : ""}><bdi dir="ltr" class="ctime">${c.estimated ? "~" : ""}${clockOf(c.start)}</bdi>
+        <bdi dir="auto">${esc(c.title)}</bdi></button></li>`).join("")}</ol></details>` : "";
   return `<div class="player" data-key="${esc(key)}"><audio controls preload="metadata" src="${src}"></audio>
-    <div class="speeds">${SPEEDS.map((s) => `<button type="button" data-speed="${s}" class="${s === sp ? "on" : ""}">${s}×</button>`).join("")}</div></div>`;
+    <div class="speeds">${SPEEDS.map((s) => `<button type="button" data-speed="${s}" class="${s === sp ? "on" : ""}">${s}×</button>`).join("")}</div>${list}</div>`;
 }
 function wirePlayers(onListened) {
   document.querySelectorAll(".player").forEach((p) => {
@@ -1682,6 +1689,12 @@ function wirePlayers(onListened) {
     setRate(+(store_.get("podcaster-speed") || 1));
     p.querySelectorAll("[data-speed]").forEach((b) => (b.onclick = () => { setRate(+b.dataset.speed); store_.set("podcaster-speed", b.dataset.speed); }));
     a.addEventListener("loadedmetadata", () => { const pos = +(store_.get(key) || 0); if (pos > 5 && pos < a.duration - 10) a.currentTime = pos; }, { once: true });
+    const ch = p.querySelector("details.chapters");
+    if (ch) ch.ontoggle = () => { S.open["ch:" + p.dataset.key] = ch.open; };
+    p.querySelectorAll("[data-at]").forEach((b) => (b.onclick = () => {
+      const go = () => { a.currentTime = +b.dataset.at; a.play().catch(() => null); };
+      if (a.readyState >= 1) go(); else { a.addEventListener("loadedmetadata", go, { once: true }); a.load(); }
+    }));
     let last = 0;
     a.addEventListener("timeupdate", () => {
       if (Math.abs(a.currentTime - last) > 5) { last = a.currentTime; store_.set(key, String(Math.floor(a.currentTime))); }
@@ -2004,7 +2017,7 @@ function planHtml(d) {
 function partHtml(d, W, name) {   // the whole parts made so far, while the rest waits for Google's reset
   if (!d.part || d.final) return "";
   return `<div class="final"><div><strong>${t("part_title", d.part.sections, d.part.of, Math.max(1, Math.round(d.part.minutes || 1)))}</strong></div>
-    ${playerHtml(`/api/audio/${W}/part.mp3?t=${TOKEN}&v=${d.part.sections}`, name + "/part")}
+    ${playerHtml(`/api/audio/${W}/part.mp3?t=${TOKEN}&v=${d.part.sections}`, name + "/part", d.part.chapters || [])}
     ${d.quota_until ? `<p class="small muted">${t("part_wait", untilText(d.quota_until))}</p>` : ""}</div>`;
 }
 

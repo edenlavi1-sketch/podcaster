@@ -398,9 +398,11 @@ def turn_cuts(word_counts: list[int], times: list[tuple[float, float]], total: f
     return [(cuts[i], cuts[i + 1]) for i in range(len(bounds))]
 
 
-def join_turns(R, ff: str, pieces: list[tuple[object, object]], section_gap: float, out: Path, target_db: float) -> int:
+def join_turns(R, ff: str, pieces: list[tuple[object, object]], section_gap: float, out: Path, target_db: float,
+               starts: list | None = None) -> int:
     """Join turn audio (section, samples) as cut, each brought to the same speech level (both hosts equally loud), with
-    section_gap of extra silence where the section changes. Returns how many turns the peak cap held lower."""
+    section_gap of extra silence where the section changes. Returns how many turns the peak cap held lower. starts, when
+    given, gets (start, length) in seconds of each piece in the joined audio (the chapters, section_times)."""
     from array import array
     y, capped = array("h"), 0
     for k, (sec, x) in enumerate(pieces):
@@ -408,6 +410,8 @@ def join_turns(R, ff: str, pieces: list[tuple[object, object]], section_gap: flo
             y.extend(array("h", bytes(2 * round(section_gap * R.SR))))
         x, c = R.level_to(x, target_db)
         capped += c
+        if starts is not None:
+            starts.append((len(y) / R.SR, len(x) / R.SR))
         y.extend(x)
     tmp = Path(tempfile.mkdtemp(prefix="gemini_")) / "joined.wav"
     R.write_wav(tmp, y)
@@ -420,7 +424,7 @@ def join_turns(R, ff: str, pieces: list[tuple[object, object]], section_gap: flo
     return capped
 
 
-def split_and_join(a, R, ff: str, files: list, chunks: list[list], out: Path) -> int | None:
+def split_and_join(a, R, ff: str, files: list, chunks: list[list], out: Path, starts: list | None = None) -> int | None:
     """Cut every chunk into its turns (forced alignment) and join them at one speech level per turn. None if the aligner
     is missing or a chunk can't be aligned (the caller then levels whole chunks)."""
     cli, model = Path(a.asr_cli).expanduser(), Path(a.align_model).expanduser()
@@ -439,7 +443,52 @@ def split_and_join(a, R, ff: str, files: list, chunks: list[list], out: Path) ->
             return None
         for t, (s0, s1) in zip(chunk, spans):
             pieces.append((t[4], x[round(s0 * R.SR):round(s1 * R.SR)]))
-    return join_turns(R, ff, pieces, a.section_gap, out, a.level)
+    return join_turns(R, ff, pieces, a.section_gap, out, a.level, starts)
+
+
+def section_times(chunks: list[list], spans: list[tuple[float, float]], per_turn: bool) -> list[dict]:
+    """Where each section starts in the joined audio (MP3 chapters, changes-needed-in-code.md C): [{"sec", "start",
+    "estimated"}] in order. spans: (start, length) in seconds of each turn (per_turn: exact) or of each request; inside
+    a request, a later section's start is estimated from the share of the request's characters before it. Empty when
+    the spans don't match the turns or requests."""
+    if len(spans) != (sum(len(c) for c in chunks) if per_turn else len(chunks)):
+        return []
+    timed: list[tuple[tuple, float, bool]] = []   # (turn, start, estimated)
+    if per_turn:
+        timed = list(zip((t for c in chunks for t in c), (s for s, _ in spans), [False] * len(spans)))
+    else:
+        for chunk, (s, dur) in zip(chunks, spans):
+            total, before = sum(len(t[1]) for t in chunk) or 1, 0
+            for k, t in enumerate(chunk):
+                timed.append((t, s + dur * before / total, k > 0))
+                before += len(t[1])
+    out, seen = [], set()
+    for t, at, est in timed:
+        if t[4] not in seen:
+            seen.add(t[4])
+            out.append({"sec": t[4], "start": round(at, 2), "estimated": est})
+    return out
+
+
+def write_sections(out: Path, chunks: list[list], spans: list, per_turn: bool, ideas: list) -> Path | None:
+    """OUT.sections.json beside the audio: each section's label (B0, B1... KEYS), start in seconds, whether the start is
+    estimated, and the names of its ideas ({C:n|name} marks), for the app's chapters and "jump to" list."""
+    f = out.with_suffix(".sections.json")
+    times = section_times(chunks, spans, per_turn)
+    if not times:
+        f.unlink(missing_ok=True)   # an older run's times would not fit this audio
+        return None
+    R = _load("render_dialogue")
+    names: dict = {}
+    for _no, sec, _score, label in ideas:
+        if label:
+            names.setdefault(sec, []).append(label)
+    total = spans[-1][0] + spans[-1][1]
+    data = {"duration": round(total, 2), "sections": [
+        {"label": R.section_label(x["sec"]), "start": x["start"], "estimated": x["estimated"], "ideas": names.get(x["sec"], [])}
+        for x in times]}
+    f.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    return f
 
 
 def mmss(sec: float) -> str:
@@ -639,14 +688,18 @@ def main() -> None:
 
     import imageio_ffmpeg
     ff = imageio_ffmpeg.get_ffmpeg_exe()
-    capped = None if a.no_split else split_and_join(a, R, ff, files, chunks, out)
+    spans: list = []   # (start, length) of each turn or request in OUT: the section starts (chapters)
+    capped = None if a.no_split else split_and_join(a, R, ff, files, chunks, out, spans)
     per = "turn"
     if capped is None:
-        per = "request"
-        capped = R.join_wavs(ff, files, a.section_gap, a.section_gap, out, a.level, pause_from=10.0, keep=1.0)
+        per, spans = "request", []
+        capped = R.join_wavs(ff, files, a.section_gap, a.section_gap, out, a.level, pause_from=10.0, keep=1.0, starts=spans)
     secs = sum(len(R.read_wav(f)) for _, f in files) / R.SR
     print(f"wrote {out}: {secs / 60:.1f} min, {words} words ({words / (secs / 60):.0f} wpm), {len(files)} request(s); "
           f"A = {a.voice_a}, B = {a.voice_b}, model {a.model}" + f"; every {per} at {a.level} dBFS" + (f", {capped} held lower by the peak cap" if capped else ""))
+    sections_file = write_sections(out, chunks, spans, per == "turn", ideas)
+    if sections_file:
+        print(f"section times: {sections_file}")
     if a.check:
         check(a, files, chunks, out, ff)
 

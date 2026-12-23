@@ -251,6 +251,9 @@ button.dangerbtn { background: var(--err); color: #fff; border-color: var(--err)
 .speeds { display: flex; gap: 4px; flex-wrap: wrap; }
 .speeds button { padding: 3px 10px; font-size: 13px; }
 .speeds button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.chapters ol { margin: 6px 0 0; padding-inline-start: 22px; display: grid; gap: 2px; }
+.chapters button { text-align: start; padding: 2px 0; }
+.chapters .ctime { display: inline-block; min-width: 4.5em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .voices { display: grid; gap: 6px; margin: 8px 0; }
 .voice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .voice .vname { min-width: 180px; }

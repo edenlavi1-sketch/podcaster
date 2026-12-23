@@ -9,6 +9,8 @@ Settings -> **Version and updates** -> **Updates from: Release**.
 - **Summary check:** a summary is checked as text to read: contractions, a question at the end and long sentences are no
   longer counted. Arabic question marks and commas are read, a translated summary is marked as such, and a section for
   a part the article doesn't have is a clear finding instead of an error.
+- **Chapters:** a finished podcast has a chapter per part, named by its ideas. Podcast players on the phone show them, and
+  the player in Podcaster has a "Jump to a part" list.
 - **Network drops while the audio is made:** a lost connection or a slow answer is tried again (up to 5 times) instead
   of stopping the audio step.
 

@@ -302,7 +302,7 @@ compare versions, download the asset, check its SHA-256 (published beside it), t
    step, and a one-minute scheduler), so it goes on with the page closed, and a Windows notification says when a podcast is
    ready; a real failure stops it ("Try again"). The daily limit: the audio step's "daily request limit is used up (resets
    in ...)" is remembered and the same step runs again after the reset (the tool's cache makes only what's missing); the
-   page says when. The player: 1x-1.75x, carries on where you stopped (HTTP Range), marks a podcast listened at 95%.
+   page says when. The player: 1x-1.75x, carries on where you stopped (HTTP Range), marks a podcast listened at 95%; a "jump to a part" list from the MP3's chapters (beta 1.3).
    Organising: a course and tags per podcast, search in titles/courses/tags/scripts, course filters, "not listened yet".
    Voices: setup page 3 and Settings, 30 Gemini voices (8 shown first) with a sample made once per voice and language
    (one request) and kept; the two hosts are passed to `run_pipeline.py dialogue --voice-a/--voice-b`. A copy of each

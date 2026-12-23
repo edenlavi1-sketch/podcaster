@@ -508,12 +508,15 @@ class Api(unittest.TestCase):
         self.api(f"/api/work/{urllib.parse.quote(d['name'])}/kind", {"kind": "single"})
         return d["name"]
 
-    def fake_audio(self, w: Path, seconds: float = 0):
+    def fake_audio(self, w: Path, seconds: float = 0, sections: dict | None = None):
         """server.tools() replaced for the audio step: no Gemini request. The stand-in prints a request line, waits, and
-        writes the file the renderer would. -> the list the commands' arguments are collected in."""
+        writes the file the renderer would (and its OUT.sections.json, given sections). -> the list the commands' arguments
+        are collected in."""
         made = w / "audio_dialogue" / "dialogue_he_gemini.mp3"
         code = (f"import pathlib, time; print('[B0] 2 turns, 99 chars -> m', flush=True); time.sleep({seconds}); "
                 f"p = pathlib.Path({str(made)!r}); p.parent.mkdir(exist_ok=True); p.write_bytes(b'mp3')")
+        if sections:
+            code += f"; p.with_suffix('.sections.json').write_text({json.dumps(sections, ensure_ascii=False)!r}, encoding='utf-8')"
         seen, real = [], (server.tools, store.keys)
         server.tools = lambda name, *args: seen.append([name, *map(str, args)]) or [sys.executable, "-c", code]
         store.keys = lambda: ["AIzaFAKE-test-key"]
@@ -559,6 +562,35 @@ class Api(unittest.TestCase):
             time.sleep(0.1)
         self.assertIsNone(server.meta(w).get("audio_job"))       # stopped by the user, not by closing: no resume
         self.assertIsNone(server.meta(w).get("audio_resumed"))
+
+    def test_finished_podcast_has_chapters_in_the_file_and_on_the_page(self):
+        """tbd.md S1: render_gemini.py's section times become ID3 chapters in the finished MP3 and a "jump to" list."""
+        import chapters
+        name = self.lesson("chapters.txt")
+        w = self.script(name, 3, 200)
+        sections = {"duration": 95.5, "sections": [{"label": "B0", "start": 0, "estimated": False, "ideas": ["x"]},
+                                                   {"label": "B1", "start": 30.2, "estimated": True, "ideas": ["הבדידות", "הגבריות"]},
+                                                   {"label": "B2", "start": 61, "estimated": False, "ideas": []}]}
+        self.fake_audio(w, sections=sections)
+        server.set_meta(w, title="בדידות")
+        job = self.app.run_action(w, "audio", {})
+        for _ in range(100):
+            if job.ended:
+                break
+            time.sleep(0.1)
+        self.assertEqual(job.code, 0, "\n".join(job.lines[-5:]))
+        d = self.app.detail(w)
+        self.assertEqual(d["final"], "בדידות.mp3")
+        self.assertEqual([(c["title"], c["start"], c["estimated"]) for c in d["chapters"]],
+                         [("פתיחה", 0, False), ("הבדידות · הגבריות", 30.2, True), ("חלק 2", 61, False)])
+        self.assertEqual(chapters.read_chapters(w / d["final"]), [("פתיחה", 0, 30200), ("הבדידות · הגבריות", 30200, 61000),
+                                                                  ("חלק 2", 61000, 95500)])
+        self.assertTrue((w / d["final"]).read_bytes().endswith(b"mp3"))   # the audio itself untouched
+        made = w / "audio_dialogue" / "dialogue_he_gemini.mp3"
+        side = made.with_suffix(".sections.json")
+        old = made.stat().st_mtime - 60
+        os.utime(side, (old, old))                                        # an older run's times: not used
+        self.assertEqual(server.add_chapters(made, w / d["final"], "t", "he"), [])
 
     def test_audio_makes_the_parts_that_fit_today_then_the_rest(self):
         """tbd.md M11 (2026-12-23): the audio step shows the requests the podcast needs against the requests left today;
