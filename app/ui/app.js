@@ -985,7 +985,7 @@ async function renderWork(v, name) {
     ${check && check.short ? `<p class="small warn">${t("short_note", check.short.minutes, check.short.min)}</p>` : ""}
     <p class="small">${t("est", Math.max(1, Math.round(est.minutes)), est.requests)} <span class="muted">${t("free_note")}</span></p>
     ${planHtml(d)}
-    ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.5)))}</p>` : ""}
+    ${canLevel ? `<p class="small muted">${t("level_note", Math.max(1, Math.round(est.minutes * 0.65)))}</p>` : ""}
     ${canListen ? `<label class="row small"><input type="checkbox" id="listen"> ${t("listen_check", Math.max(1, Math.round(est.minutes * (lang === "en" ? 0.3 : 1.6))))}</label>` : ""}
     <div class="row" style="margin-top:10px"><button id="audiosample" type="button" ${S.keys.length && !busy && !held ? "" : "disabled"}>▶ ${t("sample_btn")}</button>
       ${fitOk ? `<button class="primary" id="audiofit" type="button" ${busy || held ? "disabled" : ""}>${t("fit_btn", Math.max(1, Math.round(plan.part_minutes)), plan.part_sections, plan.all_sections)}</button>` : ""}

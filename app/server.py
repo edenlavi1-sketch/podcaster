@@ -482,7 +482,7 @@ def key_usage(keys: list[str]) -> list[dict]:
 # A request's time is learned on this PC: render_gemini.py prints "  250 s of audio in 41 s" after each one; the average of
 # the last ones is kept in timing.json (settings). Before any, REQ_SECONDS. After the requests: joining, and the optional
 # per-turn levelling (CrisperWhisper, about half the audio's length) and listening check (as the audio step's notes say).
-REQ_SECONDS = 60
+REQ_SECONDS = 30   # README: Gemini takes about 20-30 s a request (measured); the app then learns this PC's own
 REQ_DONE = re.compile(r"^\s+\d+ s of audio in (\d+) s")
 
 
@@ -508,7 +508,7 @@ def after_seconds(audio_minutes: float, listen_check: bool = False) -> float:
     ex = {x["id"]: x["installed"] for x in extras.status()}
     secs = 20 + audio_minutes * 2
     if ex.get("audiocpp") and ex.get("crisperwhisper"):
-        secs += audio_minutes * 60 * 0.5
+        secs += audio_minutes * 60 * 0.65   # README: CrisperWhisper took about 0.65x real time
     if listen_check:
         secs += audio_minutes * 60 * (0.3 if store.load()["podcast_lang"] == "en" else 1.6)
     return secs

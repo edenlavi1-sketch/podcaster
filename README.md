@@ -134,7 +134,7 @@ The prompts live in `skills/`.
   A number's sentence is compared with its source sentence (a warning names the paragraph to read).
 - **Terms:** each `{T:term}` is explained once, where it's first heard. Rare words never explained are listed (info).
 - **Shape:** both hosts in every section, no turn over 130 words, no section ending on a question, a short opening and short
-  signposts, and `[KEYS]` 60 words up to 12% of the dialogue.
+  signposts, and `[KEYS]` 60 words up to 12% of the dialogue (under 500 words: half of 12% up to 12%).
 - **Length:** 25-55% of the source's words, at 183 words a minute (Gemini speaks about 150; 183 is about what you hear at 1.25x playback).
   Any one section can be up to 70% of its batch. `--min-minutes`, `--max-minutes` and `--max-share` override.
 - **Conversation (warnings):** how often a turn picks up the one before, varied turn length, short turns, I/we/you, questions not

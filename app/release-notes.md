@@ -1,4 +1,21 @@
-## What's new in 1.0
+## What's new in 1.1
+
+- **Improving the script no longer goes round in circles.** The check's findings are listed: **must fix** (the audio
+  waits for these) and **should fix** (you can go on without them). A finding that comes back after the chat's fix is
+  marked, the same script pasted twice is caught, and after 3 rounds Podcaster suggests sending a report and lets you
+  make the podcast as it is. Fixed: a short script could never pass the closing summary's length check.
+- **Requests before the audio:** the audio step shows how many requests the podcast needs and how many are left today.
+  Too many? **Make what fits today** makes whole parts now, to listen to, and the rest by itself after Google's reset.
+- **Closing Podcaster while the audio is made** no longer loses it: the next start goes on where it stopped (the parts
+  already made are kept).
+- **Time left** while the audio is made, on every screen. It learns how long a request takes on your PC.
+- **Read the text** (scans and Hebrew PDFs): the page beside the text the OCR read, with the doubtful words marked;
+  a "wrong -> right" table fixes them without reading the file again.
+- A prompt too long to paste: **Save as a file** comes first.
+- Fixed: "Try again" after a failed audio step showed "network error".
+- Hebrew: the language setting says ממשק.
+
+## What was new in 1.0
 
 - **Podcasts in Arabic** (new and untested: please rate each Arabic podcast and say how the Arabic sounded).
 - **Sources in any language.** The prompt names the podcast's language at the top and again at the end, so the script
