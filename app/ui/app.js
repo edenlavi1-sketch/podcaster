@@ -25,7 +25,7 @@ const WORDS = {
     pdf_hebrew_note: "Hebrew PDFs are read page by page by OCR (more reliable than their text layer).",
     import: "Import", paragraphs: (p, b) => `${p} paragraphs in ${b} part(s).`, show_text: "Show the text", hide_text: "Hide the text",
     open_folder: "Open folder",
-    copy_big: "Copy the prompt", copy_sub: "Then paste it into your AI chat and send it.", save_prompt: "Save as a file", save_sub: "Or save it and attach the file in the chat.", long_prompt: (n) => `This prompt is long (${n} characters): pasting can cut it short. Save it as a file and attach the file in the chat instead.`, no_paste: (n) => `This prompt is too long to paste (${n} characters; chats cut pasted text at 32,000). Save it as a file and attach the file in the chat.`, no_paste_btn: "Too long to paste: save it as a file",
+    copy_big: "Copy the prompt", copy_sub: "Then paste it into a new AI chat and send it.", new_chat: "Start a new chat for each podcast: paste the prompt, or attach the saved file, as the first message of a new conversation, so nothing from an earlier chat mixes in. Then send the improvement requests in that same conversation.", save_prompt: "Save as a file", save_sub: "Or save it and attach the file in a new chat.", long_prompt: (n) => `This prompt is long (${n} characters): pasting can cut it short. Save it as a file and attach the file in the chat instead.`, no_paste: (n) => `This prompt is too long to paste (${n} characters; chats cut pasted text at 32,000). Save it as a file and attach the file in the chat.`, no_paste_btn: "Too long to paste: save it as a file",
     copied: "Copied. Paste it into the chat (Ctrl+V) and send.", chats: "Open a chat:",
     paste_answer: "Paste the AI's whole answer here", save_answer: "Save and check",
     script_saved: (n, title) => `Script saved: ${n} turns${title ? ` · “${title}”` : ""}.`, new_answer: "Paste a new answer instead",
@@ -59,7 +59,7 @@ const WORDS = {
     del_all: "Delete this podcast", del_all_sub: "The podcast goes to the bin, where it can be restored. The article's text is kept either way, so the same file next time isn't read again.",
     del_done: "Moved to the bin.", pill_sample: "Sample",
     q_name: "⚡ I trust you, Podcaster", q_steps: ["Reading", "Your AI chat", "Checking", "Audio", "Done"],
-    q_reading: "Reading your file…", q_turn: "Your turn: copy the prompt, paste it into your AI chat and send it. Then paste its whole answer below.",
+    q_reading: "Reading your file…", q_turn: "Your turn: copy the prompt (or save it as a file), paste or attach it in a new AI chat and send it. Then paste its whole answer below.",
     q_checking: "Checking the script…", q_fix: (m) => `The check found ${m} thing${m === 1 ? "" : "s"} that must be fixed. Copy this request into the same conversation as the first prompt, then paste the new script below.`,
     q_anyway: "Make the podcast anyway", q_short: (m, lo) => `The script is shorter than the usual minimum: about ${m} min, where this text usually gets at least ${lo} min. A short podcast leaves ideas out. You can make it as it is, or ask the chat for a longer one.`, q_short_ok: "Make it as it is", q_short_more: "Copy a request for a longer script", short_note: (m, lo) => `Short script: about ${m} min (this text usually gets at least ${lo} min).`, q_key: "Last thing: the voices come from Google's Gemini, which needs your own free key.",
     q_audio: (min, req) => `Making the audio: about ${min} min of podcast, ${req} of today's ~10 free requests.`,
@@ -165,7 +165,7 @@ const WORDS = {
     pdf_hebrew_note: "קובצי PDF בעברית נקראים עמוד אחר עמוד ב-OCR (אמין יותר משכבת הטקסט שלהם).",
     import: "ייבוא", paragraphs: (p, b) => `${p} פסקאות ב-${b} חלקים.`, show_text: "הצגת הטקסט", hide_text: "הסתרת הטקסט",
     open_folder: "פתיחת התיקייה",
-    copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט ושולחים.", save_prompt: "שמירה כקובץ", save_sub: "או שומרים אותו ומצרפים את הקובץ בצ'אט.", long_prompt: (n) => `הפרומפט ארוך (${n} תווים): הדבקה עלולה לקטוע אותו. עדיף לשמור אותו כקובץ ולצרף את הקובץ בצ'אט.`, no_paste: (n) => `הפרומפט ארוך מדי להדבקה (${n} תווים; צ'אטים קוטעים טקסט מודבק אחרי 32,000). שומרים אותו כקובץ ומצרפים את הקובץ בצ'אט.`, no_paste_btn: "ארוך מדי להדבקה: שמרו כקובץ",
+    copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט חדש ושולחים.", new_chat: "פותחים צ'אט חדש לכל פודקאסט: מדביקים את הפרומפט, או מצרפים את הקובץ השמור, כהודעה הראשונה בשיחה חדשה, כדי ששום דבר משיחה קודמת לא יתערבב. את בקשות השיפור שולחים אחר כך באותה שיחה.", save_prompt: "שמירה כקובץ", save_sub: "או שומרים אותו ומצרפים את הקובץ בצ'אט חדש.", long_prompt: (n) => `הפרומפט ארוך (${n} תווים): הדבקה עלולה לקטוע אותו. עדיף לשמור אותו כקובץ ולצרף את הקובץ בצ'אט.`, no_paste: (n) => `הפרומפט ארוך מדי להדבקה (${n} תווים; צ'אטים קוטעים טקסט מודבק אחרי 32,000). שומרים אותו כקובץ ומצרפים את הקובץ בצ'אט.`, no_paste_btn: "ארוך מדי להדבקה: שמרו כקובץ",
     copied: "הועתק. מדביקים בצ'אט (Ctrl+V) ושולחים.", chats: "פתיחת צ'אט:",
     paste_answer: "כאן מדביקים את כל התשובה של ה-AI", save_answer: "שמירה ובדיקה",
     script_saved: (n, title) => `התסריט נשמר: ${n} תורות${title ? ` · „${title}”` : ""}.`, new_answer: "הדבקת תשובה חדשה במקומו",
@@ -199,7 +199,7 @@ const WORDS = {
     del_all: "מחיקת הפודקאסט", del_all_sub: "הפודקאסט עובר לפח, ואפשר לשחזר אותו משם. הטקסט של המאמר נשמר בכל מקרה, כך שבפעם הבאה אותו קובץ לא ייקרא מחדש.",
     del_done: "הועבר לפח.", pill_sample: "דוגמה",
     q_name: "⚡ אני סומך/ת עליך, Podcaster", q_steps: ["קריאה", "הצ'אט שלך", "בדיקה", "שמע", "מוכן"],
-    q_reading: "קוראים את הקובץ…", q_turn: "תורך: מעתיקים את הפרומפט, מדביקים בצ'אט ושולחים. אחר כך מדביקים למטה את כל התשובה.",
+    q_reading: "קוראים את הקובץ…", q_turn: "תורך: מעתיקים את הפרומפט (או שומרים אותו כקובץ), מדביקים או מצרפים אותו בצ'אט חדש ושולחים. אחר כך מדביקים למטה את כל התשובה.",
     q_checking: "בודקים את התסריט…", q_fix: (m) => (m === 1 ? "הבדיקה מצאה דבר אחד שחייב תיקון." : `הבדיקה מצאה ${m} דברים שחייבים תיקון.`) + " מעתיקים את הבקשה הזו לאותה שיחה שאליה נשלח הפרומפט הראשון, ומדביקים למטה את התסריט החדש.",
     q_anyway: "להפיק בכל זאת", q_short: (m, lo) => `התסריט קצר מהמינימום הרגיל: כ-${m} דקות, כשלטקסט הזה מתאימות בדרך כלל לפחות ${lo} דקות. פודקאסט קצר משאיר רעיונות בחוץ. אפשר להפיק אותו כמו שהוא, או לבקש מהצ'אט תסריט ארוך יותר.`, q_short_ok: "להפיק כמו שהוא", q_short_more: "העתקת בקשה לתסריט ארוך יותר", short_note: (m, lo) => `תסריט קצר: כ-${m} דקות (לטקסט הזה מתאימות בדרך כלל לפחות ${lo} דקות).`, q_key: "דבר אחרון: הקולות מגיעים מ-Gemini של Google, שצריך מפתח חינמי משלך.",
     q_audio: (min, req) => `מפיקים את השמע: בערך ${min} דקות פודקאסט, ${req} מתוך כ-10 הבקשות החינמיות של היום.`,
@@ -307,7 +307,7 @@ const WORDS = {
     pdf_hebrew_note: "تُقرأ ملفات PDF العبرية صفحةً صفحة بالتعرّف الضوئي (أدقّ من طبقة النص فيها).",
     import: "استيراد", paragraphs: (p, b) => `${p} فقرة في ${b} أجزاء.`, show_text: "عرض النص", hide_text: "إخفاء النص",
     open_folder: "فتح المجلد",
-    copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة الذكاء الاصطناعي وأرسله.", save_prompt: "حفظ كملف", save_sub: "أو احفظه وأرفق الملف في المحادثة.", long_prompt: (n) => `الموجِّه طويل (${n} حرفًا): قد يقطعه اللصق. الأفضل حفظه كملف وإرفاق الملف في المحادثة.`, no_paste: (n) => `الموجِّه أطول من أن يُلصق (${n} حرفًا؛ المحادثات تقطع النص الملصق عند 32,000). احفظه كملف وأرفق الملف في المحادثة.`, no_paste_btn: "أطول من أن يُلصق: احفظه كملف",
+    copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة جديدة مع الذكاء الاصطناعي وأرسله.", new_chat: "ابدأ محادثة جديدة لكل بودكاست: الصق الموجِّه، أو أرفق الملف المحفوظ، كأول رسالة في محادثة جديدة، كي لا يختلط به شيء من محادثة سابقة. ثم أرسل طلبات التحسين في المحادثة نفسها.", save_prompt: "حفظ كملف", save_sub: "أو احفظه وأرفق الملف في محادثة جديدة.", long_prompt: (n) => `الموجِّه طويل (${n} حرفًا): قد يقطعه اللصق. الأفضل حفظه كملف وإرفاق الملف في المحادثة.`, no_paste: (n) => `الموجِّه أطول من أن يُلصق (${n} حرفًا؛ المحادثات تقطع النص الملصق عند 32,000). احفظه كملف وأرفق الملف في المحادثة.`, no_paste_btn: "أطول من أن يُلصق: احفظه كملف",
     copied: "تم النسخ. الصقه في المحادثة (Ctrl+V) وأرسله.", chats: "فتح محادثة:",
     paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة", save_answer: "حفظ وتدقيق",
     script_saved: (n, title) => `تم حفظ النص الحواري: ${n} مداخلة${title ? ` · «${title}»` : ""}.`, new_answer: "لصق إجابة جديدة بدلًا منه",
@@ -341,7 +341,7 @@ const WORDS = {
     del_all: "حذف هذا البودكاست", del_all_sub: "ينتقل البودكاست إلى السلة، ويمكن استعادته منها. ويُحفظ نص المقال في كل الأحوال، فلا يُقرأ الملف نفسه من جديد في المرة القادمة.",
     del_done: "نُقل إلى السلة.", pill_sample: "عيّنة",
     q_name: "⚡ أثق بك يا Podcaster", q_steps: ["القراءة", "محادثتك", "التدقيق", "الصوت", "جاهز"],
-    q_reading: "نقرأ ملفك…", q_turn: "دورك: انسخ الموجِّه، والصقه في محادثة الذكاء الاصطناعي وأرسله. ثم الصق إجابته كاملة في الأسفل.",
+    q_reading: "نقرأ ملفك…", q_turn: "دورك: انسخ الموجِّه (أو احفظه كملف)، والصقه أو أرفقه في محادثة جديدة مع الذكاء الاصطناعي وأرسله. ثم الصق إجابته كاملة في الأسفل.",
     q_checking: "ندقّق النص…", q_fix: (m) => (m === 1 ? "وجد التدقيق أمرًا واحدًا يجب إصلاحه." : `وجد التدقيق ${m} أمور يجب إصلاحها.`) + " انسخ هذا الطلب إلى المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق النص الجديد في الأسفل.",
     q_anyway: "إنتاج البودكاست على أي حال", q_short: (m, lo) => `النص أقصر من الحد الأدنى المعتاد: نحو ${m} دقيقة، بينما يناسب هذا النص عادةً ${lo} دقيقة على الأقل. الحلقة القصيرة تُسقط بعض الأفكار. يمكنك إنتاجها كما هي، أو طلب نص أطول من المحادثة.`, q_short_ok: "إنتاجها كما هي", q_short_more: "نسخ طلب لنص أطول", short_note: (m, lo) => `نص قصير: نحو ${m} دقيقة (يناسب هذا النص عادةً ${lo} دقيقة على الأقل).`, q_key: "أمر أخير: الأصوات تأتي من Gemini من Google، ويحتاج إلى مفتاحك المجاني.",
     q_audio: (min, req) => `ننتج الصوت: نحو ${min} دقيقة من البودكاست، ${req} من نحو 10 طلبات مجانية اليوم.`,
@@ -798,6 +798,7 @@ async function renderWork(v, name) {
   const b2 = !d.has_text || runningHere(2) ? "" : `
     <div class="copyrow">${copyBtn(d, "copyprompt")}
       ${promptFile(d, W)}<span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
+    <p class="small"><strong>${t("new_chat")}</strong></p>
     <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
       <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
     ${d.has_dialogue ? `<p>${t("script_saved", turnCount(d.dialogue), d.title)} ${showAnswerBox ? "" : `<button class="linkish" id="newanswer" type="button">${t("new_answer")}</button>`}</p>` : ""}
@@ -1049,6 +1050,7 @@ async function renderQuick(v, d, name) {
     stage = 1;
     if (d.has_prompt) body = `<p>${t("q_turn")}</p>
       <div class="copyrow">${copyBtn(d, "qcopy")}${promptFile(d, W)}</div>${longNote(d)}
+      <p class="small"><strong>${t("new_chat")}</strong></p>
       <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
       <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("paste_answer")}"></textarea>

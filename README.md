@@ -59,7 +59,7 @@ projects; once accepted, releases are signed by them (`CODE_SIGNING_POLICY.md`).
    ```bash
    python tools/run_pipeline.py prompt --work lesson6                 # -> output/lesson6/dialogue/prompt.md
    ```
-   Paste or attach `prompt.md`. It holds the step-7 prompt, the length to aim for per section, and the source cut into batches.
+   Paste or attach `prompt.md` in a new chat (one new conversation per podcast; send the fixes later in that same one). It holds the step-7 prompt, the length to aim for per section, and the source cut into batches.
    Save the answer as `output/lesson6/dialogue/dialogue_he.txt`. **Hebrew is the default**, also for an English source;
    `--language en` writes the prompt for an English `dialogue.txt`, and `--language ar` for an Arabic `dialogue_ar.txt`
    (new and untested: reviews from Arabic speakers are welcome).

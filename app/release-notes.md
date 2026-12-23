@@ -4,7 +4,8 @@
 - **Sources in any language.** The prompt names the podcast's language at the top and again at the end, so the script
   comes back in Hebrew, English or Arabic whatever the article's language; a translated script isn't faulted for quotes.
 - **PowerPoint files** (.pptx): the slides' text and speaker notes.
-- **Save the prompt as a file** to attach in the chat. A prompt over 32,000 characters is too long to paste (chats cut it
+- **Save the prompt as a file** to attach in a new chat (one new conversation per podcast; the improvement
+  requests go in that same conversation). A prompt over 32,000 characters is too long to paste (chats cut it
   there), so it goes as a file. The prompt itself is about a fifth shorter.
 - **A short script is warned about once**: make the podcast as it is, or ask the chat for a longer one. A check that finds
   things to fix no longer looks like an error.
