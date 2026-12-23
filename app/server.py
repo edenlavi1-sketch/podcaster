@@ -300,6 +300,7 @@ class App:
         d["dialogue_file"] = str(dlg.relative_to(w))
         up = w / "_upload" / d["upload"] if d["upload"] else None
         d["pdf"] = pdf_info(up) if up and up.suffix.lower() == ".pdf" else None
+        d["review"] = review_summary(w) if d["has_text"] else None   # 1b. Read the text: an OCR'd source only
         d["mode"] = meta(w).get("mode") or "detailed"   # podcasts made before quick mode keep every step
         d["same_as"] = None
         if not d["has_text"] and d["upload"]:   # the same file (any name) already read in another podcast?
@@ -1061,8 +1062,8 @@ def send_report(report: str) -> bool:
     return post_form({cfg["field"]: "report", cfg["report_field"]: report[:6000]})
 
 
-RUNNABLE = {"import", "reuse_from", "prompt", "save", "check", "audio"}
-STEP_OF = {"import": 1, "reuse_from": 1, "prompt": 2, "save": 3, "check": 3, "audio": 4}
+RUNNABLE = {"import", "reuse_from", "fixes", "prompt", "save", "check", "audio"}
+STEP_OF = {"import": 1, "reuse_from": 1, "fixes": 1, "prompt": 2, "save": 3, "check": 3, "audio": 4}
 
 
 def tools(name: str, *args) -> list[str]:
@@ -1116,6 +1117,28 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         if src.suffix.lower() == ".pdf" and b.get("repair"):
             args.append("--repair")
         return app.start("Importing the text", tools("run_pipeline.py", *args), w, extra=[prompt])
+    if action == "fixes":   # 1b. Read the text: the table goes to fixes.tsv, and only the steps after OCR run again
+        kind = review_kind(w)
+        if not kind:
+            raise ValueError("noreview")
+        if has_script(w):
+            raise ValueError("locked")
+        if app.current and app.current.ended is None:   # before the file is written: a refused save changes nothing
+            raise RuntimeError(f"busy: {app.current.title} is still running")
+        pairs = clean_fixes(b.get("fixes"), kind)
+        if kind == "scan":
+            write_fixes(w, pairs)
+            return app.start("Fixing the text", tools("clean_text.py", w), w,
+                             extra=[tools("index_paragraphs.py", w), tools("flow.py", "batches", w), prompt])
+        src = next(iter(sorted((w / "_upload").glob("*.pdf"))), None) if (w / "_upload").is_dir() else None
+        if not src or not he_cache_fits(w, src):   # the pages' OCR is not all kept: a new reading would OCR again
+            raise ValueError("noocr")
+        write_fixes(w, pairs)
+        repair = ["--repair"] if (w / "source_he.review.md").is_file() else []   # the app writes it only with --repair
+        return app.start("Fixing the text",
+                         tools("pdf_text_layer.py", src, "--out", w / "source_he.txt", "--lang", HE_OCR[0],
+                               "--pages", page_spec(he_page_numbers(w)), *repair, "--fixes", w / "fixes.tsv"),
+                         w, extra=[tools("run_pipeline.py", "import", w / "source_he.txt", "--work", w, "--force"), prompt])
     if action == "prompt":
         return app.start("Making the prompt", prompt, w)
     if action == "save":   # the chat's answer: its "TITLE:" line names the podcast, the rest is the script
@@ -1203,6 +1226,262 @@ def pdf_info(path: Path) -> dict:
         chars = sum(len(p.get_text().strip()) for p in sample)
         hebrew = sum(1 for p in sample for ch in p.get_text() if "֐" <= ch <= "׿")
     return {"pages": n, "scan": chars < 200 * max(1, len(sample)) // 4, "hebrew_text": hebrew > chars * 0.3 if chars else False}
+
+
+# ---------------------------------------------------------------- 1b. Read the text (design-ui.md section 1, tbd.md M1)
+# Only the files the tools already write are read, and only the steps after OCR run again, with the tools' own options:
+#   an English scan (run_pipeline.py source):  ocr/page_NNN.txt, ocr/pages.json, ocr/review.md (words under 60% confidence),
+#     img/page_NNN.png (the page as Tesseract saw it), clean/low_reliability.md via paragraphs.json, clean/auto_fixes.tsv,
+#     clean/suspect_words.md (suggestions). Fixes: fixes.tsv (wrong<TAB>right), read by clean_text.py -> clean, index,
+#     batches, prompt.
+#   a Hebrew PDF (pdf_text_layer.py):  source_he.ocr.json (each page's OCR, kept by the tool so a new run reads no page again),
+#     source_he.review.md (Latin tokens in Hebrew text, with --repair), source_he.repairs.log. Fixes: fixes.tsv passed with
+#     --fixes (text_repair.py: exact text, every occurrence) -> pdf_text_layer.py from its cache, import, prompt.
+# A text PDF, .docx, .pptx or .txt has no OCR and nothing the tools doubt: no review.
+REVIEW_PAGE = re.compile(r"^## (page_\d{3})\b")
+REVIEW_WORD = re.compile(r"^- `(.*?)` \((\d+)\) in: ")
+SUSPECT_ROW = re.compile(r"^- `(.+?)` x\d+ \([^)]*\): (.*)$")
+HE_FIX_LOG = re.compile(r"^\[fixes\.tsv\] fix (?:x(\d+)|NOT FOUND): (.*?)(?: -> .*)?$")   # text_repair.repair's log
+HE_OCR = ("heb+eng", 300, 4)     # pdf_text_layer.py as the app runs it: --lang heb+eng, its default --dpi and --psm
+RTL_MARKS = re.compile(r"[‎‏‪-‮⁦-⁩]")   # as pdf_text_layer.py's MARKS
+FIX_KINDS = ("DROP", "SPLIT", "HEAD")   # text_repair.py's other rows: kept as they are when the app writes fixes.tsv
+FIXES_HEAD = "# wrong<TAB>right: the app's \"Read the text\" screen writes these rows; other lines are kept"
+MAX_FIXES = 500
+
+
+def review_kind(w: Path) -> str | None:
+    if (w / "ocr" / "pages.json").is_file() and (w / "clean" / "paragraphs.json").is_file():
+        return "scan"
+    if (w / "source_he.ocr.json").is_file() and (w / "source_he.txt").is_file():
+        return "hebrew"
+    return None
+
+
+def has_script(w: Path) -> bool:
+    """A script cites the paragraphs by number: reading the text again could renumber them, so fixes wait for a new podcast."""
+    return any(f.stat().st_size > 0 for f in (w / "dialogue").glob("dialogue*.txt")) if (w / "dialogue").is_dir() else False
+
+
+def _read(f: Path) -> str:
+    try:
+        return f.read_text(encoding="utf-8-sig", errors="replace") if f.is_file() else ""
+    except OSError:
+        return ""
+
+
+def _json(f: Path, default):
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else default
+    except (OSError, ValueError):
+        return default
+
+
+def scan_doubts(w: Path) -> dict[str, list[dict]]:
+    """ocr/review.md -> {"page_001": [{"word", "conf"}]}."""
+    out: dict[str, list[dict]] = {}
+    page = None
+    for line in _read(w / "ocr" / "review.md").splitlines():
+        m = REVIEW_PAGE.match(line)
+        if m:
+            page = out.setdefault(m.group(1), [])
+            continue
+        m = REVIEW_WORD.match(line)
+        if m and page is not None:
+            page.append({"word": m.group(1), "conf": int(m.group(2))})
+    return out
+
+
+def he_review_tokens(w: Path) -> list[str]:
+    """source_he.review.md rows `line N<TAB>token<TAB>context` -> the tokens, each once."""
+    seen: dict[str, None] = {}
+    for line in _read(w / "source_he.review.md").splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].startswith("line "):
+            seen.setdefault(parts[1], None)
+    return list(seen)
+
+
+def he_cache(w: Path) -> dict:
+    c = _json(w / "source_he.ocr.json", {})
+    return c if isinstance(c, dict) and isinstance(c.get("pages"), dict) else {"pages": {}}
+
+
+def he_page_numbers(w: Path) -> list[int]:
+    return sorted(int(p) for p in he_cache(w)["pages"] if str(p).isdigit())
+
+
+def page_spec(pages: list[int]) -> str:
+    """[1, 2, 3, 5] -> "1-3,5" (pdf_text_layer.py --pages)."""
+    out, start = [], None
+    for i, p in enumerate(pages):
+        if start is None:
+            start = p
+        if i + 1 == len(pages) or pages[i + 1] != p + 1:
+            out.append(f"{start}" if start == p else f"{start}-{p}")
+            start = None
+    return ",".join(out)
+
+
+def he_cache_fits(w: Path, pdf: Path) -> bool:
+    """True when pdf_text_layer.py will take every page from its cache (its key: the PDF and the OCR settings): no new OCR."""
+    lang, dpi, psm = HE_OCR
+    key = hashlib.sha256(pdf.read_bytes() + f"{lang}|{dpi}|{psm}".encode()).hexdigest()[:16]
+    return he_cache(w).get("key") == key and bool(he_page_numbers(w))
+
+
+def read_fixes(w: Path) -> list[dict]:
+    """fixes.tsv's wrong<TAB>right rows (not comments, not text_repair.py's DROP/SPLIT/HEAD rows)."""
+    rows = []
+    for line in _read(w / "fixes.tsv").splitlines():
+        parts = line.split("\t")
+        if not line.strip() or line.lstrip().startswith("#") or parts[0] in FIX_KINDS or len(parts) < 2 or not parts[0].strip():
+            continue
+        rows.append({"wrong": parts[0].strip(), "right": parts[1].strip()})
+    return rows
+
+
+def clean_fixes(rows, kind: str) -> list[tuple[str, str]]:
+    """The page's table -> (wrong, right) pairs to write. One line each (no tabs, single spaces); a row with no `right`, or
+    the same text on both sides, is left out (a word clicked by mistake never deletes text). An English scan's fixes are
+    whole words (clean_text.py matches them between word boundaries), so punctuation at their ends is dropped."""
+    out: dict[str, str] = {}
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict):
+            continue
+        wrong, right = (" ".join(str(r.get(k) or "").split()) for k in ("wrong", "right"))
+        if kind == "scan":
+            wrong, right = (re.sub(r"^\W+|\W+$", "", x) for x in (wrong, right))
+        if not wrong or not right or wrong == right or wrong.startswith("#") or wrong in FIX_KINDS:
+            continue
+        out[wrong] = right
+    return list(out.items())[:MAX_FIXES]
+
+
+def write_fixes(w: Path, pairs: list[tuple[str, str]]) -> None:
+    """fixes.tsv: the comments and DROP/SPLIT/HEAD rows already there stay, the wrong<TAB>right rows become PAIRS."""
+    kept = [line for line in _read(w / "fixes.tsv").splitlines()
+            if line != FIXES_HEAD and (line.lstrip().startswith("#") or line.split("\t")[0] in FIX_KINDS)]
+    text = "\n".join([FIXES_HEAD, *kept, *(f"{a}\t{b}" for a, b in pairs)]) + "\n"
+    (w / "fixes.tsv").write_text(text, encoding="utf-8")
+
+
+def fix_status(w: Path, kind: str, rows: list[dict]) -> None:
+    """Each saved row's result after the last reading: found (it changed the text) or not found (nothing matched)."""
+    if kind == "hebrew":   # the tool's own log: "[fixes.tsv] fix x3: a -> b" or "[fixes.tsv] fix NOT FOUND: a"
+        counts = {}
+        for line in _read(w / "source_he.repairs.log").splitlines():
+            m = HE_FIX_LOG.match(line)
+            if m:
+                counts[m.group(2)] = int(m.group(1) or 0)
+        for r in rows:
+            r["found"] = counts.get(r["wrong"])
+        return
+    text = "\n".join(str(p.get("text", "")) for p in _json(w / "clean" / "paragraphs.json", []) if isinstance(p, dict))
+    # what the OCR read, its lines joined as clean_text.py joins them (a word broken by a hyphen at a line end made whole)
+    raw = "\n".join(_read(f) for f in sorted((w / "ocr").glob("page_*.txt")))
+    raw = " ".join(re.sub(r"(\w)[-¬]\n(\w)", r"\1\2", raw).split())
+    for r in rows:   # clean_text.py applies a fix wherever it matches: found = in the OCR's text and gone from the clean text
+        word = re.compile(rf"\b{re.escape(r['wrong'])}\b")
+        r["found"] = None if not text else int(bool(word.search(raw)) and not word.search(text))
+
+
+def review_summary(w: Path) -> dict | None:
+    """For the podcast's page: is there a review, and how many places do the tools doubt."""
+    kind = review_kind(w)
+    if not kind:
+        return None
+    fixed = {r["wrong"] for r in read_fixes(w)}
+    if kind == "scan":   # the doubtful words with no correction yet, and the flagged paragraphs
+        doubts = sum(1 for page in scan_doubts(w).values() for x in page
+                     if x["word"] not in fixed and re.sub(r"^\W+|\W+$", "", x["word"]) not in fixed)
+        flagged = _read(w / "clean" / "low_reliability.md").count("\n- **P")
+    else:
+        doubts, flagged = sum(1 for x in he_review_tokens(w) if not any(x in f for f in fixed)), 0
+    return {"kind": kind, "doubts": doubts, "flagged": flagged, "fixes": len(fixed)}
+
+
+def review_data(w: Path) -> dict:
+    """Everything the review screen shows: each page's text and doubtful words, flagged paragraphs, the automatic changes,
+    suggestions, and the saved fixes with their result."""
+    kind = review_kind(w)
+    if not kind:
+        raise LookupError("nothing to review")
+    pages, auto, suggest, notes = [], [], {}, []
+    if kind == "scan":
+        meta_pages = [p for p in _json(w / "ocr" / "pages.json", []) if isinstance(p, dict) and "idx" in p]
+        doubts = scan_doubts(w)
+        offs: dict[int, int] = {}
+        for p in meta_pages:   # clean_text.py: book page = image index + the most common (printed - index)
+            if p.get("printed_page"):
+                offs[p["printed_page"] - p["idx"]] = offs.get(p["printed_page"] - p["idx"], 0) + 1
+        offset = max(offs, key=offs.get) if offs else 0
+        flagged: dict[int, list[dict]] = {}
+        for p in _json(w / "clean" / "paragraphs.json", []):
+            if isinstance(p, dict) and p.get("reliability") == "review":
+                flagged.setdefault(int(p.get("page") or 0) - offset, []).append(
+                    {"id": p.get("id"), "flags": p.get("flags") or [], "text": str(p.get("text", ""))[:300]})
+        for p in meta_pages:
+            name = f"page_{p['idx']:03d}"
+            pages.append({"n": p["idx"], "scan": p.get("scan_page"), "half": p.get("half"), "printed": p.get("printed_page"),
+                          "conf": p.get("mean_conf"), "text": _read(w / "ocr" / (p.get("file") or name + ".txt")),
+                          "doubts": doubts.get(name, []), "flagged": flagged.get(p["idx"], [])})
+        for line in _read(w / "clean" / "auto_fixes.tsv").splitlines()[1:]:
+            parts = line.split("\t")
+            if len(parts) == 3:
+                auto.append({"where": parts[0], "wrong": parts[1], "right": parts[2]})
+        for line in _read(w / "clean" / "suspect_words.md").splitlines():
+            m = SUSPECT_ROW.match(line)
+            if m and m.group(2) != "no suggestion":
+                suggest[m.group(1)] = [s.strip() for s in m.group(2).split(",") if s.strip()]
+    else:
+        tokens = he_review_tokens(w)
+        cache = he_cache(w)["pages"]
+        for n in he_page_numbers(w):
+            blocks = [re.sub(r"\s+", " ", RTL_MARKS.sub("", b)).strip() for b in re.split(r"\n\s*\n", str(cache[str(n)]))]
+            text = "\n\n".join(b for b in blocks if b)
+            words = set(re.findall(r"\S+", text))
+            pages.append({"n": n, "text": text, "flagged": [],
+                          "doubts": [{"word": tk, "conf": None} for tk in tokens if any(tk in x for x in words)]})
+        notes = [x for x in _read(w / "source_he.repairs.log").splitlines() if x.strip() and not HE_FIX_LOG.match(x)][:300]
+    fixes = read_fixes(w)
+    fix_status(w, kind, fixes)
+    return {"kind": kind, "dir": "rtl" if kind == "hebrew" else "ltr", "pages": pages, "auto": auto[:500], "notes": notes,
+            "suggest": suggest, "fixes": fixes, "locked": has_script(w)}
+
+
+def page_png(w: Path, n: int) -> bytes | Path | None:
+    """Page N's picture: an English scan's page as Tesseract saw it (img/page_NNN.png, kept by ocr_pdf.py), else the
+    uploaded PDF's page drawn by PyMuPDF (the scan page's half for a two-page spread)."""
+    kind = review_kind(w)
+    if kind == "scan":
+        f = w / "img" / f"page_{n:03d}.png"
+        if f.is_file():
+            return f
+        info = next((p for p in _json(w / "ocr" / "pages.json", []) if isinstance(p, dict) and p.get("idx") == n), None)
+        if not info:
+            return None
+        pno, half = info.get("scan_page"), info.get("half")
+    elif kind == "hebrew":
+        if n not in he_page_numbers(w):
+            return None
+        pno, half = n, "single"
+    else:
+        return None
+    up = sorted((w / "_upload").glob("*.pdf")) if (w / "_upload").is_dir() else []
+    if not up or not pno:
+        return None
+    try:
+        import pymupdf
+        with pymupdf.open(str(up[0])) as doc:
+            if not 1 <= pno <= doc.page_count:
+                return None
+            page = doc[pno - 1]
+            r = page.rect
+            clip = (pymupdf.Rect(r.x0, r.y0, (r.x0 + r.x1) / 2, r.y1) if half == "left"
+                    else pymupdf.Rect((r.x0 + r.x1) / 2, r.y0, r.x1, r.y1) if half == "right" else None)
+            return page.get_pixmap(dpi=130, clip=clip).tobytes("png")
+    except Exception:   # a damaged file: no picture, the text still shows
+        return None
 
 
 def test_key(key: str) -> tuple[bool, str]:
@@ -1334,6 +1613,17 @@ def make_handler(app: App):
                 self.end_headers()
                 self.wfile.write(data)
                 return
+            m = re.fullmatch(r"/api/work/([^/]+)/page/(\d{1,4})\.png", p)
+            if m:   # a page's picture for the review screen (<img>: the token in the address)
+                if not app.token_ok(q.get("t", [""])[0]):
+                    return self.send(403, {"error": "token"})
+                try:
+                    img = page_png(app.work(urllib.parse.unquote(m.group(1))), int(m.group(2)))
+                except LookupError as e:
+                    return self.send(404, {"error": str(e)})
+                if img is None:
+                    return self.send(404, {"error": "no picture"})
+                return self.send_file(img, "image/png") if isinstance(img, Path) else self.send(200, img, "image/png")
             if p.startswith("/api/audio/"):   # <audio> can't send headers: the token comes in the address
                 if not app.token_ok(q.get("t", [""])[0]):
                     return self.send(403, {"error": "token"})
@@ -1390,6 +1680,9 @@ def make_handler(app: App):
                 m = re.fullmatch(r"/api/work/([^/]+)/prompt", p)
                 if m:
                     return self.send(200, {"text": full_prompt(app.work(urllib.parse.unquote(m.group(1))))})
+                m = re.fullmatch(r"/api/work/([^/]+)/review", p)
+                if m:
+                    return self.send(200, review_data(app.work(urllib.parse.unquote(m.group(1)))))
                 m = re.fullmatch(r"/api/work/([^/]+)/improve", p)
                 if m:
                     w = app.work(urllib.parse.unquote(m.group(1)))
