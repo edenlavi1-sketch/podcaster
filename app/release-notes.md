@@ -1,4 +1,4 @@
-## What's new in 1.2 (beta)
+## What's new in 1.2
 
 This is a **beta**: new features arrive here first and may have rough edges. Back to the regular version any time:
 Settings -> **Version and updates** -> **Updates from: Release**.
