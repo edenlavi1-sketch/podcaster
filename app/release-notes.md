@@ -1,4 +1,4 @@
-## What's new
+## What's new in 1.0
 
 - **Podcasts in Arabic** (new and untested: please rate each Arabic podcast and say how the Arabic sounded).
 - **Sources in any language.** The prompt names the podcast's language at the top and again at the end, so the script

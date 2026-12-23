@@ -19,6 +19,19 @@ push when a step fails. Skip it once with `git push --no-verify` (not recommende
 - [ ] `tbd.md` holds only what is still to add: done items leave it, new ideas go in its table.
 - [ ] A change to `tools/` was approved (`changes-needed-in-code.md`): the app runs the tools unchanged.
 
+## Releasing a new version
+Every push to `main` that touches `app/`, `tools/`, `skills/` or `tests/` builds and publishes a release
+(`.github/workflows/app-build.yml`): pushing is releasing. The version is `MAJOR.MINOR` from `app/VERSION`, then the
+build's run number (1.0.57). Installed apps update to any higher version.
+- [ ] Work on a branch; merge into `main` only what should ship.
+- [ ] `app/VERSION`: raise MINOR for new features (1.0 -> 1.1), MAJOR for a big change (1.4 -> 2.0). A fix-only push may keep
+  it: the run number still makes the version new.
+- [ ] `app/release-notes.md`: its first heading is "What's new in MAJOR.MINOR" (a test checks it matches `app/VERSION`),
+  with what users will notice, in plain words.
+- [ ] Section 1 above, and section 2 when the last run of it is over a month old.
+- [ ] Click through the screens that changed (a throwaway copy of the app with its own settings, fake keys and no form).
+- [ ] After the push: the build on GitHub is green and the release has the installer, the zip and the update feed.
+
 ## 2. Every so often (monthly, and before sharing a new build)
 By hand for now. Running these by themselves is in `tbd.md` (periodic check).
 

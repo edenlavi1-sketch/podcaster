@@ -793,7 +793,8 @@ REPO_ISSUES = REPO_URL + "/issues/new"
 
 # ---------------------------------------------------------------- updates (design-ui.md section 5)
 def app_version() -> str:
-    """This build's version (0.YYYYMMDD.RUN, the release tag), written by app/build_app.py; "" in a repo checkout."""
+    """This build's version (MAJOR.MINOR.RUN: app/VERSION and the build's run number; the release tag), written by
+    app/build_app.py; "" in a repo checkout. Builds before 2026-12-23 were 0.YYYYMMDD.RUN."""
     try:
         return json.loads((appenv.ROOT / "build-info.json").read_text(encoding="utf-8")).get("version") or ""
     except (OSError, ValueError):

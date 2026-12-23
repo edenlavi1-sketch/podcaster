@@ -171,10 +171,10 @@ files, and the app asks GitHub for the latest version. There is no server to pus
 on start and every few hours while it is open. The pop-up shows within hours of the push, not seconds.
 
 ```
-git push main --> GitHub Actions (Windows runner): tests -> lay out the app folder -> vpk pack -> Release "v0.2026.1220.N"
+git push main --> GitHub Actions (Windows runner): tests -> lay out the app folder -> vpk pack -> Release "v1.0.N" (app/VERSION + the run number)
                                                                      (Setup.exe, portable zip, full + delta package, feed file)
 user's app, on start and every 6 h --> reads the feed of the latest release --> newer? --> pop-up:
-   "Version 0.2026.1220.N is ready. What's new: <commit titles since your version>   [Update and restart] [Later]"
+   "Version 1.0.N is ready. What's new: <commit titles since your version>   [Update and restart] [Later]"
    --> downloads in the background (a delta: a few MB when only code or prompts changed) --> swaps on restart
 ```
 

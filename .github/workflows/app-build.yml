@@ -30,8 +30,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Version (0.YYYYMMDD.RUN, SemVer as Velopack needs; also the release tag)
-        run: '"VERSION=0.{0}.{1}" -f (Get-Date -Format yyyyMMdd), $env:GITHUB_RUN_NUMBER >> $env:GITHUB_ENV'
+      - name: Version (MAJOR.MINOR from app/VERSION, then the run number; SemVer as Velopack needs; also the release tag)
+        # Before 2026-12-23 the version was 0.YYYYMMDD.RUN; 1.0.RUN sorts above all of those, so installed apps update.
+        run: |
+          $mm = (Get-Content app/VERSION -Raw).Trim()
+          if ($mm -notmatch '^\d+\.\d+$') { throw "app/VERSION must be MAJOR.MINOR (e.g. 1.0), not '$mm'" }
+          "VERSION=$mm.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
 
       - uses: actions/setup-python@v5
         with:
@@ -120,7 +124,7 @@ jobs:
             dist/Podcaster-Setup.exe
           retention-days: 5
 
-      - name: Publish the download (a GitHub Release, version 0.YYYYMMDD.RUN)
+      - name: Publish the download (a GitHub Release, version MAJOR.MINOR.RUN)
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}

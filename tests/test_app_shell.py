@@ -338,6 +338,20 @@ class BuildHelpers(unittest.TestCase):
                                    "tessdata/heb.traineddata", "tesseract.exe"])
 
 
+class Version(unittest.TestCase):
+    """The release flow (checklists.md, "Releasing a new version"): app/VERSION is MAJOR.MINOR, above the old 0.YYYYMMDD
+    builds, and the release notes' first heading names it."""
+
+    def test_version_file_and_release_notes(self):
+        import re
+        mm = (APP / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertRegex(mm, r"^\d+\.\d+$")
+        key = lambda v: tuple(int(x) for x in re.findall(r"\d+", v))   # as server.version_key
+        self.assertGreater(key(mm + ".1"), key("0.20261222.7"))         # the last release before the version file
+        first = next(l for l in (APP / "release-notes.md").read_text(encoding="utf-8").splitlines() if l.startswith("## "))
+        self.assertEqual(first, f"## What's new in {mm}")
+
+
 class DoctorPython(unittest.TestCase):
     """The self-check's probes run where the tools' packages are (reported bug, 2026-12-23: a repo checkout started with a
     Python that never runs a tool was reported as missing every package)."""
