@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Multi-source mode: 2-4 documents for one class -> one two-host dialogue that covers every idea of every document, plus a
+"""Multi-source mode: 2-7 documents for one class -> one two-host dialogue that covers every idea of every document, plus a
 connecting talk. Design: design-multi-source.md. No LLM here; the AI chat writes the files this tool checks.
 
     python tools/run_pipeline.py import-multi A.pdf B.docx [C D] --work CLASS [--name "Cohen" --name "Strier"] [--topic "..."]
@@ -8,7 +8,7 @@ connecting talk. Design: design-multi-source.md. No LLM here; the AI chat writes
     python tools/run_pipeline.py dialogue --work CLASS                (Gemini audio, as for one source)
 
 Class folder:
-  multi.json                 the documents in order (D1..D4: name, file, hash), the optional topic
+  multi.json                 the documents in order (D1..D7: name, file, hash), the optional topic
   docs/D1/ ...               one normal work folder per document (clean/paragraphs.json, flow/batches.json, flow/batch_NN.source.md)
   ideas/*.txt                the ideas answer of the AI chat: step-2 records tagged [D1-P7|C] (any number of files)
   docs/D1/flow/ideas_NN.txt  written from ideas/*.txt by `check --stage ideas` (the step-2 format, checked by flow.py check-ideas)
@@ -42,7 +42,7 @@ def _load(name: str):
 F = _load("flow")
 RD = F.RD
 
-MIN_DOCS, MAX_DOCS = 2, 4          # the author, 2026-12-20: "cap it on 4 for now", test runs with 2
+MIN_DOCS, MAX_DOCS = 2, 7          # up to 7 (the app warns before the 4th file and past the 5th); test runs with 2
 TARGET_SHARE = 0.50                # the author, 2026-12-20: "keep it at 50%" of the documents' combined words
 CONNECT_MIN_WORDS, CONNECT_MAX_WORDS = 300, 600    # the connecting talk, about 2-3 min; not counted in the length
 IDEAS_ONE_PROMPT_WORDS = 15000     # up to this many source words, all documents share one ideas prompt; above it, one per document
@@ -79,7 +79,7 @@ def doc_work(work: Path, k: int) -> Path:
 
 
 def hosts_for(n_docs: int) -> dict[str, list[int]]:
-    """Which documents each host represents: A carries D1 (and D3), B carries D2 (and D4)."""
+    """Which documents each host represents: A carries D1, D3, D5, D7; B carries D2, D4, D6."""
     return {"A": [k for k in range(1, n_docs + 1) if k % 2 == 1], "B": [k for k in range(1, n_docs + 1) if k % 2 == 0]}
 
 

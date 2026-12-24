@@ -1256,22 +1256,25 @@ class Api(unittest.TestCase):
         w = urllib.parse.quote(d["name"])
         self.assertEqual((d["kind"], d["files"], d["has_text"]), ("new", ["first.txt"], False))   # nothing read yet
         self.assertEqual(self.refused(f"/api/work/{w}/import", {}), "nokind")                  # the mode comes first
-        self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "lesson"}), "count")     # lesson prep needs 2-4 files
+        self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "lesson"}), "count")     # lesson prep needs 2-7 files
         d = self.upload_to("second.txt", "## ב\nפסקה שנייה.\n", d["name"])
         d = self.upload_to("first.txt", "## ג\nעוד.\n", d["name"])                             # the same name twice
         self.assertEqual(d["files"], ["first.txt", "second.txt", "first (2).txt"])
         self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "single"}), "count")
         self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "summary"}), "count")
-        self.upload_to("fourth.txt", "ד\n", d["name"])
-        with self.assertRaises(urllib.error.HTTPError) as e:                                   # a fifth file: no room
-            self.upload_to("fifth.txt", "ה\n", d["name"])
+        for k in range(4, 8):
+            self.upload_to(f"f{k}.txt", "ד\n", d["name"])
+        with self.assertRaises(urllib.error.HTTPError) as e:                                   # an eighth file: no room
+            self.upload_to("f8.txt", "ה\n", d["name"])
         self.assertEqual(json.loads(e.exception.read())["error"], "full")
+        for k in (5, 6, 7):
+            self.api(f"/api/work/{w}/unupload", {"file": f"f{k}.txt"})
         d = self.api(f"/api/work/{w}/unupload", {"file": "first.txt"})
-        self.assertEqual(d["files"], ["second.txt", "first (2).txt", "fourth.txt"])
+        self.assertEqual(d["files"], ["second.txt", "first (2).txt", "f4.txt"])
         d = self.api(f"/api/work/{w}/kind", {"kind": "lesson"})
         self.assertEqual((d["kind"], d["lesson"]["read"]), ("lesson", False))
         self.assertEqual(self.refused(f"/api/work/{w}/kind", {"kind": "single"}), "kind")      # picked once
-        self.assertEqual(self.refused(f"/api/work/{w}/unupload", {"file": "fourth.txt"}), "file")
+        self.assertEqual(self.refused(f"/api/work/{w}/unupload", {"file": "f4.txt"}), "file")
         card = next(x for x in self.api("/api/state")["works"] if x["name"] == d["name"])
         self.assertEqual(card["kind"], "lesson")                                               # the card shows the mode
         one = self.upload_to("alone.txt", "## א\nפסקה.\n")

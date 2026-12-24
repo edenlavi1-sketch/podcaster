@@ -20,10 +20,10 @@
         --engine speak|qwen: the local engines (tools/render_dialogue.py, English only) -> audio_dialogue/dialogue.mp3.
     python tools/run_pipeline.py import-multi A.pdf B.docx [C D] --work work/class [--name Cohen --name Strier] [--topic "..."]
     python tools/run_pipeline.py prompt-multi --work work/class [--stage ideas|dialogue] [--language he|ar|en]
-        = MULTI-SOURCE MODE (tools/multi.py, design-multi-source.md): 2-4 documents for one class -> ideas per document, then
+        = MULTI-SOURCE MODE (tools/multi.py, design-multi-source.md): 2-7 documents for one class -> ideas per document, then
         one combined dialogue ([Tn: ids] theme sections, [CONNECT], [KEYS]); check with `python tools/multi.py check WORK`.
         A document may be an earlier work folder (its text and ideas are reused). `dialogue --work work/class` renders it.
-        With --find, 1-4 documents for FIND IN SOURCES: `python tools/find.py prompt WORK --question "..."`, then
+        With --find, 1-7 documents for FIND IN SOURCES: `python tools/find.py prompt WORK --question "..."`, then
         `python tools/find.py check WORK` (design-find-mode.md).
     python tools/run_pipeline.py check   --work work/mybook            (validate + lint the scripts in work/mybook/scripts)
     python tools/run_pipeline.py render  --work work/mybook [--voice af_sarah --speed 1.05] [--engine speak|cli]
@@ -169,7 +169,7 @@ def reuse_folder(src: Path, dw: Path) -> int:
 
 
 def cmd_import_multi(a, work: Path) -> None:
-    """2-4 documents (files, or earlier work folders to reuse) -> docs/D1..D4 + multi.json. A document whose file (or folder)
+    """2-7 documents (files, or earlier work folders to reuse) -> docs/D1..D7 + multi.json. A document whose file (or folder)
     is unchanged since the last run is kept as it is, with its ideas; a changed one is imported again."""
     import shutil
     M = _load("multi")
@@ -506,14 +506,14 @@ def main() -> None:
                     help="the dialogue's language (default he, also for an English source; ar is untested)")
     pr.add_argument("--out", help="default: <work>/dialogue/prompt.md")
     im.add_argument("--force", action="store_true", help="re-import even though a dialogue or scripts exist")
-    imm = sub.add_parser("import-multi", help="2-4 documents for one class (files, or earlier work folders) -> docs/D1..D4")
+    imm = sub.add_parser("import-multi", help="2-7 documents for one class (files, or earlier work folders) -> docs/D1..D7")
     imm.add_argument("files", nargs="+", help="a .docx, .pptx, .txt or text-layer .pdf, or an earlier work folder (its text and "
                      "ideas are reused; use that for a scan or a PDF that needs --pages)")
     imm.add_argument("--name", action="append", help="how the hosts call a document, in order (default: the file name); "
                      "repeat for each document")
     imm.add_argument("--topic", help="optional: the class topic or a syllabus line, to steer the connection")
     imm.add_argument("--force", action="store_true", help="replace a document that already has ideas for another text")
-    imm.add_argument("--find", action="store_true", help="for Find in sources (tools/find.py): 1-4 documents, one allowed")
+    imm.add_argument("--find", action="store_true", help="for Find in sources (tools/find.py): 1-7 documents, one allowed")
     pm = sub.add_parser("prompt-multi", help="multi-source: the ideas prompt, then the combined-dialogue prompt, for an AI chat")
     pm.add_argument("--stage", choices=["ideas", "dialogue"], help="default: ideas while a document lacks them, else dialogue")
     pm.add_argument("--language", choices=["he", "ar", "en"], default="he", help="the dialogue's language (default he; "

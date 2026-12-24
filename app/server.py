@@ -1150,12 +1150,12 @@ def upload_hash(w: Path) -> str | None:
 
 
 # ---------------------------------------------------------------- the modes (beta, 2026-12-23; design-ui.md section 11)
-# A new podcast starts with 1-4 files; then the mode: "single" (today's flow), "lesson" (2-4 files: the class mode of
+# A new podcast starts with 1-7 files; then the mode: "single" (today's flow), "lesson" (2-7 files: the class mode of
 # tools/multi.py) or "summary" (one file: a short WRITTEN summary to read, from skills/flow-step6-summary.md; no audio;
-# the author's correction of 2026-12-23) or "find" (1-4 files and one question: Find in sources, tools/find.py; read in
+# the author's correction of 2026-12-23) or "find" (1-7 files and one question: Find in sources, tools/find.py; read in
 # the app, no audio; design-find-mode.md). Kept in _app.json as "kind"; "new" until picked. A podcast without "kind" was made before the modes and is a single-file podcast. The tools run unchanged.
 KINDS = ("single", "lesson", "summary", "find")
-MAX_FILES = 4                      # tools/multi.py MAX_DOCS
+MAX_FILES = 7                      # tools/multi.py MAX_DOCS; the page warns before the 4th file and past the 5th
 STAGING = ".staging"               # OUTPUT/.staging/<podcast>: a lesson's files while import-multi reads them (see lesson_read)
 IDEAS_PROMPT = re.compile(r"ideas_prompt(?:_D\d)?\.md")
 IDEAS_ANSWER = re.compile(r"(?:ideas|D\d)\.txt")
@@ -1466,9 +1466,9 @@ def lesson_info(w: Path) -> dict:
 
 
 # ---------------------------------------------------------------- Find in sources (beta, design-find-mode.md)
-# 1-4 files and one question ("male loneliness"): the chat judges every paragraph YES / PARTLY / NO by meaning, then writes
+# 1-7 files and one question ("male loneliness"): the chat judges every paragraph YES / PARTLY / NO by meaning, then writes
 # the key points with where each came from (skills/find-in-sources.md); tools/find.py writes the prompt and checks the
-# answer. The files are read as a lesson's are (import-multi, docs/D1..D4); the findings are read in the app, no audio.
+# answer. The files are read as a lesson's are (import-multi, docs/D1..D7); the findings are read in the app, no audio.
 FIND_MAX_QUESTION = 500            # tools/find.py MAX_QUESTION_CHARS
 FIND_WORDS = {
     "en": {"q": "Question", "points": "Key points", "where": "Where the sources talk about it", "partly": "partly",
@@ -1567,7 +1567,7 @@ def find_reading(w: Path, text: str, lang: str, title: str | None = None) -> str
 
 
 def find_read(app: "App", w: Path, b: dict, lang: str) -> "Job":
-    """A Find podcast's files and question -> run_pipeline.py import-multi --find (docs/D1..D4), then find.py prompt. As a
+    """A Find podcast's files and question -> run_pipeline.py import-multi --find (docs/D1..D7), then find.py prompt. As a
     lesson's files (lesson_read): staged outside the folder, a Hebrew PDF or a scan read by pdf_text_layer.py first.
     B: question, names (how the findings name each document), langs ({file: "he" | "en"}, a PDF's language)."""
     files = uploads(w)
@@ -2304,11 +2304,11 @@ def audio_command(app: "App", w: Path, args: list) -> list[str]:
 
 
 def lesson_read(app: "App", w: Path, b: dict, lang: str) -> "Job":
-    """A Lesson prep podcast's files -> run_pipeline.py import-multi (docs/D1..D4, multi.json), then prompt-multi --stage
+    """A Lesson prep podcast's files -> run_pipeline.py import-multi (docs/D1..D7, multi.json), then prompt-multi --stage
     ideas (the ideas prompt(s) for the chat). import-multi refuses files inside the class folder, so the files go to
     OUTPUT/.staging/<podcast> first (removed after). A Hebrew PDF or a scan is read by pdf_text_layer.py first (OCR, as the
-    single-file flow does), and its text is what import-multi reads. B: names (how the hosts call each document), topic,
-    langs ({file: "he" | "en"}, a PDF's language)."""
+    single-file flow does), and its text is what import-multi reads. B: names (how the hosts call each document), course,
+    lesson, langs ({file: "he" | "en"}, a PDF's language)."""
     files = uploads(w)
     if not 2 <= len(files) <= MAX_FILES:
         raise ValueError("count")
@@ -3122,7 +3122,7 @@ def make_handler(app: App):
             name = urllib.parse.unquote(self.headers.get("X-Filename", "lesson.txt"))
             if Path(name).suffix.lower() not in SOURCE_KINDS:
                 return self.send(400, {"error": "Use a .pdf, .docx, .pptx or .txt file"})
-            return self.upload_files(name)   # the modes: 1-4 files first, then the mode (beta until 1.2)
+            return self.upload_files(name)   # the modes: 1-7 files first, then the mode (beta until 1.2)
 
         def upload_files(self, name: str):
             """The modes: a new podcast starts with its first file, the mode not picked yet (kind "new": nothing is

@@ -326,11 +326,11 @@ class ImportMulti(unittest.TestCase):
             self.assertIn("D1 other: reused", out)
             self.assertFalse((work / "docs" / "D1" / "flow" / "ideas_01.txt").exists())
 
-    def test_two_to_four_documents(self):
+    def test_two_to_seven_documents(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             one = doc_folder(root / "a", DOCS[1][1])
-            for files in ([one], [one] * 5):
+            for files in ([one], [one] * 8):
                 with self.assertRaises(SystemExit):
                     quiet(rp.cmd_import_multi, self.args(files, root / "class"), root / "class")
 

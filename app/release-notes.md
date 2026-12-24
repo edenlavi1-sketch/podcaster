@@ -4,6 +4,9 @@ This is a **beta**: new features arrive here first and may have rough edges. Bac
 Settings -> **Version and updates** -> **Updates from: Release**.
 
 - Everything in 1.2, on the beta update channel.
+- **Up to 7 files** for a new podcast (Lesson prep and Find in sources). Before a 4th file Podcaster suggests splitting
+  the files into two podcasts, and past 5 it warns that a long podcast's audio may take more than a day on Gemini's free
+  plan.
 - **Find in sources** (new mode): add 1-4 files and ask one question, for example "what do these say about loneliness in
   men?". Every paragraph is read for it by meaning, not by keyword, so a paragraph about widowers or fathers counts too.
   You get a short answer, the key points with where each came from, and each file's paragraphs with a quote. Paragraphs

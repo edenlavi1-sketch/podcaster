@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Find in sources: 1-4 documents and one question -> every paragraph judged YES / PARTLY / NO by meaning (the AI chat does
+"""Find in sources: 1-7 documents and one question -> every paragraph judged YES / PARTLY / NO by meaning (the AI chat does
 the reading), then the key points of the YES paragraphs with where each came from. Design: design-find-mode.md.
 No LLM here: this tool writes the prompt and checks the chat's answer with code.
 
-    python tools/run_pipeline.py import-multi A.pdf [B C D] --work FOLDER --find     (1-4 files -> docs/D1..D4)
+    python tools/run_pipeline.py import-multi A.pdf [B C D] --work FOLDER --find     (1-7 files -> docs/D1..D7)
     python tools/find.py prompt FOLDER --question "male loneliness" [--language he|ar|en]   -> find/prompt.md
     (paste find/prompt.md into a new AI chat; save its answer as find/answer.txt)
     python tools/find.py check FOLDER [--file find/answer.txt]

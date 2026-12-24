@@ -49,6 +49,7 @@ h2 { font-size: 17px; margin: 0; }
   text-align: center; background: var(--panel);
   margin: 18px 0 24px; transition: border-color .15s, background .15s; }
 .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop.small-drop { padding: 18px; margin: 8px 0 12px; }   /* a new podcast's box for more files */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
   box-shadow: var(--shadow); cursor: pointer; text-align: start; }

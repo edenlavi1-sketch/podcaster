@@ -15,8 +15,8 @@ const COFFEE_URL = "";
 const WORDS = {
   en: {
     nav_home: "Podcasts", nav_settings: "Settings", save: "Save", cancel: "Cancel", job_log: "Details", back: "Back", next: "Next", skip: "Skip",
-    home_title: "Your podcasts", home_sub: "Turn 1-4 lesson files into a checked podcast, a lesson prep or a summary to read.",
-    home_sub_beta: "Turn 1-4 lesson files into a checked podcast, a lesson prep, a summary to read, or everything they say on one question.",
+    home_title: "Your podcasts", home_sub: "Turn 1-7 lesson files into a checked podcast, a lesson prep or a summary to read.",
+    home_sub_beta: "Turn 1-7 lesson files into a checked podcast, a lesson prep, a summary to read, or everything they say on one question.",
     no_works: "No podcasts yet. Start with a file above.",
     pill_text: "Text", pill_script: "Script", pill_ready: "Checked", pill_audio: "Audio",
     s1: "Text in", s2: "Write the script", s3: "Improve the script", s4: "Audio",
@@ -209,13 +209,14 @@ const WORDS = {
     gemini_policy: "Podcaster uses Gemini's free plan, which Google can change at any time. If it does, Podcaster will switch to voice AI that runs on your own PC. Podcaster runs locally, so your PC only handles your own podcasts.",
     coffee: "☕ Buy me a coffee", coffee_sub: "Podcaster is free. If it helps you, you can thank the author with a coffee.",
     // the modes (beta, design-ui.md section 11)
-    md_drop: "Drop 1 to 4 files here (.pdf, .docx, .pptx, .txt)", md_choose: "Choose files", md_max4: "Up to 4 files: the first 4 were added.",
-    md_new_title: "What should Podcaster make?", md_files: "Your files", md_add: "＋ Add a file", md_remove: "Remove",
-    md_files_note: "Up to 4 files, of the same kinds as always (.pdf, .docx, .pptx, .txt).",
+    md_drop: "Drop 1 to 7 files here (.pdf, .docx, .pptx, .txt)", md_choose: "Choose files", md_max: "Up to 7 files: the first ones were added.",
+    md_new_title: "What should Podcaster make?", md_files: "Your files", md_add: "＋ Add files", md_remove: "Remove",
+    md_drop_more: (n, max) => `Drop more files here (${n} of up to ${max} added)`,
+    md_files_note: "Up to 7 files, of the same kinds as always (.pdf, .docx, .pptx, .txt).",
     md_single: "Single file podcast", md_single_sub: "Two hosts talk one file through: the usual podcast.",
-    md_lesson: "Lesson prep", md_lesson_sub: "One podcast from 2-4 files for one class: every idea of every file, and what ties them together.",
+    md_lesson: "Lesson prep", md_lesson_sub: "One podcast from 2-7 files for one class: every idea of every file, and what ties them together.",
     md_summary: "Summary", md_summary_sub: "A short written summary of one file, to read: its main ideas, each with where it came from.",
-    md_suggested: "Suggested", md_beta: "Beta", md_lesson_why: "Lesson prep needs 2-4 files: add another file to use it.",
+    md_suggested: "Suggested", md_beta: "Beta", md_lesson_why: "Lesson prep needs 2-7 files: add another file to use it.",
     md_single_why: "With several files, use Lesson prep: one podcast from all of them.",
     md_summary_why: "A summary is made from one file: remove the others to use it.",
     md_kind_new: "Mode not picked yet", md_pill_summary: "Summary", md_pill_ready: "Ready",
@@ -236,7 +237,10 @@ const WORDS = {
     md_l_fix_copy: "Copy the fix request", md_l_fix_how: "Paste it into the chat that wrote those ideas, then paste its corrected answer into that prompt's box above.",
     md_l_no_ideas: "That answer has no idea records ([D1-P1|S] ...): paste the chat's whole answer.",
     md_l_none: "Every file has its ideas already.", md_l_newideas: "Paste corrected ideas",
-    md_l_count: "Lesson prep takes 2 to 4 files.",
+    md_l_count: "Lesson prep takes 2 to 7 files.",
+    md_warn_split: "4 files or more make a long podcast that is harder to follow. Consider splitting the files into two podcasts.",
+    md_warn_quota: "More than 5 files make a long podcast, and its audio takes many requests. On Gemini's free plan (about 10 audio requests a day) it may take more than a day to finish.",
+    md_warn_go: "Add the files anyway?",
     md_s_s2: "Write the summary", md_s_s3: "Check the summary", md_s_paste_answer: "Paste the AI's whole answer (the summary) here",
     md_s_saved: (n, title) => `Summary saved: ${n} words${title ? ` · “${title}”` : ""}.`, md_s_show: "Show the summary", md_s_hide: "Hide the summary",
     md_s_imp_ready: "Your summary passed the check: it's ready to read below.",
@@ -253,7 +257,7 @@ const WORDS = {
     md_s_places: "Each paragraph ends with where it came from in the source. A scan's page is the PDF's page, which can differ from the number printed on it.",
     md_s_nosections: "That answer has no [B0], [B1]... sections: paste the chat's whole answer.", md_speech: "for listening only",
     // Find in sources (beta, design-find-mode.md)
-    md_find: "Find in sources", md_find_sub: "Ask one question of 1-4 files: every paragraph is read for it, by meaning, not by keyword. You get the key points, each with where it came from.",
+    md_find: "Find in sources", md_find_sub: "Ask one question of 1-7 files: every paragraph is read for it, by meaning, not by keyword. You get the key points, each with where it came from.",
     md_pill_find: "Findings", md_f_beta: "Find in sources is in the beta: to use it, pick Beta in Settings -> Version and updates -> Updates from.", md_f_s1: "Your question and files", md_f_s2: "Find it", md_f_s3: "Check the findings",
     md_f_question: "What should Podcaster find?", md_f_question_ph: "For example: what do these say about loneliness in men?",
     md_f_question_sub: "Ask about meaning, not words: “loneliness in men” also finds widowers, fathers and masculine norms. One question per search.",
@@ -278,8 +282,8 @@ const WORDS = {
   },
   he: {
     nav_home: "פודקאסטים", nav_settings: "הגדרות", save: "שמירה", cancel: "ביטול", job_log: "פרטים", back: "חזרה", next: "הבא", skip: "דילוג",
-    home_title: "הפודקאסטים שלך", home_sub: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור או לסיכום לקריאה.",
-    home_sub_beta: "1-4 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור, לסיכום לקריאה, או לכל מה שהם אומרים על שאלה אחת.",
+    home_title: "הפודקאסטים שלך", home_sub: "1-7 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור או לסיכום לקריאה.",
+    home_sub_beta: "1-7 קבצים של שיעור הופכים לפודקאסט בדוק, להכנה לשיעור, לסיכום לקריאה, או לכל מה שהם אומרים על שאלה אחת.",
     no_works: "עוד אין פודקאסטים. מתחילים עם קובץ למעלה.",
     pill_text: "טקסט", pill_script: "תסריט", pill_ready: "נבדק", pill_audio: "שמע",
     s1: "הכנסת הטקסט", s2: "כתיבת התסריט", s3: "שיפור התסריט", s4: "שמע",
@@ -476,13 +480,14 @@ const WORDS = {
       "Reading the lesson files": "קריאת קבצי השיעור", "Checking the ideas": "בדיקת הרעיונות", "Checking the summary": "בדיקת הסיכום",
       "Reading the files": "קריאת הקבצים", "Checking the findings": "בדיקת הממצאים" },
     // the modes (beta)
-    md_drop: "גררו לכאן 1 עד 4 קבצים (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "בחירת קבצים", md_max4: "עד 4 קבצים: נוספו 4 הראשונים.",
-    md_new_title: "מה Podcaster יכין?", md_files: "הקבצים שלך", md_add: "＋ הוספת קובץ", md_remove: "הסרה",
-    md_files_note: "עד 4 קבצים, מאותם סוגים כמו תמיד (‎.pdf, .docx, .pptx, .txt‎).",
+    md_drop: "גררו לכאן 1 עד 7 קבצים (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "בחירת קבצים", md_max: "עד 7 קבצים: נוספו הראשונים.",
+    md_new_title: "מה Podcaster יכין?", md_files: "הקבצים שלך", md_add: "＋ הוספת קבצים", md_remove: "הסרה",
+    md_drop_more: (n, max) => `גררו לכאן עוד קבצים (נוספו ${n} מתוך ${max} לכל היותר)`,
+    md_files_note: "עד 7 קבצים, מאותם סוגים כמו תמיד (‎.pdf, .docx, .pptx, .txt‎).",
     md_single: "פודקאסט מקובץ אחד", md_single_sub: "שני מנחים משוחחים על קובץ אחד: הפודקאסט הרגיל.",
-    md_lesson: "הכנה לשיעור", md_lesson_sub: "פודקאסט אחד מ-2 עד 4 קבצים לשיעור אחד: כל רעיון מכל קובץ, ומה שמחבר ביניהם.",
+    md_lesson: "הכנה לשיעור", md_lesson_sub: "פודקאסט אחד מ-2 עד 7 קבצים לשיעור אחד: כל רעיון מכל קובץ, ומה שמחבר ביניהם.",
     md_summary: "סיכום", md_summary_sub: "סיכום כתוב וקצר של קובץ אחד, לקריאה: הרעיונות המרכזיים, ולצד כל אחד מאיפה הוא לקוח.",
-    md_suggested: "מומלץ", md_beta: "בטא", md_lesson_why: "הכנה לשיעור צריכה 2 עד 4 קבצים: הוסיפו עוד קובץ כדי להשתמש בה.",
+    md_suggested: "מומלץ", md_beta: "בטא", md_lesson_why: "הכנה לשיעור צריכה 2 עד 7 קבצים: הוסיפו עוד קובץ כדי להשתמש בה.",
     md_single_why: "כשיש כמה קבצים, השתמשו בהכנה לשיעור: פודקאסט אחד מכולם.",
     md_summary_why: "סיכום נעשה מקובץ אחד: הסירו את האחרים כדי להשתמש בו.",
     md_kind_new: "עוד לא נבחר סוג", md_pill_summary: "סיכום", md_pill_ready: "מוכן",
@@ -503,7 +508,10 @@ const WORDS = {
     md_l_fix_copy: "העתקת בקשת התיקון", md_l_fix_how: "הדביקו אותה בצ'אט שכתב את הרעיונות האלה, ואז הדביקו את התשובה המתוקנת שלו בתיבה של אותו פרומפט למעלה.",
     md_l_no_ideas: "אין בתשובה הזו רשומות רעיונות (‎[D1-P1|S] ...‎): הדביקו את כל תשובת הצ'אט.",
     md_l_none: "לכל הקבצים כבר יש רעיונות.", md_l_newideas: "הדבקת רעיונות מתוקנים",
-    md_l_count: "הכנה לשיעור מקבלת 2 עד 4 קבצים.",
+    md_l_count: "הכנה לשיעור מקבלת 2 עד 7 קבצים.",
+    md_warn_split: "4 קבצים ומעלה יוצרים פודקאסט ארוך שקשה יותר לעקוב אחריו. כדאי לשקול לפצל את הקבצים לשני פודקאסטים.",
+    md_warn_quota: "יותר מ-5 קבצים יוצרים פודקאסט ארוך, והשמע שלו דורש הרבה בקשות. במסלול החינמי של Gemini (בערך 10 בקשות שמע ביום) ייתכן שיידרש יותר מיום אחד כדי לסיים אותו.",
+    md_warn_go: "להוסיף את הקבצים בכל זאת?",
     md_s_s2: "כתיבת הסיכום", md_s_s3: "בדיקת הסיכום", md_s_paste_answer: "הדביקו כאן את כל תשובת הבינה המלאכותית (הסיכום)",
     md_s_saved: (n, title) => `הסיכום נשמר: ${n} מילים${title ? ` · „${title}”` : ""}.`, md_s_show: "הצגת הסיכום", md_s_hide: "הסתרת הסיכום",
     md_s_imp_ready: "הסיכום עבר את הבדיקה: הוא מוכן לקריאה למטה.",
@@ -519,7 +527,7 @@ const WORDS = {
     md_s_done_title: "הסיכום שלך", md_s_copy: "העתקת הסיכום", md_s_save: "שמירה כקובץ", md_s_another: "עוד אחד מהמאמר הזה",
     md_s_places: "כל פסקה מסתיימת במקום שממנו היא לקוחה במקור. בסריקה, העמוד הוא העמוד בקובץ ה-PDF, שיכול להיות שונה מהמספר המודפס עליו.",
     md_s_nosections: "אין בתשובה הזו קטעי ‎[B0], [B1]...‎: הדביקו את כל תשובת הצ'אט.", md_speech: "רלוונטי רק להאזנה",
-    md_find: "חיפוש במקורות", md_find_sub: "שאלה אחת על 1 עד 4 קבצים: כל פסקה נקראת בשבילה, לפי המשמעות ולא לפי מילות מפתח. מקבלים את הנקודות המרכזיות, ולצד כל אחת מאיפה היא לקוחה.",
+    md_find: "חיפוש במקורות", md_find_sub: "שאלה אחת על 1 עד 7 קבצים: כל פסקה נקראת בשבילה, לפי המשמעות ולא לפי מילות מפתח. מקבלים את הנקודות המרכזיות, ולצד כל אחת מאיפה היא לקוחה.",
     md_pill_find: "ממצאים", md_f_beta: "חיפוש במקורות נמצא בבטא: כדי להשתמש בו, בהגדרות -> גרסה ועדכונים -> עדכונים מ־ בחרו בטא.", md_f_s1: "השאלה והקבצים", md_f_s2: "החיפוש", md_f_s3: "בדיקת הממצאים",
     md_f_question: "מה Podcaster צריך למצוא?", md_f_question_ph: "למשל: מה כתוב כאן על בדידות אצל גברים?",
     md_f_question_sub: "שאלו על משמעות, לא על מילים: „בדידות אצל גברים” מוצאת גם אלמנים, אבות ונורמות של גבריות. שאלה אחת בכל חיפוש.",
@@ -544,8 +552,8 @@ const WORDS = {
   },
   ar: {
     nav_home: "البودكاست", nav_settings: "الإعدادات", save: "حفظ", cancel: "إلغاء", job_log: "التفاصيل", back: "رجوع", next: "التالي", skip: "تخطٍّ",
-    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة.",
-    home_sub_beta: "حوّل من ملف واحد إلى 4 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة، أو كل ما تقوله عن سؤال واحد.",
+    home_title: "حلقات البودكاست الخاصة بك", home_sub: "حوّل من ملف واحد إلى 7 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة.",
+    home_sub_beta: "حوّل من ملف واحد إلى 7 ملفات درس إلى بودكاست مُدقَّق، أو تحضير للدرس، أو ملخّص للقراءة، أو كل ما تقوله عن سؤال واحد.",
     no_works: "لا توجد حلقات بعد. ابدأ بملف من الأعلى.",
     pill_text: "النص", pill_script: "النص الحواري", pill_ready: "مُدقَّق", pill_audio: "الصوت",
     s1: "إدخال النص", s2: "كتابة النص الحواري", s3: "تحسين النص الحواري", s4: "الصوت",
@@ -742,13 +750,14 @@ const WORDS = {
       "Reading the lesson files": "قراءة ملفات الدرس", "Checking the ideas": "تدقيق الأفكار", "Checking the summary": "تدقيق الملخّص",
       "Reading the files": "قراءة الملفات", "Checking the findings": "تدقيق النتائج" },
     // the modes (beta)
-    md_drop: "اسحب إلى هنا من ملف واحد إلى 4 ملفات (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "اختيار ملفات", md_max4: "حتى 4 ملفات: أُضيفت الملفات الأربعة الأولى.",
-    md_new_title: "ماذا يُعِدّ Podcaster؟", md_files: "ملفاتك", md_add: "＋ إضافة ملف", md_remove: "إزالة",
-    md_files_note: "حتى 4 ملفات، من الأنواع نفسها كالمعتاد (‎.pdf, .docx, .pptx, .txt‎).",
+    md_drop: "اسحب إلى هنا من ملف واحد إلى 7 ملفات (‎.pdf, .docx, .pptx, .txt‎)", md_choose: "اختيار ملفات", md_max: "حتى 7 ملفات: أُضيفت الملفات الأولى.",
+    md_new_title: "ماذا يُعِدّ Podcaster؟", md_files: "ملفاتك", md_add: "＋ إضافة ملفات", md_remove: "إزالة",
+    md_drop_more: (n, max) => `اسحب إلى هنا ملفات أخرى (أُضيف ${n} من ${max} كحدّ أقصى)`,
+    md_files_note: "حتى 7 ملفات، من الأنواع نفسها كالمعتاد (‎.pdf, .docx, .pptx, .txt‎).",
     md_single: "بودكاست من ملف واحد", md_single_sub: "مقدّمان يتحاوران حول ملف واحد: البودكاست المعتاد.",
-    md_lesson: "التحضير للدرس", md_lesson_sub: "بودكاست واحد من 2 إلى 4 ملفات لدرس واحد: كل فكرة من كل ملف، وما يربط بينها.",
+    md_lesson: "التحضير للدرس", md_lesson_sub: "بودكاست واحد من 2 إلى 7 ملفات لدرس واحد: كل فكرة من كل ملف، وما يربط بينها.",
     md_summary: "ملخّص", md_summary_sub: "ملخّص مكتوب وقصير لملف واحد، للقراءة: أفكاره الرئيسية، ومع كل منها موضعها في المصدر.",
-    md_suggested: "مُقترَح", md_beta: "تجريبي", md_lesson_why: "التحضير للدرس يحتاج إلى 2 إلى 4 ملفات: أضف ملفًا آخر لاستخدامه.",
+    md_suggested: "مُقترَح", md_beta: "تجريبي", md_lesson_why: "التحضير للدرس يحتاج إلى 2 إلى 7 ملفات: أضف ملفًا آخر لاستخدامه.",
     md_single_why: "مع عدة ملفات، استخدم التحضير للدرس: بودكاست واحد منها كلها.",
     md_summary_why: "الملخّص يُعَدّ من ملف واحد: أزل الملفات الأخرى لاستخدامه.",
     md_kind_new: "لم يُختَر النوع بعد", md_pill_summary: "الملخّص", md_pill_ready: "جاهز",
@@ -769,7 +778,10 @@ const WORDS = {
     md_l_fix_copy: "نسخ طلب الإصلاح", md_l_fix_how: "الصقه في المحادثة التي كتبت تلك الأفكار، ثم الصق إجابتها المصحّحة في خانة ذلك الموجِّه أعلاه.",
     md_l_no_ideas: "لا توجد في هذه الإجابة سجلات أفكار (‎[D1-P1|S] ...‎): الصق إجابة المحادثة كاملة.",
     md_l_none: "لكل الملفات أفكارها بالفعل.", md_l_newideas: "لصق أفكار مصحّحة",
-    md_l_count: "التحضير للدرس يأخذ من 2 إلى 4 ملفات.",
+    md_l_count: "التحضير للدرس يأخذ من 2 إلى 7 ملفات.",
+    md_warn_split: "4 ملفات أو أكثر تصنع بودكاستًا طويلًا يصعب تتبّعه. فكّر في تقسيم الملفات إلى بودكاستين.",
+    md_warn_quota: "أكثر من 5 ملفات تصنع بودكاستًا طويلًا، ويحتاج صوته إلى طلبات كثيرة. في الخطة المجانية من Gemini (نحو 10 طلبات صوت يوميًا) قد يستغرق إنهاؤه أكثر من يوم.",
+    md_warn_go: "هل تريد إضافة الملفات على أي حال؟",
     md_s_s2: "كتابة الملخّص", md_s_s3: "تدقيق الملخّص", md_s_paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة (الملخّص)",
     md_s_saved: (n, title) => `تم حفظ الملخّص: ${n} كلمة${title ? ` · «${title}»` : ""}.`, md_s_show: "عرض الملخّص", md_s_hide: "إخفاء الملخّص",
     md_s_imp_ready: "اجتاز ملخّصك التدقيق: إنه جاهز للقراءة أدناه.",
@@ -785,7 +797,7 @@ const WORDS = {
     md_s_done_title: "ملخّصك", md_s_copy: "نسخ الملخّص", md_s_save: "حفظ كملف", md_s_another: "إعداد آخر من هذا المقال",
     md_s_places: "تنتهي كل فقرة بموضعها في المصدر. في الملف الممسوح ضوئيًا، الصفحة هي صفحة ملف PDF، وقد تختلف عن الرقم المطبوع عليها.",
     md_s_nosections: "لا توجد في هذه الإجابة أقسام ‎[B0], [B1]...‎: الصق إجابة المحادثة كاملة.", md_speech: "يخصّ الاستماع فقط",
-    md_find: "البحث في المصادر", md_find_sub: "سؤال واحد عن 1 إلى 4 ملفات: تُقرأ كل فقرة من أجله، بحسب المعنى لا الكلمات المفتاحية. تحصل على النقاط الرئيسية، ومع كل منها موضعها في المصدر.",
+    md_find: "البحث في المصادر", md_find_sub: "سؤال واحد عن 1 إلى 7 ملفات: تُقرأ كل فقرة من أجله، بحسب المعنى لا الكلمات المفتاحية. تحصل على النقاط الرئيسية، ومع كل منها موضعها في المصدر.",
     md_pill_find: "النتائج", md_f_beta: "البحث في المصادر في النسخة التجريبية: لاستخدامه اختر في الإعدادات -> الإصدار والتحديثات -> التحديثات من: تجريبي.", md_f_s1: "سؤالك والملفات", md_f_s2: "البحث", md_f_s3: "تدقيق النتائج",
     md_f_question: "ماذا يجب أن يجد Podcaster؟", md_f_question_ph: "مثلًا: ماذا تقول هذه الملفات عن الوحدة لدى الرجال؟",
     md_f_question_sub: "اسأل عن المعنى لا عن الكلمات: «الوحدة لدى الرجال» تجد أيضًا الأرامل والآباء ومعايير الرجولة. سؤال واحد في كل بحث.",
@@ -1250,18 +1262,28 @@ function renderHome(v) {
   if (sb) sb.oninput = () => { F.q = sb.value; clearTimeout(S.searchTimer);
     S.searchTimer = setTimeout(async () => { F.hits = F.q.trim() ? (await api(`/api/search?q=${encodeURIComponent(F.q.trim())}`)).names : null;
       render(); const s2 = $("#search"); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 300); };
-  const drop = $("#drop");
+  wireDrop($("#drop"), $("#file"), (files) => uploadMany(files));
+}
+// A box to drop files on (or click to choose them): the home page's, and a new podcast's for adding more files
+function wireDrop(drop, input, onFiles) {
+  if (!drop) return;
   ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && uploadMany(ev.dataTransfer.files));
-  $("#file").onchange = (ev) => ev.target.files[0] && uploadMany(ev.target.files);
+  drop.addEventListener("drop", (ev) => ev.dataTransfer.files[0] && onFiles(ev.dataTransfer.files));
+  input.onchange = (ev) => ev.target.files[0] && onFiles(ev.target.files);
 }
-// the modes (beta): 1-4 files make one new podcast (the first file starts it, the others join it); the mode is picked after.
-// HAVE: the files the podcast WORK already has (adding to it from its page).
+// the modes: 1-7 files make one new podcast (the first file starts it, the others join it); the mode is picked after.
+// HAVE: the files the podcast WORK already has (adding to it from its page). Before the files go up, a warning when they
+// make the 4th file (consider splitting) and when they pass 5 (the audio's requests on Gemini's free plan); one question.
+const MAX_FILES = 7;
 async function uploadMany(list, work = null, have = 0) {
   let files = [...list];
-  if (files.length > 4 - have) { toast(t("md_max4"), true); files = files.slice(0, Math.max(0, 4 - have)); }
+  if (files.length > MAX_FILES - have) { toast(t("md_max"), true); files = files.slice(0, Math.max(0, MAX_FILES - have)); }
   if (!files.length) return;
+  const total = have + files.length, warn = [];
+  if (have < 4 && total >= 4) warn.push(t("md_warn_split"));
+  if (have <= 5 && total > 5) warn.push(t("md_warn_quota"));
+  if (warn.length && !confirm([...warn, t("md_warn_go")].join("\n\n"))) return;
   let d = null;
   try {
     for (const f of files) {
@@ -1538,7 +1560,7 @@ async function renderWork(v, name) {
 }
 
 // ------------------------------------------------------------------ the modes (beta, design-ui.md section 11)
-// A new podcast: its 1-4 files, then the tiles; on beta a fourth, Find in sources (1-4 files, so always open; marked Beta). One file: Single file podcast or Summary (Lesson prep grey: it needs 2-4).
+// A new podcast: its 1-7 files, then the tiles; on beta a fourth, Find in sources (1-7 files, so always open; marked Beta). One file: Single file podcast or Summary (Lesson prep grey: it needs 2-7).
 // Two or more: Lesson prep green (suggested); Single file podcast and Summary grey, each saying why when pointed at.
 function renderNew(v, d, name) {
   const W = encodeURIComponent(name), files = d.files || [], n = files.length, one = n === 1;
@@ -1550,7 +1572,9 @@ function renderNew(v, d, name) {
       <button data-go="home" type="button">${RTL.has(LANG) ? "→" : "←"} ${t("nav_home")}</button></div>
     <section class="panel"><h2>${t("md_files")}</h2>
       <ol class="filelist">${files.map((f) => `<li><bdi dir="auto">${esc(f)}</bdi>${n > 1 ? ` <button class="ghost small" type="button" data-unup="${esc(f)}">${t("md_remove")}</button>` : ""}</li>`).join("")}</ol>
-      ${n < 4 ? `<label class="fakebtn">${t("md_add")}<input type="file" id="addfile" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>` : ""}
+      ${n < MAX_FILES ? `<label class="drop small-drop" id="adddrop"><div>${t("md_drop_more", n, MAX_FILES)}</div>
+        <div style="margin-top:10px"><span class="fakebtn">${t("md_add")}</span></div>
+        <input type="file" id="addfile" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>` : ""}
       <p class="small muted">${t("md_files_note")}</p></section>
     <h2>${t("md_new_title")}</h2>
     <div class="tiles">${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("summary", one, false, one ? "" : t("md_summary_why"))}${S.beta ? tile("find", true, false, "", true) : ""}</div>`;
@@ -1561,7 +1585,7 @@ function renderNew(v, d, name) {
   document.querySelectorAll("[data-unup]").forEach((b) => (b.onclick = async () => {
     try { await api(`/api/work/${W}/unupload`, { file: b.dataset.unup }); render(); } catch (e) { fail(e); }
   }));
-  const add = $("#addfile"); if (add) add.onchange = (ev) => uploadMany(ev.target.files, name, n);
+  wireDrop($("#adddrop"), $("#addfile"), (list) => uploadMany(list, name, n));
   $("#delnew").onclick = async () => {
     if (!confirm(t("del_confirm", d.title || name))) return;
     try { await api(`/api/work/${W}/delete`, { what: "podcast" }); toast(t("del_done")); await refresh(); S.route = "home"; S.work = null; render(); }
@@ -1622,7 +1646,7 @@ function wireFind(d, name, W) {
   });
   on("findcopy", async () => { if (await copyText(d.find_text)) toast(t("copied")); });
 }
-// Lesson prep, step 1: the files (D1-D4 in the order added), the name the hosts use for each, a PDF's language, the course
+// Lesson prep, step 1: the files (D1-D7 in the order added), the name the hosts use for each, a PDF's language, the course
 // and the lesson; then "Read the files" (import-multi). Once read: the documents and their paragraphs.
 function lessonFiles(d, name, dis) {
   const L = d.lesson, info = d.files_info || [];
