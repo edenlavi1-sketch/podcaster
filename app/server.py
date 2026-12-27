@@ -90,12 +90,16 @@ class Job:
         if self.cancelled:
             self.code = self.code if self.code not in (None, 0) else -2
             self.lines.append("Cancelled.")
+        # Auto prompt: the answer is saved (and its check started) by App.job_ended once this job has ended; until then
+        # the job still shows as running, so the page doesn't see a gap between the two
+        self.handing_off = self.code == 0 and not self.cancelled and getattr(self, "after", None) is not None
         self.ended = time.time()
         if getattr(self, "on_end", None):
             try:
                 self.on_end(self)
             except Exception:   # a hook must never break a job
                 pass
+        self.handing_off = False
 
     def cancel(self) -> None:
         self.cancelled = True
@@ -111,7 +115,8 @@ class Job:
                     self.proc.kill()
 
     def state(self, since: int = 0) -> dict:
-        return {"id": self.id, "title": self.title, "running": self.ended is None, "code": self.code,
+        return {"id": self.id, "title": self.title, "running": self.ended is None or getattr(self, "handing_off", False),
+                "code": self.code,
                 "where": getattr(self, "where", {}),
                 "cancelled": self.cancelled, "lines": self.lines[since:], "next": len(self.lines),
                 "seconds": round((self.ended or time.time()) - self.started), "eta": audio_eta_left(self)}
@@ -166,10 +171,13 @@ class App:
             return ("reuse_from", {"source": d["same_as"]["name"]}) if d["same_as"] else ("import", {"repair": True})
         if not d["has_prompt"]:
             return ("prompt", {})
+        auto = bool(m.get("auto")) and bool(store.keys())   # Auto prompt: set when the podcast was started (design-embedded-ai.md)
         if not d["has_dialogue"]:
-            return None
+            return ("auto", {"what": "script"}) if auto else None
         if not d["check"]:
             return ("check", {})
+        if auto and d["check"]["errors"] and not m.get("anyway") and (m.get("rounds") or 0) < ROUND_LIMIT:
+            return ("auto", {"what": "improve"})   # the same conversation fixes what the check found, as a user would ask
         if ((d["check"]["errors"] or d["check"].get("short")) and not m.get("anyway")) or d["final"] or not store.keys():
             return None
         pair = term_pair(w)
@@ -232,6 +240,12 @@ class App:
         w = self.output() / w_name
         if not w.is_dir():
             return
+        if getattr(job, "handing_off", False) and not self.stopping:   # Auto prompt: Gemini's answer, saved as a pasted one
+            try:
+                job.after(job)
+            except (ValueError, LookupError, RuntimeError) as e:
+                job.lines.append(AUTO_SAVE_ERRORS.get(str(e), f"Gemini's answer could not be saved ({e})."))
+                job.code = 1
         if job.title == "Making the audio":
             timing_add([int(m.group(1)) for ln in job.lines if (m := REQ_DONE.match(ln))])
         if job.title == "Making the audio" and not self.stopping:   # ended here, not cut off by closing the app
@@ -298,9 +312,10 @@ class App:
 
     # ---- jobs
     def start(self, title: str, cmd: list[str], cwd: Path, then=None, extra: list | None = None,
-              background: bool = False) -> Job:
+              background: bool = False, after=None) -> Job:
         """One tool job at a time (self.current). A background job (the extra tools' download) has its own slot, so the
-        user can go on, and the tools run, while it downloads."""
+        user can go on, and the tools run, while it downloads. AFTER(job): run once the job has ended well, when another
+        job may start (Auto prompt saves the answer and starts its check there; job_ended)."""
         with self.lock:
             slot = self.download if background else self.current
             if slot and slot.ended is None:
@@ -309,6 +324,8 @@ class App:
             job.where, self.next_where = self.next_where, {}
             job.on_end = self.job_ended
             job.on_line = self.job_line
+            if after:
+                job.after = after
             for c in extra or []:   # a command, or (command, then)
                 job.chain(*c) if isinstance(c, tuple) else job.chain(c)
             self.jobs[job.id] = job
@@ -2177,12 +2194,12 @@ def send_report(report: str, source: str = "", images: list[str] | None = None) 
 
 
 RUNNABLE = {"import", "reuse_from", "fixes", "prompt", "save", "check", "audio", "lesson_read", "ideas_check", "find_read",
-            "find_ask", "lesson_depth", "lesson_roles"}
+            "find_ask", "lesson_depth", "lesson_roles", "auto"}
 # a Lesson prep podcast's steps on the page: 1 the files, 6 the roles (shown second), 5 the ideas (third), 2 the script,
 # 3 improve, 4 the audio
 STEP_OF = {"import": 1, "reuse_from": 1, "fixes": 1, "prompt": 2, "save": 3, "check": 3, "audio": 4, "lesson_read": 1,
            "ideas_check": 5, "find_read": 1, "find_ask": 1, "lesson_depth": 5,
-           "lesson_roles": 6}
+           "lesson_roles": 6, "auto": 2}
 
 
 def tools(name: str, *args) -> list[str]:
@@ -2232,6 +2249,8 @@ def _run_action(app: "App", w: Path, action: str, b: dict) -> "Job":
         if kind in ("summary", "find") and job.code == 0 and not crashed and not check["errors"]:
             summary_finish(app, w)   # nothing must be fixed: the summary (the findings) is ready to read, and copied out
     record_check.always = True   # the check exits 1 when it finds errors: record them anyway
+    if action == "auto":   # Auto prompt: Gemini writes what a chat would (design-embedded-ai.md)
+        return auto_prompt(app, w, b, s["podcast_lang"], kind)
     if action == "lesson_read":
         return lesson_read(app, w, b, s["podcast_lang"])
     if action == "ideas_check":
@@ -2644,6 +2663,72 @@ def merge_records(old: str, new: str) -> str:
         return new
     old_recs.update(new_recs)
     return head + "".join(old_recs[r] for r in order)
+
+
+# ---------------------------------------------------------------- Auto prompt (design-embedded-ai.md)
+# The prompt goes to Gemini with the user's own key (the one the audio uses), and the answer is saved as if pasted: the
+# same check, the same improvement rounds. One conversation per script (auto/script.json), so an improvement request
+# continues the conversation the script was written in; one per ideas prompt. Copy and paste stays for any other chat.
+AUTO_TITLE = "Writing with Gemini"
+AUTO_SAVE_ERRORS = {
+    "empty": "Gemini's answer was empty. Try Auto prompt again, or copy the prompt into a chat by hand.",
+    "same": "Gemini sent back the same text, unchanged. Try Auto prompt again, or fix it by hand.",
+    "nosections": "Gemini's answer isn't in the summary's format ([B1], [B2]... sections). Try Auto prompt again.",
+    "noverdicts": "Gemini's answer has no [VERDICTS] part. Try Auto prompt again.",
+    "noideas": "Gemini's answer has no ideas records in the expected format. Try Auto prompt again.",
+}
+
+
+def auto_prompt(app: "App", w: Path, b: dict, lang: str, kind: str) -> "Job":
+    """Start tools/ask_gemini.py on one prompt -> its job; the answer is saved once it ends (App.job_ended). B["what"]:
+    script (the first prompt: a new conversation), improve (the improvement request, in the script's conversation),
+    ideas (a lesson's ideas prompt: B["answer"], else the first without an answer; B["all"]: then the next, until all are in)."""
+    if not store.keys():
+        raise ValueError("nokey")
+    what = b.get("what") or "script"
+    folder = w / "auto"
+    folder.mkdir(exist_ok=True)
+    if what in ("script", "improve"):
+        def save(answer: str) -> None:
+            app.run_action(w, "save", {"text": answer})
+        chat = folder / "script.json"
+        if what == "script":
+            text, step = (full_prompt(w) if prompt_file(w).is_file() else ""), 2
+            if not text.strip():
+                raise ValueError("noprompt")
+            chat.unlink(missing_ok=True)   # a new script, a new conversation (as the copy-and-paste way asks)
+        else:
+            check = app.summary(w).get("check") or {}
+            if not check.get("items") or not app.dialogue_file(w).is_file():
+                raise ValueError("noimprove")
+            text, step = improvement_request(check, lang, kind if kind in ("lesson", "summary", "find") else "single"), 3
+            if not chat.is_file():   # the script came from a chat by hand: the conversation starts from its prompt and it
+                title = meta(w).get("title")
+                chat.write_text(json.dumps([{"role": "user", "text": full_prompt(w)},
+                                            {"role": "model", "text": (f"TITLE: {title}\n\n" if title else "")
+                                             + _read(app.dialogue_file(w))}], ensure_ascii=False), encoding="utf-8")
+    elif what == "ideas":
+        if kind != "lesson":
+            raise ValueError("notlesson")
+        want = b.get("answer")
+        p = next((x for x in lesson_info(w)["prompts"] if (x["answer"] == want if want else not x["saved"])), None)
+        if not p:
+            raise ValueError("answer")
+        text, step = _read(w / "dialogue" / p["file"]), 5
+        chat = folder / f"ideas_{Path(p['answer']).stem}.json"
+        chat.unlink(missing_ok=True)
+
+        def save(answer: str, p=p) -> None:
+            if ideas_save(app, w, {"answer": p["answer"], "text": answer}) is None and b.get("all"):
+                app.run_action(w, "auto", {"what": "ideas", "all": True})   # the next prompt without an answer
+    else:
+        raise ValueError("what")
+    pf, out = chat.with_suffix(".prompt.txt"), chat.with_suffix(".answer.txt")
+    pf.write_text(text, encoding="utf-8")
+    out.unlink(missing_ok=True)
+    app.next_where = {"step": step, "work": w.name}
+    return app.start(AUTO_TITLE, tools("ask_gemini.py", "--chat", chat, "--prompt-file", pf, "--out", out), w,
+                     after=lambda job: save(_read(out)))
 
 
 def ideas_save(app: "App", w: Path, b: dict):
@@ -3458,6 +3543,7 @@ def make_handler(app: App):
             else:
                 set_meta(w, source_sha256=h.hexdigest(), source_name=dest.name, files=[dest.name], kind="new",
                          mode="quick" if store.load()["quick_mode"] else "detailed",   # quick mode: once "single" is picked
+                         auto=store.load()["auto_prompt"],   # quick mode writes the script with Gemini (Auto prompt)
                          semester=semesters.for_new_podcast(app.output()))   # the semester the podcasts page shows
             return self.send(200, app.detail(w))
 

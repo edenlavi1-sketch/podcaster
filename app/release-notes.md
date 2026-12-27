@@ -4,6 +4,11 @@ This is a **beta**: new features arrive here first and may have rough edges. Bac
 Settings -> **Version and updates** -> **Updates from: Release**.
 
 - Everything in 1.2, on the beta update channel.
+- **Auto prompt (Gemini writes it for you):** an **Auto prompt** button next to Copy the prompt, in the script step, the
+  improvement step, quick mode and each Lesson prep ideas prompt. Podcaster sends the prompt to Gemini with your own key
+  (the one that makes the audio) and saves the answer: nothing to copy, save or paste. In quick mode (Settings -> **Auto
+  prompt**, on by default) a new podcast goes from the file to the MP3 by itself, sending the check's findings back too.
+  Copy and paste stays for any other chat. Not yet: the per-chat fix requests of a lesson's ideas.
 - **Up to 7 files** for a new podcast (Lesson prep and Find in sources). Before a 4th file Podcaster suggests splitting
   the files into two podcasts, and past 5 it warns that a long podcast's audio may take more than a day on Gemini's free
   plan.
