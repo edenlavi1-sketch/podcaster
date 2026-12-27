@@ -94,6 +94,7 @@ const WORDS = {
     show_steps: "Show every step", quick_on: "Turn on quick mode for this podcast",
     set_voice: "How the hosts think and talk", vs_author: "The author's voice (recommended)", vs_author_sub: "Direct, sorts the options, doubts every side including itself; calm and alive, never over-acted.", vs_plain: "Plain", vs_plain_sub: "Only the standard dialogue rules.", vs_note: "Kept for every podcast until you change it.",
     set_quick: "Quick mode for new podcasts: only what needs you is shown; reading, checking and the audio run by themselves (the long listening check is skipped).",
+    auto_btn: "Auto prompt", auto_info: "Podcaster sends the prompt to Gemini for you and saves the answer: nothing to copy, save or paste. It uses your Gemini key, the same one that makes the audio. On a paid key it is billed to the same account.", set_auto: "Auto prompt in quick mode: new podcasts are written by Gemini with your key, and the check's findings go back to it, up to 3 rounds. Off: you copy the prompt into a chat yourself.", auto_noprompt: "The prompt isn't ready yet.", auto_noimprove: "There is nothing to fix.",
     su_voice_sub: "Pick the two hosts' voices. A sample is made once per voice (one of today's free requests) and kept.",
     host_a: "Host A", host_b: "Host B", play_sample: "▶ Sample", make_sample: "▶ Make a sample (1 request)",
     more_voices: "More voices", fewer_voices: "Fewer voices", sample_making: "Making the sample…", voices_differ: "Pick two different voices.",
@@ -361,6 +362,7 @@ const WORDS = {
     show_steps: "הצגת כל השלבים", quick_on: "מצב מהיר לפודקאסט הזה",
     set_voice: "איך המנחים חושבים ומדברים", vs_author: "הקול של המפתח (מומלץ)", vs_author_sub: "ישיר, ממיין את האפשרויות, מטיל ספק בכל צד וגם בעצמו; רגוע וחי, בלי משחק מוגזם.", vs_plain: "פשוט", vs_plain_sub: "רק כללי הדיאלוג הרגילים.", vs_note: "נשמר לכל הפודקאסטים עד שמשנים.",
     set_quick: "מצב מהיר לפודקאסטים חדשים: מוצג רק מה שצריך אותך; הקריאה, הבדיקה והשמע רצים לבד (בדיקת ההאזנה הארוכה מדולגת).",
+    auto_btn: "פרומפט אוטומטי", auto_info: "Podcaster שולח את הפרומפט ל-Gemini בשבילך ושומר את התשובה: אין מה להעתיק, לשמור או להדביק. הוא משתמש במפתח ה-Gemini שלך, אותו מפתח שמפיק את השמע. במפתח בתשלום, החיוב הוא באותו חשבון.", set_auto: "פרומפט אוטומטי במצב מהיר: פודקאסטים חדשים נכתבים ב-Gemini עם המפתח שלך, וממצאי הבדיקה נשלחים אליו בחזרה, עד 3 סבבים. כבוי: מעתיקים את הפרומפט לצ'אט בעצמך.", auto_noprompt: "הפרומפט עוד לא מוכן.", auto_noimprove: "אין מה לתקן.",
     su_voice_sub: "בוחרים את הקולות של שני המנחים. דוגמה נוצרת פעם אחת לכל קול (בקשה אחת מהבקשות החינמיות של היום) ונשמרת.",
     host_a: "מנחה A", host_b: "מנחה B", play_sample: "▶ דוגמה", make_sample: "▶ יצירת דוגמה (בקשה אחת)",
     more_voices: "עוד קולות", fewer_voices: "פחות קולות", sample_making: "יוצרים את הדוגמה…", voices_differ: "בוחרים שני קולות שונים.",
@@ -475,7 +477,7 @@ const WORDS = {
     coffee: "☕ קנו לי קפה", coffee_sub: "Podcaster חינמי. אם הוא עוזר לך, אפשר להודות ליוצר בקפה.",
     jobs: { "Importing the text": "ייבוא הטקסט", "Fixing the text": "תיקון הטקסט", "Reading the Hebrew PDF (OCR)": "קריאת ה-PDF העברי (OCR)",
       "Reading the scan (OCR)": "קריאת הסריקה (OCR)", "Making the prompt": "הכנת הפרומפט", "Checking the script": "בדיקת התסריט",
-      "Making the audio": "הפקת השמע", "Self-check": "בדיקה עצמית", "Downloading the extra tools": "הורדת הכלים הנוספים",
+      "Making the audio": "הפקת השמע", "Writing with Gemini": "כתיבה עם Gemini", "Self-check": "בדיקה עצמית", "Downloading the extra tools": "הורדת הכלים הנוספים",
       "Looking for the extra tools on this PC": "חיפוש הכלים הנוספים במחשב",
       "Reading the lesson files": "קריאת קבצי השיעור", "Checking the ideas": "בדיקת הרעיונות", "Checking the summary": "בדיקת הסיכום",
       "Reading the files": "קריאת הקבצים", "Checking the findings": "בדיקת הממצאים" },
@@ -631,6 +633,7 @@ const WORDS = {
     show_steps: "عرض كل الخطوات", quick_on: "الوضع السريع لهذا البودكاست",
     set_voice: "كيف يفكّر المقدّمان ويتحدّثان", vs_author: "صوت المطوّر (موصى به)", vs_author_sub: "مباشر، يرتّب الخيارات، يشكّ في كل طرف وفي نفسه أيضًا؛ هادئ وحيّ، دون مبالغة في الأداء.", vs_plain: "بسيط", vs_plain_sub: "قواعد الحوار المعتادة فقط.", vs_note: "يُحفَظ لكل الحلقات حتى تغيّره.",
     set_quick: "الوضع السريع للحلقات الجديدة: يُعرض فقط ما يحتاج إليك؛ القراءة والتدقيق والصوت تعمل وحدها (ويُتخطّى فحص الاستماع الطويل).",
+    auto_btn: "موجِّه تلقائي", auto_info: "يرسل Podcaster الموجِّه إلى Gemini نيابةً عنك ويحفظ الإجابة: لا شيء لتنسخه أو تحفظه أو تلصقه. يستخدم مفتاح Gemini الخاص بك، المفتاح نفسه الذي يُنتج الصوت. مع مفتاح مدفوع، تُحتسب التكلفة على الحساب نفسه.", set_auto: "الموجِّه التلقائي في الوضع السريع: تُكتب الحلقات الجديدة بواسطة Gemini بمفتاحك، وتُرسل إليه ملاحظات التدقيق، حتى 3 جولات. عند الإيقاف: تنسخ الموجِّه إلى محادثة بنفسك.", auto_noprompt: "الموجِّه ليس جاهزًا بعد.", auto_noimprove: "لا شيء لإصلاحه.",
     su_voice_sub: "اختر صوتي المقدّمَين. تُصنع العيّنة مرة واحدة لكل صوت (طلب واحد من طلبات اليوم المجانية) وتُحفظ.",
     host_a: "المقدّم A", host_b: "المقدّم B", play_sample: "▶ عيّنة", make_sample: "▶ صنع عيّنة (طلب واحد)",
     more_voices: "أصوات أكثر", fewer_voices: "أصوات أقل", sample_making: "نصنع العيّنة…", voices_differ: "اختر صوتين مختلفين.",
@@ -745,7 +748,7 @@ const WORDS = {
     coffee: "☕ اشترِ لي قهوة", coffee_sub: "Podcaster مجاني. إن كان يساعدك، يمكنك شكر المؤلف بفنجان قهوة.",
     jobs: { "Importing the text": "استيراد النص", "Fixing the text": "تصحيح النص", "Reading the Hebrew PDF (OCR)": "قراءة ملف PDF العبري (تعرّف ضوئي)",
       "Reading the scan (OCR)": "قراءة المسح الضوئي (تعرّف ضوئي)", "Making the prompt": "إعداد الموجِّه", "Checking the script": "تدقيق النص الحواري",
-      "Making the audio": "إنتاج الصوت", "Self-check": "الفحص الذاتي", "Downloading the extra tools": "تنزيل الأدوات الإضافية",
+      "Making the audio": "إنتاج الصوت", "Writing with Gemini": "الكتابة مع Gemini", "Self-check": "الفحص الذاتي", "Downloading the extra tools": "تنزيل الأدوات الإضافية",
       "Looking for the extra tools on this PC": "البحث عن الأدوات الإضافية على هذا الحاسوب",
       "Reading the lesson files": "قراءة ملفات الدرس", "Checking the ideas": "تدقيق الأفكار", "Checking the summary": "تدقيق الملخّص",
       "Reading the files": "قراءة الملفات", "Checking the findings": "تدقيق النتائج" },
@@ -849,6 +852,10 @@ const turnCount = (text) => (text.match(/^\s*[AB]\s*:/gm) || []).length;
 // Over NO_PASTE characters Copy is off: every chat tried cut the pasted text there (Gemini, Claude, ChatGPT)
 const LONG_PROMPT = 30000, NO_PASTE = 32000;
 const noPaste = (d) => d.has_prompt && d.prompt_chars > NO_PASTE;
+// Auto prompt (design-embedded-ai.md): Gemini writes it with the user's own key (the audio's); the answer is saved by
+// itself. The (i) says whose key it uses. Copy and paste stays beside it for any other chat.
+const autoBtn = (id, dis, attrs = "") => `<span class="autowrap"><button class="big primary" ${id ? `id="${id}"` : ""} ${attrs} type="button" ${dis}>✦ ${t("auto_btn")}</button>`
+  + `<span class="autoinfo" tabindex="0" role="img" title="${esc(t("auto_info"))}" aria-label="${esc(t("auto_info"))}">ⓘ</span></span>`;
 const copyBtn = (d, id, big = true) => noPaste(d)
   ? `<button class="${big ? "big" : ""}" id="${id}" type="button" disabled title="${t("no_paste_btn")}">⧉ ${t("copy_big")}</button>`
   : `<button class="${big ? "big" : ""}" id="${id}" type="button" ${d.has_prompt ? "" : "disabled"}>⧉ ${t("copy_big")}</button>`;
@@ -1007,7 +1014,7 @@ async function run(path, body, done, where) {
     else if (e.data && e.data.error === "terms") { toast(t("terms_first"), true); render(); }
     else if (e.data && MODE_ERRORS[e.data.error]) toast(t(MODE_ERRORS[e.data.error]), true); else fail(e); }
 }
-const MODE_ERRORS = { beta: "md_f_beta", nosections: "md_s_nosections", noideas: "md_l_no_ideas", locked: "md_l_locked", count: "md_l_count",
+const MODE_ERRORS = { noprompt: "auto_noprompt", noimprove: "auto_noimprove", beta: "md_f_beta", nosections: "md_s_nosections", noideas: "md_l_no_ideas", locked: "md_l_locked", count: "md_l_count",
   noverdicts: "md_f_noverdicts", question: "md_f_question_err" };   // the modes
 const runningHere = (step) => JOB.id && JOB.step === step && JOB.work === S.work;
 const failedHere = (step) => S.failed && S.failed.step === step && (typeof step !== "number" || S.failed.work === S.work);
@@ -1362,7 +1369,7 @@ async function renderWork(v, name) {
   const saved = !d.has_dialogue ? "" : fnd ? t("md_f_saved", d.title) : summ ? t("md_s_saved", (d.summary_text.match(/\S+/g) || []).length, d.title)
     : t("script_saved", turnCount(d.dialogue), d.title);
   const b2 = (L || fnd ? !d.has_prompt : !d.has_text) || runningHere(2) ? "" : `
-    <div class="copyrow">${promptButtons(d, W, "copyprompt")}
+    <div class="copyrow">${d.has_prompt ? autoBtn("autoprompt", dis) : ""}${promptButtons(d, W, "copyprompt")}
       <span class="small muted">${t("copy_sub")} ${t("save_sub")}</span></div>${longNote(d)}
     <p class="small"><strong>${t("new_chat")}</strong></p>
     <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
@@ -1383,7 +1390,7 @@ async function renderWork(v, name) {
     else b3 = `<p class="headline">${T("imp_found", found)}</p>
       <p class="small ${check.errors ? "warn" : "muted"}">${check.errors ? T("imp_must", check.errors) : T("imp_optional")}</p>
       ${findingsHtml(check, T)}${loopNotes(d, T)}
-      <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${T("imp_how")}</span></div>
+      <div class="copyrow">${autoBtn("autoimprove", dis)}<button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${T("imp_how")}</span></div>
       <p class="note">${T("imp_same_chat")}</p>
       ${pasteBox("improved", T("imp_paste"), t("imp_save"))}`;
   }
@@ -1492,6 +1499,8 @@ async function renderWork(v, name) {
   on("openfolder", () => api("/api/open", { work: name }).catch(fail));
   on("openaudio", () => api("/api/open", { work: name }).catch(fail));
   on("newanswer", () => { S.open[name + ":answer"] = true; render(); });
+  on("autoprompt", () => run(`/api/work/${W}/auto`, { what: "script" }, null, { step: 2 }));
+  on("autoimprove", () => run(`/api/work/${W}/auto`, { what: "improve" }, null, { step: 3 }));
   on("copyprompt", async () => {
     try { const p = await api(`/api/work/${W}/prompt`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); }
   });
@@ -1672,7 +1681,7 @@ function lessonIdeas(d, name, W, dis) {
   const doc = (id) => (L.docs.find((x) => x.id === id) || {}).name || "";
   const box = (p, i) => `<div class="ideabox"><div class="row"><strong>${t("md_l_prompt_n", i + 1, n)}</strong>
       <span class="small muted" dir="auto">${p.doc ? `${p.doc} · ${esc(doc(p.doc))}` : t("md_l_all_docs")}</span>${p.saved ? `<span class="pill done">${t("md_l_saved")}</span>` : ""}</div>
-    <div class="copyrow"><button class="${p.saved ? "" : "big"}" type="button" data-icopy="${esc(p.file)}" ${p.chars > NO_PASTE ? `disabled title="${t("no_paste_btn")}"` : ""}>⧉ ${t("copy_big")}</button>
+    <div class="copyrow">${p.saved ? "" : autoBtn("", dis, `data-iauto="${esc(p.answer)}"`)}<button class="${p.saved ? "" : "big"}" type="button" data-icopy="${esc(p.file)}" ${p.chars > NO_PASTE ? `disabled title="${t("no_paste_btn")}"` : ""}>⧉ ${t("copy_big")}</button>
       <a class="fakebtn" href="/api/work/${W}/ideas_prompt.txt?file=${encodeURIComponent(p.file)}&t=${TOKEN}" download>⇩ ${t("save_prompt")}</a></div>
     ${p.chars > LONG_PROMPT ? `<p class="note">${t(p.chars > NO_PASTE ? "no_paste" : "long_prompt", p.chars.toLocaleString(LOCALE[LANG]))}</p>` : ""}
     ${showBoxes ? `<textarea class="script" rows="5" dir="auto" data-ians="${esc(p.answer)}" placeholder="${t("md_l_paste")}"></textarea>
@@ -1700,6 +1709,8 @@ function wireLesson(d, name, W) {
   on("ideasfix", async () => {
     try { const p = await api(`/api/work/${W}/improve?stage=ideas`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); }
   });
+  document.querySelectorAll("[data-iauto]").forEach((b) => (b.onclick = () =>   // this prompt, then any other without an answer
+    run(`/api/work/${W}/auto`, { what: "ideas", answer: b.dataset.iauto, all: true }, null, { step: 5 })));
   document.querySelectorAll("[data-icopy]").forEach((b) => (b.onclick = async () => {
     try { const p = await api(`/api/work/${W}/ideas_prompt?file=${encodeURIComponent(b.dataset.icopy)}`); if (await copyText(p.text)) toast(t("copied")); }
     catch (e) { fail(e); }
@@ -1949,7 +1960,7 @@ async function renderQuick(v, d, name) {
     stage = 1;
     if (d.has_prompt) body = `${d.review ? `<p class="small"><button class="linkish" type="button" data-go="review" data-work="${esc(name)}">${t("rv_open", d.review.doubts + d.review.flagged)}</button>
         <span class="muted">${t("rv_open_sub")}</span></p>` : ""}<p>${t("q_turn")}</p>
-      <div class="copyrow">${promptButtons(d, W, "qcopy")}</div>${longNote(d)}
+      <div class="copyrow">${autoBtn("qauto", JOB.id ? "disabled" : "")}${promptButtons(d, W, "qcopy")}</div>${longNote(d)}
       <p class="small"><strong>${t("new_chat")}</strong></p>
       <div class="chatlinks small">${t("chats")} <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></div>
@@ -1959,7 +1970,7 @@ async function renderQuick(v, d, name) {
     stage = 2; body = `<p>${t("q_checking")}</p>`;
   } else if (check.errors > 0 && !d.anyway) {
     stage = 2; body = `<p>${t("q_fix", check.errors)}</p>${findingsHtml(check)}${loopNotes(d)}<p class="note">${t("imp_same_chat")}</p>
-      <div class="copyrow"><button class="big" id="qfix" type="button">⧉ ${t("imp_copy")}</button></div>
+      <div class="copyrow">${autoBtn("qautofix", JOB.id ? "disabled" : "")}<button class="big" id="qfix" type="button">⧉ ${t("imp_copy")}</button></div>
       <textarea id="qanswer" class="script" rows="7" dir="${scriptDir()}" placeholder="${t("imp_paste")}"></textarea>
       <div class="row" style="margin-top:8px"><button class="primary big" id="qsave" type="button" ${JOB.id ? "disabled" : ""}>${t("imp_save")}</button></div>`;
   } else if (check.short && !d.anyway) {
@@ -1992,6 +2003,8 @@ async function renderQuick(v, d, name) {
   wireProblem(); wireLoop(W); wireTerms(d);
   if (!S.keys.length && stage === 3) wireKeyPanel(async () => { await api(`/api/work/${W}/retry`, {}).catch(() => null); render(); });
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  on("qauto", () => run(`/api/work/${W}/auto`, { what: "script" }, null, { step: 3 }));
+  on("qautofix", () => run(`/api/work/${W}/auto`, { what: "improve" }, null, { step: 3 }));
   on("qcopy", async () => { try { const p = await api(`/api/work/${W}/prompt`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); } });
   on("qfix", async () => { try { const p = await api(`/api/work/${W}/improve`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); } });
   on("qsave", () => { const text = $("#qanswer").value; if (!text.trim()) return toast(t("empty_answer"), true); run(`/api/work/${W}/save`, { text }, null, { step: 3 }); });
@@ -2303,7 +2316,9 @@ function renderSettings(v) {
         <option value="light">${t("theme_light")}</option><option value="dark">${t("theme_dark")}</option></select></div>
       ${countBox()}
       <label class="row small count"><input type="checkbox" id="quickdef" ${S.settings.quick_mode ? "checked" : ""}>
-        <span><strong>${t("q_name")}</strong><br><span class="muted">${t("set_quick")}</span></span></label></div>
+        <span><strong>${t("q_name")}</strong><br><span class="muted">${t("set_quick")}</span></span></label>
+      <label class="row small count"><input type="checkbox" id="autodef" ${S.settings.auto_prompt ? "checked" : ""}>
+        <span><strong>${t("auto_btn")}</strong><br><span class="muted">${t("set_auto")}</span></span></label></div>
     <div class="panel"><h2>${t("set_voice")}</h2>
       <label class="radio"><input type="radio" name="avoice" value="1" ${S.settings.author_voice ? "checked" : ""}>
         <span><strong>${t("vs_author")}</strong><br><span class="small muted">${t("vs_author_sub")}</span></span></label>
@@ -2335,6 +2350,7 @@ function renderSettings(v) {
   $("#uilang").value = s.ui_lang; $("#podlang").value = s.podcast_lang; $("#theme").value = s.theme || "system";
   wireCount();
   $("#quickdef").onchange = async (e) => { S.settings = await api("/api/settings", { quick_mode: e.target.checked }); toast(t("saved_settings")); };
+  $("#autodef").onchange = async (e) => { S.settings = await api("/api/settings", { auto_prompt: e.target.checked }); toast(t("saved_settings")); };
   document.querySelectorAll("input[name=avoice]").forEach((r) => (r.onchange = async () => {
     S.settings = await api("/api/settings", { author_voice: r.value === "1" }); toast(t("saved_settings")); }));
   $("#theme").onchange = async (e) => { S.settings = await api("/api/settings", { theme: e.target.value }); setTheme(S.settings.theme); };

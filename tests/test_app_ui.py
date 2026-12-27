@@ -1168,6 +1168,81 @@ class Api(unittest.TestCase):
         finally:
             store.save({"quick_mode": False})
 
+    def fake_gemini(self, *answers: str) -> list:
+        """server.tools() replaced for tools/ask_gemini.py only (the check and the rest run for real): the stand-in writes
+        the next of ANSWERS where the answer goes. -> the list of each call's arguments."""
+        seen, real, left = [], (server.tools, store.keys), list(answers)
+
+        def tools(name, *args):
+            if name != "ask_gemini.py":
+                return real[0](name, *args)
+            a = dict(zip(map(str, args[::2]), map(str, args[1::2])))
+            seen.append(a)
+            code = f"import pathlib; pathlib.Path({a['--out']!r}).write_text({left.pop(0)!r}, encoding='utf-8'); print('Answer saved')"
+            return [sys.executable, "-c", code]
+        server.tools = tools
+        store.keys = lambda: ["AIzaFAKE-test-key"]
+        self.addCleanup(lambda: (setattr(server, "tools", real[0]), setattr(store, "keys", real[1])))
+        return seen
+
+    def test_auto_prompt_writes_saves_checks_and_improves(self):
+        """Auto prompt (design-embedded-ai.md): Gemini gets the prompt with the user's key, and its answer is saved as a pasted
+        one (the title, the check); the improvement request continues the script's conversation, seeded from the prompt and
+        the script when the script came from a chat by hand. The same text sent back is a failure the page can show."""
+        name = self.lesson("auto.txt")
+        w, q = self.out / name, urllib.parse.quote(name)
+        self.wait(self.api(f"/api/work/{q}/import", {}))
+        with self.assertRaises(urllib.error.HTTPError) as e:   # no key: nothing is sent
+            self.api(f"/api/work/{q}/auto", {"what": "script"})
+        self.assertEqual(json.loads(e.exception.read())["error"], "nokey")
+        script = "TITLE: בדידות בקצרה\n[B0]\nA: שלום לכולם, היום נדבר על בדידות.\nB: נושא חשוב.\n"
+        better = "TITLE: בדידות בקצרה\n[B0]\nA: שלום לכולם, היום נדבר על בדידות ועל מה שעוזר.\nB: נושא חשוב מאוד.\n"
+        seen = self.fake_gemini(script, better, better)
+        job = self.api(f"/api/work/{q}/auto", {"what": "script"})
+        self.assertEqual(job["where"], {"step": 2, "work": name})
+        code, _ = self.wait(job)
+        self.assertEqual(code, 0)
+        self.wait_idle()
+        d = self.api(f"/api/work/{q}")
+        self.assertTrue(d["has_dialogue"])
+        self.assertEqual(d["title"], "בדידות בקצרה")
+        self.assertIsNotNone(d["check"])                                   # checked as a pasted answer is
+        self.assertEqual(Path(seen[0]["--prompt-file"]).read_text(encoding="utf-8"), self.api(f"/api/work/{q}/prompt")["text"])
+        self.assertFalse(Path(seen[0]["--chat"]).exists())                  # a new conversation (the stand-in writes none)
+        self.assertTrue(d["check"]["errors"] + d["check"]["warnings"] > 0)   # a 2-turn script: something to improve
+        code, _ = self.wait(self.api(f"/api/work/{q}/auto", {"what": "improve"}))
+        self.assertEqual(code, 0)
+        self.wait_idle()
+        chat = json.loads(Path(seen[1]["--chat"]).read_text(encoding="utf-8"))
+        self.assertEqual([m["role"] for m in chat], ["user", "model"])     # seeded: the prompt, then the script as it was
+        self.assertTrue(chat[1]["text"].startswith("TITLE: בדידות בקצרה\n\n[B0]"))
+        self.assertIn("send back the WHOLE corrected script", Path(seen[1]["--prompt-file"]).read_text(encoding="utf-8"))
+        self.assertIn("ועל מה שעוזר", (w / "dialogue" / "dialogue_he.txt").read_text(encoding="utf-8"))
+        self.assertEqual(self.api(f"/api/work/{q}")["rounds"], 1)
+        code, lines = self.wait(self.api(f"/api/work/{q}/auto", {"what": "improve"}))   # the same script again
+        self.assertEqual(code, 1)
+        self.assertIn(server.AUTO_SAVE_ERRORS["same"], lines)
+
+    def test_auto_prompt_in_quick_mode_only_for_podcasts_started_with_it(self):
+        """Quick mode sends the prompt by itself when the podcast was started with Auto prompt on (Settings) and a key is
+        set; a podcast started before (no mark) still waits for the user, so no old podcast spends requests by surprise."""
+        name = self.lesson("quick auto.txt")
+        w = self.out / name
+        self.wait(self.api(f"/api/work/{urllib.parse.quote(name)}/import", {}))
+        self.assertIs(server.meta(w).get("auto"), True)                   # Settings' default: on, marked at the upload
+        server.set_meta(w, mode="quick", auto=None)                         # as a podcast started before Auto prompt
+        real = store.keys
+        store.keys = lambda: ["AIzaFAKE-test-key"]
+        self.addCleanup(lambda: setattr(store, "keys", real))
+        self.assertIsNone(self.app.quick_next(w))                          # started without the mark
+        server.set_meta(w, auto=True)
+        self.assertEqual(self.app.quick_next(w), ("auto", {"what": "script"}))
+        store.keys = lambda: []
+        self.assertIsNone(self.app.quick_next(w))                          # no key: the user's turn, as before
+        self.assertTrue(store.DEFAULTS["auto_prompt"])
+        self.assertIs(store.save({"auto_prompt": 0})["auto_prompt"], False)
+        store.save({"auto_prompt": True})
+
     def test_daily_limit_waits_then_resumes(self):
         msg = ("Gemini's daily request limit is used up on the key (resets in 2h3m4s). Every finished request is cached: "
                "run the same command again after the reset")
