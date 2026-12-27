@@ -1,4 +1,4 @@
-"""Podcaster app entry point (started by Podcaster.exe; design-ui.md section 2).
+"""Podcaster app entry point (started by Podcaster.exe; on a Mac by app/launchers/Podcaster.command; design-ui.md section 2).
 
     python app/main.py                 start the app: the local server (app/server.py) and the UI in the default browser
         [--port N] [--no-open]         (phase 2 puts the UI in its own window)
@@ -39,7 +39,7 @@ except Exception as e:
 import sys, ssl
 out["python"] = sys.version.split()[0] + " " + sys.executable
 n = len(ssl.create_default_context().get_ca_certs())
-out["https certificates (Windows store)"] = str(n) if n else "MISSING: none loaded"
+out["https certificates"] = str(n) if n else "MISSING: none loaded"
 print(json.dumps(out))
 """
 
@@ -105,7 +105,9 @@ def plan(env: dict | None = None) -> list[dict]:
             if need is None or (env.get(need) and env.get("AUDIOCPP_CLI"))]
 
 
-# A short English sentence from Windows' own speech voice (System.Speech, part of Windows): something to transcribe.
+VOICE_TEXT = "Welcome to the podcast. Today we talk about loneliness."
+# A short English sentence from Windows' own speech voice (System.Speech, part of Windows), or on a Mac from `say` (part of
+# macOS): something to transcribe.
 VOICE_PS = ("Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
             "$s.Rate = -1; $s.SetOutputToWaveFile('{wav}'); $s.Speak('Welcome to the podcast. Today we talk about loneliness.'); "
             "$s.Dispose()")
@@ -149,10 +151,10 @@ def doctor() -> tuple[bool, list[str]]:
     except (ValueError, IndexError):
         info = {}
     check("python", bool(info.get("python")), info.get("python") or out[-300:] or f"exit {code}")
-    pkgs = {k: v for k, v in info.items() if k not in ("python", "ffmpeg exe", "https certificates (Windows store)")}
+    pkgs = {k: v for k, v in info.items() if k not in ("python", "ffmpeg exe", "https certificates")}
     missing = [k for k, v in pkgs.items() if str(v).startswith("MISSING")]
     check("packages", bool(pkgs) and not missing, "; ".join(f"{k} {v}" for k, v in pkgs.items()) or "none found")
-    certs = str(info.get("https certificates (Windows store)", "MISSING"))
+    certs = str(info.get("https certificates", "MISSING"))
     check("https", not certs.startswith("MISSING"), f"{certs} certificates")
     net = appenv.internet()
     check("internet", net["ok"], f"{net['why'] or 'reached'} in {net['ms']} ms; "
@@ -193,8 +195,11 @@ def doctor() -> tuple[bool, list[str]]:
         keys = {p["key"] for p in plan(env)}
         if "voice" in keys:   # the extra tools: a test sentence, then each installed model must hear it
             wav = t / "voice.wav"
-            ps = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
-            code, out = run([str(ps), "-NoProfile", "-Command", VOICE_PS.format(wav=wav)], env)
+            if sys.platform == "darwin":
+                code, out = run(["/usr/bin/say", "-r", "160", "-o", str(wav), "--data-format=LEI16@22050", VOICE_TEXT], env)
+            else:
+                ps = Path(os.environ.get("WINDIR", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+                code, out = run([str(ps), "-NoProfile", "-Command", VOICE_PS.format(wav=wav)], env)
             check("voice", wav.is_file() and wav.stat().st_size > 10000,
                   f"{wav.stat().st_size // 1000} KB of speech" if wav.is_file() else out[-300:])
             cli = env["AUDIOCPP_CLI"]
@@ -242,7 +247,10 @@ def main(argv: list[str]) -> int:
             logs = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "Podcaster" / "logs"
             logs.mkdir(parents=True, exist_ok=True)
             (logs / "doctor.txt").write_text(text, encoding="utf-8")
-            os.startfile(logs / "doctor.txt")   # noqa: S606 (Windows only, by design)
+            if sys.platform == "win32":
+                os.startfile(logs / "doctor.txt")   # noqa: S606 (Windows only)
+            else:
+                subprocess.run(["/usr/bin/open" if sys.platform == "darwin" else "xdg-open", str(logs / "doctor.txt")])
         return 0 if ok else 1
     import argparse
     import server
