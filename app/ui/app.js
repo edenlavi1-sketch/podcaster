@@ -49,7 +49,7 @@ const WORDS = {
     open_folder: "Open folder",
     copy_big: "Copy the prompt", copy_sub: "Then paste it into a new AI chat and send it.", new_chat: "Start a new chat for each podcast: paste the prompt, or attach the saved file, as the first message of a new conversation, so nothing from an earlier chat mixes in. Then send the improvement requests in that same conversation.", save_prompt: "Save as a file", save_sub: "Or save it and attach the file in a new chat.", long_prompt: (n) => `This prompt is long (${n} characters): pasting can cut it short. Save it as a file and attach the file in the chat instead.`, no_paste: (n) => `This prompt is too long to paste (${n} characters; chats cut pasted text at 32,000). Save it as a file and attach the file in the chat.`, no_paste_btn: "Too long to paste: save it as a file",
     copied: "Copied. Paste it into the chat (Ctrl+V) and send.", chats: "Open a chat:",
-    paste_answer: "Paste the AI's whole answer here", save_answer: "Save and check",
+    paste_answer: "Paste the AI's whole answer here (written in several replies? paste them all, in order)", save_answer: "Save and check",
     script_saved: (n, title) => `Script saved: ${n} turns${title ? ` · “${title}”` : ""}.`, new_answer: "Paste a new answer instead",
     empty_answer: "Paste the AI's answer first.",
     imp_ready: "Your script is ready: it passed every check.",
@@ -61,7 +61,7 @@ const WORDS = {
     stuck_sub: "By now the chat should have fixed these, so the problem is most likely in Podcaster's check, not in your script or the chat. Please send a report: it holds only the check's findings (no names, quotes or text from the article). Then you can make the podcast as it is.",
     imp_found: (n) => `We found ${n} way${n === 1 ? "" : "s"} to make your script better.`,
     imp_must: (m) => `${m} of them must be fixed before the audio.`, imp_optional: "All of them are optional: you can make the audio now.",
-    imp_copy: "Copy the improvement request", imp_how: "Paste it into the same conversation as the first prompt, then paste the improved script below.", imp_same_chat: "Important: send this request in the same chat conversation where you sent the first prompt (pasted, or attached as a file), not in a new chat. Only that conversation has the article and the rules the script was written from.",
+    imp_copy: "Copy the improvement request", imp_how: "Paste it into the same conversation as the first prompt, then paste the improved script below.", imp_same_chat: "Important: send this request in the same chat conversation where you sent the first prompt (pasted, or attached as a file), not in a new chat. Only that conversation has the article and the rules the script was written from.", imp_lost: "Lost that chat? Start a new one: attach both files below (the prompt and the script as it is now), then paste the request in the same message.", save_script: "Save the script",
     imp_paste: "Paste the improved script here", imp_save: "Save and check again", imp_waiting: "The script is checked as soon as you save it.",
     check_again: "Check again",
     nokey: "Add a Gemini key first: it makes the voices.", add_key: "Add a key",
@@ -158,7 +158,7 @@ const WORDS = {
     key_guide: ["Open Google AI Studio and sign in with your Google account.", "Press “Create API key” (pick the project offered, or create one).",
       "Press “Copy” next to the new key, come back here and paste it below."],
     key_video: "Watch how (1 min)", key_open: "Open Google AI Studio", key_paste: "Paste your key here", key_add: "Test and save", key_use: (u, l, p) => `${u} of ${l} requests used today (${p}%)`, key_use_full: "today's requests are used up (100%)", key_use_over: (u, l) => `${u} requests today (over the free ${l}: a paid key?)`, key_use_note: "Counted by Podcaster on this PC: requests made with the same key elsewhere aren't seen. The count starts again at midnight California time, when Google resets the limit.", key_add_more: "Test and save (additional key)", key_next: "Your key is saved. Press Next to go on; a second key is optional.",
-    key_ok: "Your key works and is saved on this PC only (Windows Credential Manager).",
+    key_ok: "Your key works and is saved on this PC only (Windows Credential Manager).", key_dup: "This key is already saved: nothing was added. A second key must be a different one (from another Google account or project).",
     key_bad: { invalid: "That key doesn't work: copy it again, whole.", region: "Gemini isn't available in your country for this key.",
       offline: "No internet connection.", other: "The key couldn't be tested" },
     key_second: "A second key adds requests only if it comes from another Google project.", remove: "Remove",
@@ -234,10 +234,30 @@ const WORDS = {
     md_l_new_chat: "Paste each prompt as the first message of a new chat. The prompt for the script comes once the ideas are checked.",
     md_l_check: "Check the ideas", md_l_ok: "The ideas passed the check. The prompt for the script is ready in the next step.",
     md_l_found: (n) => `The check found ${n} thing${n === 1 ? "" : "s"} to fix in the ideas.`,
-    md_l_fix_copy: "Copy the fix request", md_l_fix_how: "Paste it into the chat that wrote those ideas, then paste its corrected answer into that prompt's box above.",
+    md_l_fix_copy: "Copy the fix request", md_l_fix_this: (k) => `Copy this chat's fix request (${k})`, md_l_fix_how_this: "Paste it into the chat that answered this prompt, then paste its answer (only the corrected records is fine) into this box.", md_l_fix_each: "Each prompt with findings has its own fix request in its box above: send each to the chat that answered that prompt.", md_l_fix_how: "Paste it into the chat that wrote those ideas, then paste its corrected answer into that prompt's box above.",
     md_l_no_ideas: "That answer has no idea records ([D1-P1|S] ...): paste the chat's whole answer.",
     md_l_none: "Every file has its ideas already.", md_l_newideas: "Paste corrected ideas",
     md_l_count: "Lesson prep takes 2 to 7 files.",
+    md_r_title: "Leading and supporting", md_r_go: "Make the ideas prompt", md_r_change: "Change the roles",
+    md_r_all_sup: "Every file is Supporting: each one gets equal time.",
+    md_l_roles_intro: "First the leading file, then each source in its own new chat, one at a time. Each source's prompt brings the leading file's subjects, so the chat knows what to look for.",
+    md_l_lead_prompt: "The leading file", md_l_src_prompt: "Source",
+    md_l_focus: (ids) => `The leading file names this source in ${ids}: the chat starts there.`,
+    md_l_focus_none: "The leading file doesn't name this source: the chat reads it for the leading file's subjects.",
+    md_l_next: "Next:", md_l_after_lead: "after the leading file's ideas are checked",
+    md_r_role: "Role", md_r_sup: "Supporting", md_r_lead: "Leading",
+    md_r_note: "All files start as Supporting: Podcaster then talks about each one equally (good for several articles on one subject). If one file is the one you want to understand (a work, the class presentation, the class summary), set it to Leading: the podcast is built around it, and the other files come in where they matter to it.",
+    md_r_kind: "What are the leading files?", md_r_k_work: "A work to study in depth", md_r_k_presentation: "Class presentation",
+    md_r_k_summary: "Class summary", md_r_k_other: "Other",
+    md_r_depth: "Parts of the supporting files that the leading files don't touch:",
+    md_r_d_none: "Not at all", md_r_d_mention: "A mention", md_r_d_short: "Short", md_r_d_full: "Fully",
+    md_r_always: "Where a supporting file contradicts a leading one, or is cited for something it says differently, the podcast always talks about it. The aim is to learn critically, not to grade.",
+    md_r_reask: "Changing the roles asks the chat for the ideas again.",
+    md_r_report: "How the supporting files relate to the leading ones",
+    md_r_counts: (u, c, x, p, n) => `used ${u} · contradicts ${c} · cited differently ${x} · partly ${p} · unrelated ${n} (paragraphs)`,
+    md_r_unrel: "Unrelated:", md_r_v_CONTRA: "Contradicts", md_r_v_CITED: "Cited differently",
+    md_r_depth_now: "How far the script goes into the unrelated parts:", md_r_apply: "Apply",
+    md_r_all_related: "Every paragraph relates to the leading files.",
     md_warn_split: "4 files or more make a long podcast that is harder to follow. Consider splitting the files into two podcasts.",
     md_warn_quota: "More than 5 files make a long podcast, and its audio takes many requests. On Gemini's free plan (about 10 audio requests a day) it may take more than a day to finish.",
     md_warn_go: "Add the files anyway?",
@@ -316,7 +336,7 @@ const WORDS = {
     open_folder: "פתיחת התיקייה",
     copy_big: "העתקת הפרומפט", copy_sub: "אחר כך מדביקים אותו בצ'אט חדש ושולחים.", new_chat: "פותחים צ'אט חדש לכל פודקאסט: מדביקים את הפרומפט, או מצרפים את הקובץ השמור, כהודעה הראשונה בשיחה חדשה, כדי ששום דבר משיחה קודמת לא יתערבב. את בקשות השיפור שולחים אחר כך באותה שיחה.", save_prompt: "שמירה כקובץ", save_sub: "או שומרים אותו ומצרפים את הקובץ בצ'אט חדש.", long_prompt: (n) => `הפרומפט ארוך (${n} תווים): הדבקה עלולה לקטוע אותו. עדיף לשמור אותו כקובץ ולצרף את הקובץ בצ'אט.`, no_paste: (n) => `הפרומפט ארוך מדי להדבקה (${n} תווים; צ'אטים קוטעים טקסט מודבק אחרי 32,000). שומרים אותו כקובץ ומצרפים את הקובץ בצ'אט.`, no_paste_btn: "ארוך מדי להדבקה: שמרו כקובץ",
     copied: "הועתק. מדביקים בצ'אט (Ctrl+V) ושולחים.", chats: "פתיחת צ'אט:",
-    paste_answer: "כאן מדביקים את כל התשובה של ה-AI", save_answer: "שמירה ובדיקה",
+    paste_answer: "כאן מדביקים את כל התשובה של ה-AI (נכתבה בכמה תשובות? מדביקים את כולן, לפי הסדר)", save_answer: "שמירה ובדיקה",
     script_saved: (n, title) => `התסריט נשמר: ${n} תורות${title ? ` · „${title}”` : ""}.`, new_answer: "הדבקת תשובה חדשה במקומו",
     empty_answer: "קודם מדביקים את התשובה של ה-AI.",
     imp_ready: "התסריט מוכן: הוא עבר את כל הבדיקות.",
@@ -328,7 +348,7 @@ const WORDS = {
     stuck_sub: "עד עכשיו הצ'אט היה אמור לתקן את זה, אז כנראה הבעיה בבדיקה של Podcaster, לא בתסריט שלך או בצ'אט. נשמח לדיווח: יש בו רק את ממצאי הבדיקה (בלי שמות, ציטוטים או טקסט מהמאמר). אחר כך אפשר להפיק את הפודקאסט כמו שהוא.",
     imp_found: (n) => (n === 1 ? "מצאנו דרך אחת לשפר את התסריט." : `מצאנו ${n} דרכים לשפר את התסריט.`),
     imp_must: (m) => `${m} מהן חייבות תיקון לפני השמע.`, imp_optional: "כולן רשות: אפשר להפיק את השמע כבר עכשיו.",
-    imp_copy: "העתקת בקשת השיפור", imp_how: "מדביקים אותה באותה שיחה שאליה נשלח הפרומפט הראשון, ואת התסריט המשופר מדביקים למטה.", imp_same_chat: "חשוב: שולחים את הבקשה הזו באותה שיחה בצ'אט שאליה נשלח הפרומפט הראשון (הודבק או צורף כקובץ), לא בצ'אט חדש. רק בשיחה ההיא יש את המאמר ואת הכללים שלפיהם נכתב התסריט.",
+    imp_copy: "העתקת בקשת השיפור", imp_how: "מדביקים אותה באותה שיחה שאליה נשלח הפרומפט הראשון, ואת התסריט המשופר מדביקים למטה.", imp_same_chat: "חשוב: שולחים את הבקשה הזו באותה שיחה בצ'אט שאליה נשלח הפרומפט הראשון (הודבק או צורף כקובץ), לא בצ'אט חדש. רק בשיחה ההיא יש את המאמר ואת הכללים שלפיהם נכתב התסריט.", imp_lost: "השיחה ההיא אבדה? פותחים צ'אט חדש, מצרפים את שני הקבצים שלמטה (הפרומפט והתסריט כפי שהוא עכשיו), ומדביקים את הבקשה באותה הודעה.", save_script: "שמירת התסריט",
     imp_paste: "כאן מדביקים את התסריט המשופר", imp_save: "שמירה ובדיקה חוזרת", imp_waiting: "התסריט נבדק מיד כשהוא נשמר.",
     check_again: "בדיקה חוזרת",
     nokey: "קודם מוסיפים מפתח Gemini: הוא מייצר את הקולות.", add_key: "הוספת מפתח",
@@ -424,7 +444,7 @@ const WORDS = {
     key_guide: ["פותחים את Google AI Studio ונכנסים עם חשבון Google.", "לוחצים \"Create API key\" (בוחרים את הפרויקט המוצע, או יוצרים אחד).",
       "לוחצים \"Copy\" ליד המפתח החדש, חוזרים לכאן ומדביקים למטה."],
     key_video: "סרטון קצר: איך עושים את זה", key_open: "פתיחת Google AI Studio", key_paste: "כאן מדביקים את המפתח", key_add: "בדיקה ושמירה", key_use: (u, l, p) => `נוצלו היום ${u} מתוך ${l} בקשות (${p}%)`, key_use_full: "הבקשות של היום נוצלו (100%)", key_use_over: (u, l) => `${u} בקשות היום (יותר מ-${l} החינמיות: מפתח בתשלום?)`, key_use_note: "נספר על ידי Podcaster במחשב הזה: בקשות שנשלחו עם אותו מפתח ממקום אחר לא נספרות. הספירה מתחילה מחדש בחצות לפי שעון קליפורניה, כש-Google מאפס את המכסה.", key_add_more: "בדיקה ושמירה (מפתח נוסף)", key_next: "המפתח נשמר. לחצו על \"הבא\" כדי להמשיך; מפתח שני הוא רשות.",
-    key_ok: "המפתח עובד ונשמר רק במחשב הזה (מנהל האישורים של Windows).",
+    key_ok: "המפתח עובד ונשמר רק במחשב הזה (מנהל האישורים של Windows).", key_dup: "המפתח הזה כבר שמור, ולכן לא נוסף דבר. מפתח נוסף צריך להיות מפתח אחר (מחשבון Google או מפרויקט אחר).",
     key_bad: { invalid: "המפתח הזה לא עובד: מעתיקים אותו שוב, בשלמותו.", region: "Gemini לא זמין במדינה שלך עם המפתח הזה.",
       offline: "אין חיבור לאינטרנט.", other: "לא הצלחנו לבדוק את המפתח" },
     key_second: "מפתח שני מוסיף בקשות רק אם הוא מפרויקט Google אחר.", remove: "הסרה",
@@ -505,10 +525,30 @@ const WORDS = {
     md_l_new_chat: "הדביקו כל פרומפט כהודעה הראשונה של צ'אט חדש. הפרומפט לתסריט מגיע אחרי שהרעיונות נבדקו.",
     md_l_check: "בדיקת הרעיונות", md_l_ok: "הרעיונות עברו את הבדיקה. הפרומפט לתסריט מוכן בשלב הבא.",
     md_l_found: (n) => (n === 1 ? "הבדיקה מצאה דבר אחד לתקן ברעיונות." : `הבדיקה מצאה ${n} דברים לתקן ברעיונות.`),
-    md_l_fix_copy: "העתקת בקשת התיקון", md_l_fix_how: "הדביקו אותה בצ'אט שכתב את הרעיונות האלה, ואז הדביקו את התשובה המתוקנת שלו בתיבה של אותו פרומפט למעלה.",
+    md_l_fix_copy: "העתקת בקשת התיקון", md_l_fix_this: (k) => `העתקת בקשת התיקון לצ'אט הזה (${k})`, md_l_fix_how_this: "הדביקו אותה בצ'אט שענה על הפרומפט הזה, ואז הדביקו את התשובה שלו (מספיקות הרשומות שתוקנו) בתיבה הזו.", md_l_fix_each: "לכל פרומפט עם ממצאים יש בקשת תיקון משלו בתיבה שלו למעלה: שלחו כל אחת לצ'אט שענה על אותו פרומפט.", md_l_fix_how: "הדביקו אותה בצ'אט שכתב את הרעיונות האלה, ואז הדביקו את התשובה המתוקנת שלו בתיבה של אותו פרומפט למעלה.",
     md_l_no_ideas: "אין בתשובה הזו רשומות רעיונות (‎[D1-P1|S] ...‎): הדביקו את כל תשובת הצ'אט.",
     md_l_none: "לכל הקבצים כבר יש רעיונות.", md_l_newideas: "הדבקת רעיונות מתוקנים",
     md_l_count: "הכנה לשיעור מקבלת 2 עד 7 קבצים.",
+    md_r_title: "קבצים מובילים ותומכים", md_r_go: "הכנת פרומפט הרעיונות", md_r_change: "שינוי התפקידים",
+    md_r_all_sup: "כל הקבצים תומכים: כל אחד מקבל זמן שווה.",
+    md_l_roles_intro: "קודם הקובץ המוביל, ואז כל מקור בצ'אט חדש משלו, אחד אחרי השני. הפרומפט של כל מקור מביא איתו את הנושאים של הקובץ המוביל, כך שהצ'אט יודע מה לחפש.",
+    md_l_lead_prompt: "הקובץ המוביל", md_l_src_prompt: "מקור",
+    md_l_focus: (ids) => `הקובץ המוביל מזכיר את המקור הזה ב-${ids}: הצ'אט מתחיל משם.`,
+    md_l_focus_none: "הקובץ המוביל לא מזכיר את המקור הזה בשמו: הצ'אט קורא אותו לפי הנושאים של הקובץ המוביל.",
+    md_l_next: "הבא:", md_l_after_lead: "אחרי שהרעיונות של הקובץ המוביל נבדקו",
+    md_r_role: "תפקיד", md_r_sup: "תומך", md_r_lead: "מוביל",
+    md_r_note: "כל הקבצים מתחילים כתומכים: Podcaster מדבר על כל אחד מהם במידה שווה (טוב לכמה מאמרים על נושא אחד). אם יש קובץ שאותו רוצים להבין (עבודה, מצגת השיעור, סיכום השיעור), סמנו אותו כמוביל: הפודקאסט נבנה סביבו, ושאר הקבצים נכנסים במקומות שבהם הם חשובים לו.",
+    md_r_kind: "מה הם הקבצים המובילים?", md_r_k_work: "עבודה ללמוד לעומק", md_r_k_presentation: "מצגת השיעור",
+    md_r_k_summary: "סיכום השיעור", md_r_k_other: "אחר",
+    md_r_depth: "חלקים בקבצים התומכים שהקבצים המובילים לא נוגעים בהם:",
+    md_r_d_none: "בכלל לא", md_r_d_mention: "אזכור", md_r_d_short: "בקצרה", md_r_d_full: "במלואם",
+    md_r_always: "כשקובץ תומך סותר קובץ מוביל, או מצוטט על משהו שהוא אומר אחרת, הפודקאסט תמיד מדבר על זה. המטרה היא ללמוד באופן ביקורתי, לא לתת ציון.",
+    md_r_reask: "שינוי התפקידים יבקש מהצ'אט את הרעיונות מחדש.",
+    md_r_report: "איך הקבצים התומכים קשורים לקבצים המובילים",
+    md_r_counts: (u, c, x, p, n) => `בשימוש ${u} · סותר ${c} · מצוטט אחרת ${x} · חלקית ${p} · לא קשור ${n} (פסקאות)`,
+    md_r_unrel: "לא קשור:", md_r_v_CONTRA: "סותר", md_r_v_CITED: "מצוטט אחרת",
+    md_r_depth_now: "עד כמה התסריט נכנס לחלקים שלא קשורים:", md_r_apply: "החלה",
+    md_r_all_related: "כל הפסקאות קשורות לקבצים המובילים.",
     md_warn_split: "4 קבצים ומעלה יוצרים פודקאסט ארוך שקשה יותר לעקוב אחריו. כדאי לשקול לפצל את הקבצים לשני פודקאסטים.",
     md_warn_quota: "יותר מ-5 קבצים יוצרים פודקאסט ארוך, והשמע שלו דורש הרבה בקשות. במסלול החינמי של Gemini (בערך 10 בקשות שמע ביום) ייתכן שיידרש יותר מיום אחד כדי לסיים אותו.",
     md_warn_go: "להוסיף את הקבצים בכל זאת?",
@@ -586,7 +626,7 @@ const WORDS = {
     open_folder: "فتح المجلد",
     copy_big: "نسخ الموجِّه", copy_sub: "ثم الصقه في محادثة جديدة مع الذكاء الاصطناعي وأرسله.", new_chat: "ابدأ محادثة جديدة لكل بودكاست: الصق الموجِّه، أو أرفق الملف المحفوظ، كأول رسالة في محادثة جديدة، كي لا يختلط به شيء من محادثة سابقة. ثم أرسل طلبات التحسين في المحادثة نفسها.", save_prompt: "حفظ كملف", save_sub: "أو احفظه وأرفق الملف في محادثة جديدة.", long_prompt: (n) => `الموجِّه طويل (${n} حرفًا): قد يقطعه اللصق. الأفضل حفظه كملف وإرفاق الملف في المحادثة.`, no_paste: (n) => `الموجِّه أطول من أن يُلصق (${n} حرفًا؛ المحادثات تقطع النص الملصق عند 32,000). احفظه كملف وأرفق الملف في المحادثة.`, no_paste_btn: "أطول من أن يُلصق: احفظه كملف",
     copied: "تم النسخ. الصقه في المحادثة (Ctrl+V) وأرسله.", chats: "فتح محادثة:",
-    paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة", save_answer: "حفظ وتدقيق",
+    paste_answer: "الصق هنا إجابة الذكاء الاصطناعي كاملة (كُتبت في عدة ردود؟ الصقها كلها بالترتيب)", save_answer: "حفظ وتدقيق",
     script_saved: (n, title) => `تم حفظ النص الحواري: ${n} مداخلة${title ? ` · «${title}»` : ""}.`, new_answer: "لصق إجابة جديدة بدلًا منه",
     empty_answer: "الصق إجابة الذكاء الاصطناعي أولًا.",
     imp_ready: "النص الحواري جاهز: اجتاز كل الفحوص.",
@@ -598,7 +638,7 @@ const WORDS = {
     stuck_sub: "كان ينبغي أن تصلح المحادثة هذا حتى الآن، فالمشكلة على الأرجح في تدقيق Podcaster، لا في نصك أو في المحادثة. نرجو إرسال بلاغ: فيه نتائج التدقيق فقط (بلا أسماء أو اقتباسات أو نص من المقال). بعدها يمكنك إنتاج البودكاست كما هو.",
     imp_found: (n) => (n === 1 ? "وجدنا طريقة واحدة لتحسين النص الحواري." : `وجدنا ${n} طرق لتحسين النص الحواري.`),
     imp_must: (m) => `${m} منها يجب إصلاحها قبل الصوت.`, imp_optional: "كلها اختيارية: يمكنك إنتاج الصوت الآن.",
-    imp_copy: "نسخ طلب التحسين", imp_how: "الصقه في المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق النص المحسَّن في الأسفل.", imp_same_chat: "مهم: أرسل هذا الطلب في محادثة الدردشة نفسها التي أرسلت فيها الموجِّه الأول (ملصقًا أو مرفقًا كملف)، لا في محادثة جديدة. تلك المحادثة وحدها فيها المقال والقواعد التي كُتب النص وفقها.",
+    imp_copy: "نسخ طلب التحسين", imp_how: "الصقه في المحادثة نفسها التي أرسلت فيها الموجِّه الأول، ثم الصق النص المحسَّن في الأسفل.", imp_same_chat: "مهم: أرسل هذا الطلب في محادثة الدردشة نفسها التي أرسلت فيها الموجِّه الأول (ملصقًا أو مرفقًا كملف)، لا في محادثة جديدة. تلك المحادثة وحدها فيها المقال والقواعد التي كُتب النص وفقها.", imp_lost: "فقدت تلك المحادثة؟ افتح محادثة جديدة، وأرفق الملفين أدناه (الموجِّه والنص كما هو الآن)، ثم الصق الطلب في الرسالة نفسها.", save_script: "حفظ النص",
     imp_paste: "الصق النص المحسَّن هنا", imp_save: "حفظ وتدقيق من جديد", imp_waiting: "يُدقَّق النص فور حفظه.",
     check_again: "تدقيق من جديد",
     nokey: "أضف مفتاح Gemini أولًا: فهو الذي يصنع الأصوات.", add_key: "إضافة مفتاح",
@@ -694,7 +734,7 @@ const WORDS = {
     key_guide: ["افتح Google AI Studio وسجّل الدخول بحساب Google.", "اضغط \"Create API key\" (اختر المشروع المقترح، أو أنشئ واحدًا).",
       "اضغط \"Copy\" بجانب المفتاح الجديد، ثم عُد إلى هنا والصقه في الأسفل."],
     key_video: "شاهد كيف (دقيقة واحدة)", key_open: "فتح Google AI Studio", key_paste: "الصق مفتاحك هنا", key_add: "اختبار وحفظ", key_use: (u, l, p) => `استُخدم اليوم ${u} من ${l} طلبات (${p}%)`, key_use_full: "استُنفدت طلبات اليوم (100%)", key_use_over: (u, l) => `${u} طلبًا اليوم (أكثر من ${l} المجانية: مفتاح مدفوع؟)`, key_use_note: "يحسبها Podcaster على هذا الحاسوب: الطلبات المرسلة بالمفتاح نفسه من مكان آخر لا تُحسب. يبدأ العدّ من جديد عند منتصف الليل بتوقيت كاليفورنيا، حين تعيد Google ضبط الحد.", key_add_more: "اختبار وحفظ (مفتاح إضافي)", key_next: "حُفظ مفتاحك. اضغط \"التالي\" للمتابعة؛ المفتاح الثاني اختياري.",
-    key_ok: "مفتاحك يعمل وقد حُفظ على هذا الحاسوب فقط (مدير بيانات الاعتماد في Windows).",
+    key_ok: "مفتاحك يعمل وقد حُفظ على هذا الحاسوب فقط (مدير بيانات الاعتماد في Windows).", key_dup: "هذا المفتاح محفوظ بالفعل، فلم يُضف شيء. يجب أن يكون المفتاح الإضافي مفتاحًا آخر (من حساب Google أو مشروع آخر).",
     key_bad: { invalid: "هذا المفتاح لا يعمل: انسخه من جديد، كاملًا.", region: "Gemini غير متاح في بلدك بهذا المفتاح.",
       offline: "لا يوجد اتصال بالإنترنت.", other: "تعذّر اختبار المفتاح" },
     key_second: "المفتاح الثاني يضيف طلبات فقط إذا كان من مشروع Google آخر.", remove: "إزالة",
@@ -775,10 +815,30 @@ const WORDS = {
     md_l_new_chat: "الصق كل موجِّه كأول رسالة في محادثة جديدة. يأتي موجِّه النص الحواري بعد تدقيق الأفكار.",
     md_l_check: "تدقيق الأفكار", md_l_ok: "اجتازت الأفكار التدقيق. موجِّه النص الحواري جاهز في الخطوة التالية.",
     md_l_found: (n) => (n === 1 ? "وجد التدقيق أمرًا واحدًا يجب إصلاحه في الأفكار." : `وجد التدقيق ${n} أمور يجب إصلاحها في الأفكار.`),
-    md_l_fix_copy: "نسخ طلب الإصلاح", md_l_fix_how: "الصقه في المحادثة التي كتبت تلك الأفكار، ثم الصق إجابتها المصحّحة في خانة ذلك الموجِّه أعلاه.",
+    md_l_fix_copy: "نسخ طلب الإصلاح", md_l_fix_this: (k) => `نسخ طلب الإصلاح لهذه المحادثة (${k})`, md_l_fix_how_this: "الصقه في المحادثة التي أجابت عن هذا الموجِّه، ثم الصق إجابتها (تكفي السجلات المصحّحة) في هذه الخانة.", md_l_fix_each: "لكل موجِّه فيه ملاحظات طلب إصلاح خاص به في خانته أعلاه: أرسل كل طلب إلى المحادثة التي أجابت عن ذلك الموجِّه.", md_l_fix_how: "الصقه في المحادثة التي كتبت تلك الأفكار، ثم الصق إجابتها المصحّحة في خانة ذلك الموجِّه أعلاه.",
     md_l_no_ideas: "لا توجد في هذه الإجابة سجلات أفكار (‎[D1-P1|S] ...‎): الصق إجابة المحادثة كاملة.",
     md_l_none: "لكل الملفات أفكارها بالفعل.", md_l_newideas: "لصق أفكار مصحّحة",
     md_l_count: "التحضير للدرس يأخذ من 2 إلى 7 ملفات.",
+    md_r_title: "الملفات الرئيسية والداعمة", md_r_go: "إعداد موجِّه الأفكار", md_r_change: "تغيير الأدوار",
+    md_r_all_sup: "كل الملفات داعمة: يحصل كل منها على وقت متساوٍ.",
+    md_l_roles_intro: "أولًا الملف الرئيسي، ثم كل مصدر في محادثة جديدة خاصة به، واحدًا تلو الآخر. يحمل موجِّه كل مصدر مواضيع الملف الرئيسي، فتعرف المحادثة ما الذي تبحث عنه.",
+    md_l_lead_prompt: "الملف الرئيسي", md_l_src_prompt: "مصدر",
+    md_l_focus: (ids) => `يذكر الملف الرئيسي هذا المصدر في ${ids}: تبدأ المحادثة من هناك.`,
+    md_l_focus_none: "لا يذكر الملف الرئيسي هذا المصدر باسمه: تقرؤه المحادثة بحسب مواضيع الملف الرئيسي.",
+    md_l_next: "التالي:", md_l_after_lead: "بعد تدقيق أفكار الملف الرئيسي",
+    md_r_role: "الدور", md_r_sup: "داعم", md_r_lead: "رئيسي",
+    md_r_note: "تبدأ كل الملفات داعمةً: يتحدث Podcaster عن كل ملف بالقدر نفسه (مناسب لعدة مقالات عن موضوع واحد). إن كان هناك ملف تريد فهمه (عمل، عرض الدرس، ملخّص الدرس)، فاجعله رئيسيًا: يُبنى البودكاست حوله، وتدخل الملفات الأخرى حيث تهمّه.",
+    md_r_kind: "ما الملفات الرئيسية؟", md_r_k_work: "عمل لدراسته بعمق", md_r_k_presentation: "عرض الدرس",
+    md_r_k_summary: "ملخّص الدرس", md_r_k_other: "غير ذلك",
+    md_r_depth: "أجزاء الملفات الداعمة التي لا تتناولها الملفات الرئيسية:",
+    md_r_d_none: "إطلاقًا", md_r_d_mention: "إشارة", md_r_d_short: "باختصار", md_r_d_full: "بالكامل",
+    md_r_always: "حين يناقض ملف داعم ملفًا رئيسيًا، أو يُستشهد به على شيء يقوله بشكل مختلف، يتحدث البودكاست عن ذلك دائمًا. الهدف هو التعلّم النقدي، لا التقييم.",
+    md_r_reask: "تغيير الأدوار يطلب الأفكار من المحادثة من جديد.",
+    md_r_report: "كيف ترتبط الملفات الداعمة بالملفات الرئيسية",
+    md_r_counts: (u, c, x, p, n) => `مستخدَم ${u} · يناقض ${c} · مستشهَد به بشكل مختلف ${x} · جزئيًا ${p} · غير مرتبط ${n} (فقرات)`,
+    md_r_unrel: "غير مرتبط:", md_r_v_CONTRA: "يناقض", md_r_v_CITED: "مستشهَد به بشكل مختلف",
+    md_r_depth_now: "إلى أي حد يتناول النص الحواري الأجزاء غير المرتبطة:", md_r_apply: "تطبيق",
+    md_r_all_related: "كل الفقرات مرتبطة بالملفات الرئيسية.",
     md_warn_split: "4 ملفات أو أكثر تصنع بودكاستًا طويلًا يصعب تتبّعه. فكّر في تقسيم الملفات إلى بودكاستين.",
     md_warn_quota: "أكثر من 5 ملفات تصنع بودكاستًا طويلًا، ويحتاج صوته إلى طلبات كثيرة. في الخطة المجانية من Gemini (نحو 10 طلبات صوت يوميًا) قد يستغرق إنهاؤه أكثر من يوم.",
     md_warn_go: "هل تريد إضافة الملفات على أي حال؟",
@@ -1315,7 +1375,8 @@ async function renderWork(v, name) {
   const ic = L && L.check, ideasOk = !!(L && L.ideas_done && ic && !ic.errors);
   const s1 = st(1, L ? L.read : fnd ? fnd.read && d.has_prompt : d.has_text), s2 = st(2, d.has_dialogue, false, L || fnd ? !d.has_prompt : !d.has_text),
     s3 = st(3, check && found === 0, check && found > 0, !d.has_dialogue), s4 = st(4, !!d.final, false, !d.has_dialogue),
-    s5 = L ? st(5, ideasOk && d.has_prompt, !!(ic && ic.errors), !L.read) : null;
+    s5 = L ? st(5, ideasOk && d.has_prompt, !!(ic && ic.errors), !L.roles_set) : null,
+    s6 = L ? st(6, L.roles_set, false, !L.read) : null;
   const busy = !!JOB.id;
   const dis = busy ? "disabled" : "";
   const jobHere = busy && JOB.work === name;   // a step of this podcast is running (deleting it stops the step first)
@@ -1373,7 +1434,8 @@ async function renderWork(v, name) {
     ${showAnswerBox ? pasteBox("answer", T("paste_answer"), t("save_answer")) : ""}`;
 
   // a lesson's ideas (shown second): the ideas prompt(s), the answers, the check; then the script's prompt is made
-  const b5 = L && L.read && !runningHere(5) ? lessonIdeas(d, name, W, dis) : "";
+  const b5 = L && L.roles_set && !runningHere(5) ? lessonIdeas(d, name, W, dis) : "";
+  const b6 = L && L.read && !runningHere(6) ? lessonRoles(d, name, dis) : "";
 
   // 3. improve: a number, the list (must fix / should fix), and one request to paste back
   let b3 = "";
@@ -1385,6 +1447,8 @@ async function renderWork(v, name) {
       ${findingsHtml(check, T)}${loopNotes(d, T)}
       <div class="copyrow"><button class="big" id="copyimprove" type="button">⧉ ${t("imp_copy")}</button><span class="small muted">${T("imp_how")}</span></div>
       <p class="note">${T("imp_same_chat")}</p>
+      ${["single", "lesson"].includes(d.kind) ? `<p class="small muted">${t("imp_lost")}</p><div class="row">${promptFile(d, W)}
+        <a class="fakebtn" href="/api/work/${W}/script.txt?t=${TOKEN}" download>⇩ ${t("save_script")}</a></div>` : ""}
       ${pasteBox("improved", T("imp_paste"), t("imp_save"))}`;
   }
 
@@ -1474,14 +1538,19 @@ async function renderWork(v, name) {
       ${finished ? `<button class="linkish small" id="unlock" type="button">${t("unlock")}</button>` : ""}</div></section>`;
   const modeLink = d.mode === "quick" ? `<button class="linkish small" id="tosteps" type="button">${t("show_steps")}</button>`
     : `<button class="linkish small" id="toquick" type="button">${t("quick_on")}</button>`;
-  const steps = L ? `${step(1, t("md_l_s1"), s1, b1)}${step(5, t("md_l_s5"), s5, b5, 2)}${step(2, t("s2"), s2, b2, 3)}${step(3, t("s3"), s3, b3, 4)}${step(4, t("s4"), s4, b4, 5)}`
-    : summ ? `${step(1, t("s1"), s1, b1)}${step(2, t("md_s_s2"), s2, b2)}${step(3, t("md_s_s3"), s3, b3)}`
-    : fnd ? `${step(1, t("md_f_s1"), s1, b1)}${step(2, t("md_f_s2"), s2, b2)}${step(3, t("md_f_s3"), s3, b3)}`
-    : `${step(1, t("s1"), s1, b1)}${step(2, t("s2"), s2, b2)}${step(3, t("s3"), s3, b3)}${step(4, t("s4"), s4, b4)}`;
+  // the steps as tabs, one shown at a time (2026-12-24: one long page got confusing once a lesson had roles and rounds)
+  const specs = (L ? [[1, t("md_l_s1"), s1, b1], [6, t("md_r_title"), s6, b6], [5, t("md_l_s5"), s5, b5], [2, t("s2"), s2, b2],
+      [3, t("s3"), s3, b3], [4, t("s4"), s4, b4]]
+    : summ ? [[1, t("s1"), s1, b1], [2, t("md_s_s2"), s2, b2], [3, t("md_s_s3"), s3, b3]]
+    : fnd ? [[1, t("md_f_s1"), s1, b1], [2, t("md_f_s2"), s2, b2], [3, t("md_f_s3"), s3, b3]]
+    : [[1, t("s1"), s1, b1], [2, t("s2"), s2, b2], [3, t("s3"), s3, b3], [4, t("s4"), s4, b4]])
+    .map(([n, title, s, body], i) => ({ n, title, s, body, shown: i + 1 }));
+  const steps = stepTabs(name, specs, step);
   v.innerHTML = quickDone ? `${head}${finalCard}<div class="row">${modeLink}</div>` : `${head}${finished ? finalCard : ""}
     ${steps}${finished ? "" : finalCard}
     ${kind === "single" ? `<div class="row">${modeLink}</div>` : ""}`;
   wireProblem(); wireOrganise(W, name); wireLoop(W); wireTerms(d);
+  document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { S.tabs[name] = +b.dataset.tab; render(); }));
   wirePlayers(() => api(`/api/work/${W}/listened`, { value: true }).catch(() => null));
 
   const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
@@ -1577,7 +1646,7 @@ function renderNew(v, d, name) {
         <input type="file" id="addfile" accept=".pdf,.docx,.pptx,.txt" multiple hidden></label>` : ""}
       <p class="small muted">${t("md_files_note")}</p></section>
     <h2>${t("md_new_title")}</h2>
-    <div class="tiles">${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("summary", one, false, one ? "" : t("md_summary_why"))}${S.beta ? tile("find", true, false, "", true) : ""}</div>`;
+    <div class="tiles">${tile("lesson", !one, !one, one ? t("md_lesson_why") : "")}${tile("single", one, false, one ? "" : t("md_single_why"))}${tile("summary", one, false, one ? "" : t("md_summary_why"))}${S.beta ? tile("find", true, false, "", true) : ""}</div>`;
   document.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = async () => {
     if (b.getAttribute("aria-disabled") === "true") return toast(b.title);
     try { await api(`/api/work/${W}/kind`, { kind: b.dataset.kind }); await refresh(); render(); } catch (e) { fail(e); }
@@ -1646,8 +1715,22 @@ function wireFind(d, name, W) {
   });
   on("findcopy", async () => { if (await copyText(d.find_text)) toast(t("copied")); });
 }
-// Lesson prep, step 1: the files (D1-D7 in the order added), the name the hosts use for each, a PDF's language, the course
-// and the lesson; then "Read the files" (import-multi). Once read: the documents and their paragraphs.
+// The steps of a podcast as tabs: the tab bar (each step's number or ✓, its title; a step that waits for an earlier one
+// is greyed), then the open step. Open: the running step, else the one the user picked, else the first step not done.
+// While a step runs, the pick is dropped, so the next step opens by itself when it ends.
+function stepTabs(name, specs, step) {
+  S.tabs = S.tabs || {};
+  const running = specs.find((x) => runningHere(x.n)), failed = specs.find((x) => failedHere(x.n));
+  if (running) delete S.tabs[name];
+  const picked = specs.find((x) => x.n === S.tabs[name] && x.s[0] !== "locked");
+  const open = running || picked || failed || specs.find((x) => x.s[0] !== "done" && x.s[0] !== "locked") || specs[specs.length - 1];
+  const bar = specs.map((x) => `<button type="button" role="tab" class="tab ${x.s[0]} ${x === open ? "active" : ""}" data-tab="${x.n}"
+      aria-selected="${x === open}" ${x.s[0] === "locked" ? "disabled" : ""}><span class="tnum">${x.s[0] === "done" ? "✓" : x.s[0] === "running" ? '<span class="spinner"></span>' : x.shown}</span>${esc(x.title)}</button>`).join("");
+  return `<div class="tabs" role="tablist">${bar}</div>${step(open.n, open.title, open.s, open.body, open.shown)}`;
+}
+// Lesson prep, step 1: the files (D1-D7 in the order added), the name the hosts use for each, a PDF's language, the
+// course and the lesson; then "Read the files" (import-multi). Once read: the documents. Their roles are the next step.
+const DEPTH_OF = (kind) => (kind === "work" ? "none" : "mention");   // tools/multi.py default_depth
 function lessonFiles(d, name, dis) {
   const L = d.lesson, info = d.files_info || [];
   if (L.read && !S.open[name + ":reread"]) return `<ul class="doclist">${L.docs.map((x) => `<li dir="auto">${esc(t("md_l_doc", x.id, x.name, x.paragraphs))}</li>`).join("")}</ul>
@@ -1665,24 +1748,85 @@ function lessonFiles(d, name, dis) {
     <p class="small muted">${t("md_l_course_sub")}</p>
     <div class="row"><button class="primary" id="lessonread" type="button" ${dis}>${t("md_l_read")}</button></div>`;
 }
-// Lesson prep, the ideas: each ideas prompt with Copy and Save as a file, a box for its answer; the check's findings
+// Lesson prep, the roles step (after the files are read, before the ideas; design-roles.md): each file Supporting (the
+// default: every file alike) or Leading; once one is Leading, what the leading files are and the depth for the parts of
+// the supporting files they don't touch. "Make the ideas prompt" sets them (prompt-multi --lead ...).
+function lessonRoles(d, name, dis) {
+  const L = d.lesson, roles = L.roles || [], anyLead = roles.includes("leading"), kind = L.lead_kind || "presentation";
+  if (L.roles_set && !S.open[name + ":roles"]) {
+    return `${anyLead ? `<ul class="doclist">${L.docs.map((x, i) => `<li dir="auto">${esc(x.id)} · ${esc(x.name)} <span class="pill ${roles[i] === "leading" ? "done" : ""}">${t(roles[i] === "leading" ? "md_r_lead" : "md_r_sup")}</span></li>`).join("")}</ul>
+      <p class="small muted">${t("md_r_k_" + kind)} · ${t("md_r_depth")} ${t("md_r_d_" + (L.depth || DEPTH_OF(kind)))}</p>` : `<p class="small">${t("md_r_all_sup")}</p>`}
+      ${d.has_dialogue ? "" : `<div class="row"><button id="rolechange" type="button" class="ghost">${t("md_r_change")}</button></div>`}`;
+  }
+  return `<p class="small">${t("md_r_note")}</p>
+    ${L.docs.map((x, i) => `<div class="docrow"><bdi dir="auto">${esc(t("md_l_doc", x.id, x.name, x.paragraphs))}</bdi><span class="spacer"></span>
+      <select class="docrole" data-i="${i}" aria-label="${t("md_r_role")}"><option value="supporting">${t("md_r_sup")}</option>
+        <option value="leading" ${roles[i] === "leading" ? "selected" : ""}>${t("md_r_lead")}</option></select></div>`).join("")}
+    <div id="rolebox" class="field" ${anyLead ? "" : "hidden"}>
+      <label class="small">${t("md_r_kind")} <select id="leadkind">${["presentation", "summary", "work", "other"].map((k) =>
+        `<option value="${k}" ${k === kind ? "selected" : ""}>${t("md_r_k_" + k)}</option>`).join("")}</select></label>
+      <label class="small">${t("md_r_depth")} ${depthSelect("leaddepth", L.depth || DEPTH_OF(kind))}</label>
+      <p class="small muted">${t("md_r_always")}</p></div>
+    ${L.prompts.length || L.ideas_done ? `<p class="small muted">${t("md_r_reask")}</p>` : ""}
+    <div class="row"><button class="primary" id="lessonroles" type="button" ${dis}>${t("md_r_go")}</button></div>`;
+}
+function depthSelect(id, value) {
+  return `<select id="${id}">${["none", "mention", "short", "full"].map((x) => `<option value="${x}" ${x === value ? "selected" : ""}>${t("md_r_d_" + x)}</option>`).join("")}</select>`;
+}
+// [4, 5, 6, 9] -> "P4-P6, P9" (tools/multi.py compact)
+function compactIds(ids) {
+  const out = []; let run = [];
+  const flush = () => run.length && out.push(run.length === 1 ? `P${run[0]}` : `P${run[0]}-P${run[run.length - 1]}`);
+  [...ids].sort((a, b) => a - b).forEach((i) => { if (run.length && i === run[run.length - 1] + 1) run.push(i); else { flush(); run = [i]; } });
+  flush();
+  return out.join(", ");
+}
+// File roles, after the ideas check: how each supporting file relates to the leading ones (links.json), the contradictions
+// and the places cited differently, and the depth for the unrelated parts (changeable until the script is saved)
+function rolesReport(d, dis) {
+  const R = d.lesson.links;
+  if (!R) return "";
+  const docs = R.docs.map((x) => `<li dir="auto"><strong>${esc(x.id)} · ${esc(x.name)}</strong>: ${t("md_r_counts", x.USED.length, x.CONTRA.length, x["CITED-DIFFERENTLY"].length, x.PARTLY.length, x.UNRELATED.length)}
+      ${x.UNRELATED.length ? `<br><span class="muted">${t("md_r_unrel")} ${compactIds(x.UNRELATED)}</span>` : ""}</li>`).join("");
+  const notes = R.notes.map((n) => `<li dir="auto"><strong>${t(n.verdict === "CONTRA" ? "md_r_v_CONTRA" : "md_r_v_CITED")}</strong>: ${esc(n.doc)}-P${n.p} → ${esc(n.to.join(", "))}${n.quote ? ` <span class="muted">“${esc(n.quote)}”</span>` : ""}</li>`).join("");
+  const anyUnrel = R.docs.some((x) => x.UNRELATED.length);
+  return `<div class="ideabox"><p><strong>${t("md_r_report")}</strong></p><ul class="doclist small">${docs}</ul>
+    ${notes ? `<ul class="doclist small">${notes}</ul>` : ""}
+    ${!anyUnrel ? `<p class="small muted">${t("md_r_all_related")}</p>` : d.has_dialogue ? "" : `<div class="row small">${t("md_r_depth_now")} ${depthSelect("depthnow", R.depth)}
+      <button id="depthapply" type="button" class="ghost" ${dis}>${t("md_r_apply")}</button></div>`}</div>`;
+}
+// Lesson prep, the ideas: each ideas prompt with Copy and Save as a file, a box for its answer; the check's findings.
+// One box at a time: the first prompt not answered yet; the answered ones are a line each, the later ones a "Next" line.
+// With file roles the leading file's prompt comes first, then each source's (made once the leading ideas are checked).
 function lessonIdeas(d, name, W, dis) {
   const L = d.lesson, c = L.check, ok = !!(L.ideas_done && c && !c.errors), n = L.prompts.length;
-  const showBoxes = !ok || S.open[name + ":ideas"];
+  const roles = (L.roles || []).includes("leading");
   const doc = (id) => (L.docs.find((x) => x.id === id) || {}).name || "";
-  const box = (p, i) => `<div class="ideabox"><div class="row"><strong>${t("md_l_prompt_n", i + 1, n)}</strong>
-      <span class="small muted" dir="auto">${p.doc ? `${p.doc} · ${esc(doc(p.doc))}` : t("md_l_all_docs")}</span>${p.saved ? `<span class="pill done">${t("md_l_saved")}</span>` : ""}</div>
+  const leadNames = L.docs.filter((x, i) => (L.roles || [])[i] === "leading").map((x) => `${x.id} · ${x.name}`).join(", ");
+  const label = (p) => !roles ? (p.doc ? `${p.doc} · ${doc(p.doc)}` : t("md_l_all_docs"))
+    : p.source ? `${t("md_l_src_prompt")}: ${p.doc} · ${doc(p.doc)}` : `${t("md_l_lead_prompt")}: ${p.doc ? `${p.doc} · ${doc(p.doc)}` : leadNames}`;
+  const cur = L.prompts.findIndex((p) => !p.saved);
+  const fixing = c && c.errors, showAll = fixing || S.open[name + ":ideas"];
+  const showBoxes = !ok || S.open[name + ":ideas"];
+  const line = (p, i) => `<div class="row small" dir="auto">${p.saved ? `<span class="pill done">✓ ${t("md_l_saved")}</span>` : `<span class="muted">${t("md_l_next")}</span>`}
+      <span class="${p.saved ? "" : "muted"}">${t("md_l_prompt_n", i + 1, n)} · ${esc(label(p))}</span></div>`;
+  const waiting = roles && !L.ideas_done && cur < 0 && !(c && c.errors) && !L.prompts.some((p) => p.source)
+    ? `<div class="row small muted">${t("md_l_next")} ${t("md_l_src_prompt")} · ${t("md_l_after_lead")}</div>` : "";
+  const box = (p, i) => (!showAll && i !== cur) ? line(p, i) : `<div class="ideabox"><div class="row"><strong>${t("md_l_prompt_n", i + 1, n)}</strong>
+      <span class="small" dir="auto"><strong>${esc(label(p))}</strong></span>${p.saved ? `<span class="pill done">${t("md_l_saved")}</span>` : ""}</div>
+    ${p.source ? `<p class="small muted" dir="auto">${p.focus && p.focus.length ? t("md_l_focus", p.focus.join(", ")) : t("md_l_focus_none")}</p>` : ""}
+    ${fixing && n > 1 && (p.errors || p.warnings) ? `<div class="copyrow"><button class="big" type="button" data-ifix="${esc(p.answer)}">⧉ ${t("md_l_fix_this", p.errors + p.warnings)}</button><span class="small muted">${t("md_l_fix_how_this")}</span></div>` : ""}
     <div class="copyrow"><button class="${p.saved ? "" : "big"}" type="button" data-icopy="${esc(p.file)}" ${p.chars > NO_PASTE ? `disabled title="${t("no_paste_btn")}"` : ""}>⧉ ${t("copy_big")}</button>
       <a class="fakebtn" href="/api/work/${W}/ideas_prompt.txt?file=${encodeURIComponent(p.file)}&t=${TOKEN}" download>⇩ ${t("save_prompt")}</a></div>
     ${p.chars > LONG_PROMPT ? `<p class="note">${t(p.chars > NO_PASTE ? "no_paste" : "long_prompt", p.chars.toLocaleString(LOCALE[LANG]))}</p>` : ""}
     ${showBoxes ? `<textarea class="script" rows="5" dir="auto" data-ians="${esc(p.answer)}" placeholder="${t("md_l_paste")}"></textarea>
       <div class="row" style="margin-top:6px"><button class="primary" type="button" data-isave="${esc(p.answer)}" ${dis}>${t("md_l_save")}</button></div>` : ""}</div>`;
-  return `<p class="small">${t("md_l_ideas_intro")}</p><p class="small"><strong>${t("md_l_new_chat")}</strong></p>
-    ${n ? L.prompts.map(box).join("") : `<p class="small muted">${t("md_l_none")}</p>`}
+  return `<p class="small">${t(roles ? "md_l_roles_intro" : "md_l_ideas_intro")}</p><p class="small"><strong>${t("md_l_new_chat")}</strong></p>
+    ${n ? L.prompts.map(box).join("") + waiting : `<p class="small muted">${t("md_l_none")}</p>`}
     ${!c && L.prompts.every((p) => p.saved) ? `<div class="row"><button id="ideascheck" type="button" ${dis}>${t("md_l_check")}</button></div>` : ""}
     ${c && c.errors ? `<p class="headline">${t("md_l_found", c.errors + c.warnings)}</p>${findingsHtml(c)}
-      <div class="copyrow"><button class="big" id="ideasfix" type="button">⧉ ${t("md_l_fix_copy")}</button><span class="small muted">${t("md_l_fix_how")}</span></div>` : ""}
-    ${ok ? `<p class="good">✓ ${t("md_l_ok")}</p>${c.warnings ? findingsHtml(c) : ""}
+      ${n > 1 ? `<p class="small muted">${t("md_l_fix_each")}</p>` : `<div class="copyrow"><button class="big" id="ideasfix" type="button">⧉ ${t("md_l_fix_copy")}</button><span class="small muted">${t("md_l_fix_how")}</span></div>`}` : ""}
+    ${ok ? `<p class="good">✓ ${t("md_l_ok")}</p>${c.warnings ? findingsHtml(c) : ""}${rolesReport(d, dis)}
       ${d.has_prompt ? "" : `<button id="ideascheck" type="button" ${dis}>${t("md_l_check")}</button>`}
       ${showBoxes ? "" : `<button class="linkish small" id="newideas" type="button">${t("md_l_newideas")}</button>`}` : ""}`;
 }
@@ -1695,11 +1839,30 @@ function wireLesson(d, name, W) {
     S.open[name + ":reread"] = false;
     run(`/api/work/${W}/lesson_read`, { names, langs, course: $("#lcourse").value.trim(), lesson: $("#llesson").value.trim() }, null, { step: 1 });
   });
+  on("rolechange", () => { S.open[name + ":roles"] = true; render(); });
+  on("lessonroles", () => {
+    const roles = [...document.querySelectorAll(".docrole")].map((x) => x.value);
+    const lead = roles.includes("leading") ? { lead_kind: $("#leadkind").value, depth: $("#leaddepth").value } : {};
+    S.open[name + ":roles"] = false;
+    run(`/api/work/${W}/lesson_roles`, { roles, ...lead }, null, { step: 6 });
+  });
+  // the roles: the kind and depth show once a file is Leading; a kind sets its default depth until the depth is picked
+  document.querySelectorAll(".docrole").forEach((x) => (x.onchange = () => {
+    $("#rolebox").hidden = ![...document.querySelectorAll(".docrole")].some((y) => y.value === "leading");
+  }));
+  const lk = $("#leadkind"), ld = $("#leaddepth");
+  if (ld) ld.onchange = () => { ld.dataset.picked = "1"; };
+  if (lk) lk.onchange = () => { if (!ld.dataset.picked) ld.value = DEPTH_OF(lk.value); };
+  on("depthapply", () => run(`/api/work/${W}/lesson_depth`, { depth: $("#depthnow").value }, null, { step: 5 }));
   on("ideascheck", () => run(`/api/work/${W}/ideas_check`, {}, null, { step: 5 }));
   on("newideas", () => { S.open[name + ":ideas"] = true; render(); });
   on("ideasfix", async () => {
     try { const p = await api(`/api/work/${W}/improve?stage=ideas`); if (await copyText(p.text)) toast(t("copied")); } catch (e) { fail(e); }
   });
+  document.querySelectorAll("[data-ifix]").forEach((b) => (b.onclick = async () => {   // one fix request per chat (run, 2026-12-24)
+    try { const p = await api(`/api/work/${W}/improve?stage=ideas&answer=${encodeURIComponent(b.dataset.ifix)}`); if (await copyText(p.text)) toast(t("copied")); }
+    catch (e) { fail(e); }
+  }));
   document.querySelectorAll("[data-icopy]").forEach((b) => (b.onclick = async () => {
     try { const p = await api(`/api/work/${W}/ideas_prompt?file=${encodeURIComponent(b.dataset.icopy)}`); if (await copyText(p.text)) toast(t("copied")); }
     catch (e) { fail(e); }
@@ -2034,8 +2197,8 @@ function wireKeyPanel(after) {
     const m = key.match(/AIza[\w-]{30,}/); const k = m ? m[0] : key;
     const r = await api("/api/keys/test", { key: k }).catch(() => ({ ok: false, why: "offline" }));
     if (!r.ok) return toast(t("key_bad")[r.why] || `${t("key_bad").other}: ${r.why}`, true);
-    try { await api("/api/keys/add", { key: k }); } catch (e) { return fail(e); }   // full keys never come back to the page
-    await refresh(); after(); toast(t("key_ok"));
+    let added; try { added = await api("/api/keys/add", { key: k }); } catch (e) { return fail(e); }   // full keys never come back to the page
+    await refresh(); after(); toast(t(added && added.dup ? "key_dup" : "key_ok"));
   };
   document.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => { await api("/api/keys/remove", { index: +b.dataset.rm }); await refresh(); after(); }));
 }

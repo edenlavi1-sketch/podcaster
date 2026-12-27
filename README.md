@@ -141,6 +141,7 @@ The prompts live in `skills/`.
 - **Shape:** both hosts in every section, no turn over 130 words, no section ending on a question, a short opening and short
   signposts, and `[KEYS]` 60 words up to 12% of the dialogue (under 500 words: half of 12% up to 12%).
 - **Length:** 25-55% of the source's words, at 183 words a minute (Gemini speaks about 150; 183 is about what you hear at 1.25x playback).
+  Hebrew and Arabic count 152 (a Hebrew lesson measured 122 words a minute at 1x: a word carries its prefixes); `flow.py` `LISTEN_WPM` / `AUDIO_WPM`.
   Any one section can be up to 70% of its batch. `--min-minutes`, `--max-minutes` and `--max-share` override.
 - **Conversation (warnings):** how often a turn picks up the one before, varied turn length, short turns, I/we/you, questions not
   fired in volleys, stock openers, why/how questions. The warnings list the turns they're about (section, host, turn number),

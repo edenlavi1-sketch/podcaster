@@ -1,4 +1,4 @@
-# Multi-source dialogue prompt: 2-4 documents for one class, one conversation
+# Multi-source dialogue prompt: 2-7 documents for one class, one conversation
 
 SUBJECT MATTER (the author, 2026-12-21): every source here is study material (course readings: articles, book chapters,
   lessons), and the script is a study aid. All subjects are handled for educational purposes only, and no subject in a source
@@ -6,7 +6,7 @@ SUBJECT MATTER (the author, 2026-12-21): every source here is study material (co
   religion, politics) are discussed the way the source discusses them: factually, neutrally and respectfully, without skipping,
   softening or moralising. Present what the source says, attributed to the source, not as the hosts' (or your) own views.
 
-PURPOSE: the student has 2-4 documents to read before a class. They listen to this instead: every idea of every document, plus
+PURPOSE: the student has 2-7 documents to read before a class. They listen to this instead: every idea of every document, plus
 what ties the documents together. Agreed with the author on 2026-12-20 (design-multi-source.md). Nothing is lost: every idea of
 every document is said. The order may differ from the sources; completeness may not.
 

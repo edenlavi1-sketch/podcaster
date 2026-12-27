@@ -7,7 +7,31 @@ Settings -> **Version and updates** -> **Updates from: Release**.
 - **Up to 7 files** for a new podcast (Lesson prep and Find in sources). Before a 4th file Podcaster suggests splitting
   the files into two podcasts, and past 5 it warns that a long podcast's audio may take more than a day on Gemini's free
   plan.
-- **Find in sources** (new mode): add 1-4 files and ask one question, for example "what do these say about loneliness in
+- **Steps as tabs:** a podcast's steps are tabs now, one open at a time; the next one opens by itself when a step ends.
+  Lesson prep is the first mode offered.
+- **Leading and supporting files in Lesson prep** (their own step, after the files are read): set the file you want to
+  understand (a work, the class presentation, the class summary) to Leading, and the podcast is built around it: the other files come in where they matter to it.
+  Where a source contradicts the leading file, or is cited for something it says differently, the podcast always talks
+  about it. You choose how far it goes into the parts the leading file doesn't touch, from "not at all" to "fully". Keep
+  every file on Supporting to give each one equal time, as before.
+- **From a first full Lesson prep run** (a course work and four articles, to a finished 45-minute podcast):
+  - **One fix request per chat:** each ideas prompt with findings has its own fix request in its box, with the findings
+    named by file and paragraph (D4-P6). The chat may send back only the records it corrected; Podcaster puts them in
+    place.
+  - **Minutes in Hebrew and Arabic:** times were counted at the English pace. A Hebrew word carries its prefixes, so
+    Hebrew is slower in words a minute: the audio's minutes and the check's minutes now follow the podcast's language.
+  - **Hebrew terms in the checks:** a term with a prefix, the article or a plural ending ("סקירת ההיקף" for "סקירת
+    היקף") now counts as the term, both in the ideas check and in "heard before it is explained".
+  - **Lost the chat?** Under the improvement request, save the prompt and the script as files and attach both in a new
+    chat with the request.
+  - **Long scripts:** the chat may write a long script over several replies; paste them all into the box, in order.
+  - **Translated terms in Lesson prep:** the choice is asked on the page before the audio (the audio step asked for it,
+    but the page showed no box).
+  - **Clearer prompts:** the ideas prompts no longer name command-line files, and say how to write several terms, what
+    to do with a paragraph with no facts, and how to judge a source cited for a wider group than it studied.
+  - **Fix requests** say to fix every case of a kind, not only the 15 listed, and repeat the rules a rewrite must keep.
+  - **Settings:** adding a key that is already saved now says so.
+- **Find in sources** (new mode): add 1-7 files and ask one question, for example "what do these say about loneliness in
   men?". Every paragraph is read for it by meaning, not by keyword, so a paragraph about widowers or fathers counts too.
   You get a short answer, the key points with where each came from, and each file's paragraphs with a quote. Paragraphs
   that only touch the question are marked "partly", for you to decide. Podcaster checks that no paragraph was skipped

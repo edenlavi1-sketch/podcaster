@@ -466,8 +466,8 @@ def cmd_check_ideas(a, work: Path) -> int:
         for k in r["key"]:
             if re.sub(r"[‘’“”\"']", "", k.lower()) not in src_low:
                 bad.append(f"P{i}: key phrase \"{k}\" does not occur verbatim in the source paragraph")
-        for t, g in r["terms"].items():
-            if t.lower() not in src_low:
+        for t, g in r["terms"].items():   # quotes and apostrophes dropped on both sides, as for a key (Men’s = Men's)
+            if re.sub(r"[‘’“”\"']", "", t.lower()) not in src_low and not (HE_WORD.search(t) and term_pattern(t).search(p["text"])):
                 bad.append(f"P{i}: term '{t}' does not occur in the source paragraph")
             if t.lower() in done_terms:
                 bad.append(f"P{i}: term '{t}' was already explained in an earlier batch")
@@ -795,6 +795,26 @@ def cmd_check_summary(a, work: Path) -> int:
 
 
 WORDS_PER_MIN = 183   # measured: Kokoro at speed 1.0-1.05 (jy_ch11 summary, 1,098 words = 6.0 min)
+# Per language (the end-to-end run, 2026-12-24): a Hebrew word carries its prefixes (ו, ה, ב, ל, ש), so Hebrew has fewer
+# words a minute. Measured with Gemini: a Hebrew lesson of 5,458 words = 44.6 min of audio, 122 words/min at 1x. LISTEN_WPM is
+# what the checks and prompts count (listening at 1.25x, as 183 is for English); AUDIO_WPM is the file's own length at 1x
+# (Gemini speaks English at about 150). Arabic also attaches prefixes: Hebrew's rate until it is measured (tbd A2).
+LISTEN_WPM = {"en": WORDS_PER_MIN, "he": 152, "ar": 152}
+AUDIO_WPM = {"en": 150, "he": 122, "ar": 122}
+
+
+def text_lang(text: str) -> str:
+    """he, ar or en by the letters most used (as server.text_language)."""
+    he = len(re.findall(r"[א-ת]", text))
+    ar = len(re.findall(r"[ء-ي]", text))
+    en = len(re.findall(r"[A-Za-z]", text))
+    return "he" if he >= max(ar, en) and he else "ar" if ar >= en and ar else "en"
+
+
+def wpm(lang: str | None = None, audio: bool = False) -> int:
+    """Words a minute for a podcast in LANG (he/ar/en; anything else counts as en): what you hear at 1.25x, or the audio
+    file's own length at 1x (AUDIO)."""
+    return (AUDIO_WPM if audio else LISTEN_WPM).get(lang or "en", (AUDIO_WPM if audio else LISTEN_WPM)["en"])
 # Dialogue length is relative to the source (the author, 2026-12-13: "instead of capping on 20 min, make the summary relative
 # to the text length"): the dialogue's words are a share of the source's words, with no fixed minutes. Until then it was
 # 15-20 min for a long chapter (decisions.md). The range covers the dialogues the author liked: Doel 26%, Strier 35%, SWDE 53%.
@@ -803,19 +823,20 @@ DIALOGUE_MAX_SHARE = 0.55     # over this it stops being a summary
 SECTION_SHARE = 0.7           # one section may be up to this share of its batch (SWDE needed 0.63)
 
 
-def dialogue_bounds(src_words: int) -> tuple[float, float, float, str]:
+def dialogue_bounds(src_words: int, lang: str = "en") -> tuple[float, float, float, str]:
     """(min minutes, max minutes, max share per section, why) from the source size, i.e. the words of the batch sources.
     The dialogue is DIALOGUE_MIN_SHARE-DIALOGUE_MAX_SHARE of the source's words, at WORDS_PER_MIN: a longer text gets a
     longer dialogue, with no cap in minutes (e.g. 6,960 words -> 9.5-20.9 min, 21,383 words -> 29.2-64.3 min)."""
-    lo = round(DIALOGUE_MIN_SHARE * src_words / WORDS_PER_MIN, 1)
-    hi = round(DIALOGUE_MAX_SHARE * src_words / WORDS_PER_MIN, 1)
+    rate = wpm(lang)   # the bounds in words don't depend on it: check_dialogue_turns counts with the same rate
+    lo = round(DIALOGUE_MIN_SHARE * src_words / rate, 1)
+    hi = round(DIALOGUE_MAX_SHARE * src_words / rate, 1)
     why = (f"source {src_words:,} words; the dialogue is {DIALOGUE_MIN_SHARE:.0%}-{DIALOGUE_MAX_SHARE:.0%} of that "
-           f"at {WORDS_PER_MIN} words/min")
+           f"at {rate} words/min")
     return lo, hi, SECTION_SHARE, why
 
 
 def check_dialogue_turns(turns: list[tuple[int | str, str, str]], min_minutes: float, max_minutes: float,
-                         max_turn_words: int = 130) -> tuple[list[str], list[str]]:
+                         max_turn_words: int = 130, lang: str = "en") -> tuple[list[str], list[str]]:
     """Dialogue-only rules: both hosts in every section (the [B0] opening excepted; [KEYS] included), no monologues, no
     section ending on an unanswered question, and a total length in the agreed range. Turns as heard (markers removed)."""
     bad: list[str] = []
@@ -837,7 +858,7 @@ def check_dialogue_turns(turns: list[tuple[int | str, str, str]], min_minutes: f
         if same > 2:
             warn.append(f"{lab}: one host has {same} turns in a row")
     total = sum(len(t.split()) for _, _, t in turns)
-    minutes = total / WORDS_PER_MIN
+    minutes = total / wpm(lang)
     if not min_minutes <= minutes <= max_minutes:
         bad.append(f"length: {total} words is about {minutes:.1f} min, outside {min_minutes:g}-{max_minutes:g} min")
     share = {s: sum(len(t.split()) for _, sp, t in turns if sp == s) / max(1, total) for s in "AB"}
@@ -1075,7 +1096,8 @@ def cmd_check_dialogue(a, work: Path) -> int:
     batches = load_batches(work)
     per_batch, whole = batch_sources(load_paragraphs(work), batches)
     # length bounds from the source size unless given (--min-minutes / --max-minutes / --max-share override one by one)
-    lo, hi, share, why = dialogue_bounds(sum(words_of(t) for ps in per_batch.values() for _, t in ps))
+    lang = text_lang(" ".join(t for *_, t in heard))
+    lo, hi, share, why = dialogue_bounds(sum(words_of(t) for ps in per_batch.values() for _, t in ps), lang)
     given = {k: getattr(a, k, None) for k in ("min_minutes", "max_minutes", "max_share")}
     lo, hi, share = [v if given[k] is None else given[k] for k, v in zip(given, (lo, hi, share))]
     note = ", ".join("--" + k.replace("_", "-") for k, v in given.items() if v is not None)
@@ -1086,7 +1108,7 @@ def cmd_check_dialogue(a, work: Path) -> int:
         plain = Path(tmp) / "dialogue_plain.txt"
         plain.write_text("\n".join(lines) + "\n", encoding="utf-8")
         rc = cmd_check_summary(argparse.Namespace(file=str(plain), max_share=share), work)
-    bad, warn = check_dialogue_turns(heard, lo, hi)
+    bad, warn = check_dialogue_turns(heard, lo, hi, lang=lang)
     gb, gw = check_turn_text(turns)
     bad, warn = bad + gb, warn + gw
     allowed = read_list(work / "allowed_names.txt")
@@ -1100,8 +1122,8 @@ def cmd_check_dialogue(a, work: Path) -> int:
         qb, qw = [], []
         info.append(note)
     bad, warn, info = bad + kb + tb + qb, warn + kw + qw + cw + vw, info + tinfo + vinfo
-    print(f"dialogue: {len(turns)} turns, about {sum(words_of(t) for *_, t in heard) / WORDS_PER_MIN:.1f} min at "
-          f"{WORDS_PER_MIN} words/min (plus pauses)" + (", with a closing [KEYS] section" if any(s == RD.KEYS for s, *_ in turns) else ""))
+    print(f"dialogue: {len(turns)} turns, about {sum(words_of(t) for *_, t in heard) / wpm(lang):.1f} min at "
+          f"{wpm(lang)} words/min (plus pauses)" + (", with a closing [KEYS] section" if any(s == RD.KEYS for s, *_ in turns) else ""))
     for x in bad:
         print("ERROR", x)
     for x in warn:
@@ -1131,8 +1153,37 @@ def chapter_texts(work: Path) -> list[tuple[int, str]]:
     return out
 
 
+HE_WORD = re.compile(r"[א-ת]{2,}")
+HE_FINAL = str.maketrans("ךםןףץ", "כמנפצ")   # a final letter turns into its usual form when an ending follows
+
+
+def he_word(w: str, first: bool) -> str:
+    """One Hebrew word of a term as a regex: the prefix letters before it (ו ש ב ל כ ה, in that order, on the term's first word;
+    the article ה on a later one, "סקירת היקף" = "סקירת ההיקף"), the article dropped too ("האיכותני" = "איכותני"), and the
+    endings of number and construct (ה/ת/ות, ים/י): "מטא-אנליזה" = "המטא-אנליזות". As crude as he_stem (2026-12-24)."""
+    # in Hebrew order: ו, ש / כש, ב / ל / כ (or מ, only before ה: "מסוכנת" is not מ + "סוכנות"), then ה
+    pre = "ו?(?:כש|ש)?(?:ב|ל|כ|מ(?=ה))?ה?" if first else "ה?"
+    if w[0] == "ה" and len(w) > 3:   # the term's own article, or a root's ה: either way it may be there or not
+        w, pre = w[1:], pre + "ה?"
+    if len(w) < 3:
+        return pre + re.escape(w)
+    if w.endswith(("ות", "ים")):
+        base, end = w[:-2], "(?:ות|ים|ת|ה|י)?"
+    elif w[-1] in "הת":
+        base, end = w[:-1], "(?:ה|ת|ות|תי|תו)?"
+    else:
+        base, end = w[:-1] + w[-1].translate(HE_FINAL), "(?:ים|ות|י|ה)?"
+        return pre + "(?:" + re.escape(w) + "|" + re.escape(base) + end + ")"
+    return pre + re.escape(base) + end
+
+
 def term_pattern(term: str) -> re.Pattern:
-    """The term as words, case-insensitive, allowing a plural ending (adviser/advisers, policy/policies)."""
+    """The term as words, case-insensitive, allowing a plural ending (adviser/advisers, policy/policies); a Hebrew term
+    with its prefixes, article and endings (he_word): letter for letter missed most of them (the run, 2026-12-24)."""
+    if HE_WORD.search(term):
+        words = [w for w in re.split(r"[\s-]+", term.strip()) if w]
+        parts = [he_word(w, i == 0) if HE_WORD.fullmatch(w) else re.escape(w) for i, w in enumerate(words)]
+        return re.compile(r"(?<![\w-])" + r"[\s-]+".join(parts) + r"(?![\w-])", re.I)
     words = [re.escape(w) for w in re.split(r"[\s-]+", term.strip()) if w]
     last = words[-1]
     last = rf"(?:{last}|{last}s|{last}es|{last[:-1]}ies)" if last.endswith("y") else rf"(?:{last}|{last}s|{last}es)"

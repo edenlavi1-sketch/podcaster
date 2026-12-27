@@ -106,6 +106,16 @@ def quiet(fn, *args, **kw):
 
 
 class Parse(unittest.TestCase):
+    def test_chat_step2_speaks_to_a_chat(self):
+        """The end-to-end run (2026-12-24): the step-2 prompt inside the app's ideas prompt named batch files and a
+        command-line check, and left open what the chats asked (several terms, spelling, no fact candidates)."""
+        step2 = (T.parent / "skills" / "flow-step2-ideas.md").read_text(encoding="utf-8")
+        s = M.chat_step2(step2)
+        for gone in ("batch_NN.source.md", "flow/ideas_NN.txt", "python tools/flow.py", "see memory"):
+            self.assertNotIn(gone, s)
+        self.assertIn("separate them with `;`", s)
+        self.assertIn("leave out the `facts:` line", s)
+
     def test_sections_tags_names_and_connect(self):
         p = M.parse_multi(GOOD)
         self.assertEqual(p["errors"], [])
@@ -286,10 +296,205 @@ class CheckDialogue(unittest.TestCase):
         self.assertIn(f"without [CONNECT] {counted} words = {counted / total:.0%} of the sources", out)
 
 
+ROLES_GOOD = """# names: D1=Cohen; D2=Strier
+[T0]
+A: Today we study Cohen's article on why students choose social work, and Strier comes in where Cohen needs him.
+B: I bring in Strier, you present Cohen.
+[T1: D1-P1-P2 D2-P2]
+A: Cohen asked students why they chose social work, and 62 percent named helping people as the first reason.
+B: And the ones who chose it for inner reasons stayed in the program longer than those after a stable salary.
+A: Strier adds that workers who saw poverty as structural listened more and blamed less.
+[T2: D1-P3]
+A: Cohen ends with schools: support inner motivation with supervision and real field work.
+B: That's a practical ending, not just a finding.
+[CONNECT]
+A: The way I read it, Strier backs Cohen: what is inside the worker changes the work, as Cohen says.
+B: Strier shows it in how workers treat clients, Cohen in who stays in the program.
+[KEYS]
+A: Cohen: inner reasons keep students in social work. Strier: a structural view of poverty changes practice.
+B: Together: what the worker believes shapes the work.
+"""
+
+
+def role_records(d2p1="  link: UNRELATED", d2p2="  link: USED D1-P2") -> str:
+    """D1 leading (full records); D2 supporting: P1 a short UNRELATED record (no facts line), P2 linked to D1-P2."""
+    lines = []
+    for i, _, t in DOCS[1][1]:
+        lines.append(f"[D1-P{i}|S] " + " ".join(t.split()[:8]))
+        facts = F.extract_facts(t)
+        if facts:
+            lines.append("  facts: " + " ".join(f"K{f['id']}" for f in facts))
+    lines += ["[D2-P1|S] poverty as a social condition.", d2p1]
+    t = DOCS[2][1][1][2]
+    lines.append("[D2-P2|S] " + " ".join(t.split()[:8]))
+    facts = F.extract_facts(t)
+    if facts:
+        lines.append("  facts: " + " ".join(f"K{f['id']}" for f in facts))
+    lines.append(d2p2)
+    return "\n".join(x for x in lines if x) + "\n"
+
+
+class Roles(unittest.TestCase):
+    """File roles (design-roles.md): D1 leading, D2 supporting."""
+    def folder(self, d, records=None, depth=None, kind="work"):
+        w = class_folder(Path(d))
+        meta = M.load_class(w)
+        meta["docs"][0]["role"], meta["docs"][1]["role"] = "leading", "supporting"
+        meta["lead_kind"], meta["depth"] = kind, depth
+        M.save_class(w, meta)
+        if records is not None:
+            (w / "ideas").mkdir()
+            (w / "ideas" / "ideas.txt").write_text(records, encoding="utf-8")
+        return w
+
+    def test_ideas_prompts_in_two_rounds(self):
+        """The leading document first; once its ideas are checked, one prompt per source, with its focus."""
+        with tempfile.TemporaryDirectory() as d:
+            w = self.folder(d)
+            meta = M.load_class(w)
+            docs = M.load_docs(w, meta)
+            files = M.ideas_prompt(w, docs, "STEP 2 BODY", meta)
+            self.assertEqual([f.name for f, _ in files], ["ideas_prompt.md"])
+            text = files[0][1]
+            self.assertIn("This is the LEADING document", text)
+            self.assertIn("[D1-P1] (n words)", text)
+            self.assertNotIn("[D2-P1]", text)                                   # the source comes later
+            self.assertNotIn("link:", text)
+            (w / "ideas" / "ideas.txt").parent.mkdir()
+            (w / "ideas" / "ideas.txt").write_text(role_records().split("[D2-P1")[0], encoding="utf-8")
+            rc, out = quiet(M.check_ideas, w)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("a source, asked after the leading documents", out)
+            self.assertIn("for each source (D2)", out)
+            docs = M.load_docs(w, meta)
+            files = M.ideas_prompt(w, docs, "STEP 2 BODY", meta)
+            self.assertEqual([f.name for f, _ in files], ["ideas_prompt_D2.md"])
+            text = files[0][1]
+            self.assertIn("D2 is a SOURCE", text)
+            self.assertIn("a work to study in depth", text)
+            self.assertIn("[D1-P1|S] Cohen asked", text)                        # the focus: the leading ideas
+            self.assertIn("link: CITED-DIFFERENTLY", text)                      # the roles part of the skill
+            self.assertIn("`ideas/D2.txt`", text)
+            self.assertIn("don't name Strier", text)
+            self.assertNotIn("[D1-P1] (n words)", text)                         # not the leading text itself
+            plain = M.ideas_prompt(w, M.load_docs(w, meta), "X", {"docs": [{}, {}]})   # no roles: as before
+            self.assertNotIn("LEADING", plain[0][1])
+
+    def test_source_focus_names_the_citing_paragraphs(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = self.folder(d)
+            meta = M.load_class(w)
+            docs = M.load_docs(w, meta)
+            docs[0]["pars"][2]["text"] += " (Strier, 2010)"
+            self.assertEqual(M.source_focus(docs, meta), {"D2": ["D1-P2"]})
+            _, text = M.source_prompt(w, docs, docs[1], "S2", meta, {1})
+            self.assertIn("These claims rest on this source", text)
+            self.assertIn("(Strier, 2010)", text)
+
+    def test_links_checked_and_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = self.folder(d, role_records())
+            rc, out = quiet(M.check_ideas, w)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("facts: D1", (w / "docs" / "D2" / "flow" / "ideas_01.txt").read_text(encoding="utf-8"))  # auto-dropped
+            rep = json.loads((w / "links.json").read_text(encoding="utf-8"))
+            self.assertEqual((rep["lead"], rep["depth"]), ([1], "none"))   # a work: "not at all" by default
+            self.assertEqual((rep["docs"][0]["USED"], rep["docs"][0]["UNRELATED"]), ([2], [1]))
+
+    def test_bad_links(self):
+        cases = [(role_records(d2p2=""), "no `link:` line: P2"),
+                 (role_records(d2p2="  link: USED"), "must name the leading paragraph"),
+                 (role_records(d2p2="  link: USED D2-P1"), "D2-P1 is not a paragraph of a leading document"),
+                 (role_records(d2p2="  link: MAYBE D1-P2"), "is not one of"),
+                 (role_records(d2p2="  link: CITED-DIFFERENTLY D1-P2"), "needs the words that show it"),
+                 (role_records(d2p2='  link: CITED-DIFFERENTLY D1-P2 | "not in the text"'), "not word for word")]
+        for recs, want in cases:
+            with tempfile.TemporaryDirectory() as d:
+                rc, out = quiet(M.check_ideas, self.folder(d, recs))
+                self.assertEqual(rc, 1, want)
+                self.assertIn(want, out)
+        with tempfile.TemporaryDirectory() as d:
+            ok = role_records(d2p2='  link: CITED-DIFFERENTLY D1-P2 | "listened more and blamed less"')
+            rc, out = quiet(M.check_ideas, self.folder(d, ok))
+            self.assertEqual(rc, 0, out)
+            notes = json.loads((Path(d) / "links.json").read_text(encoding="utf-8"))["notes"]
+            self.assertEqual(notes[0]["verdict"], "CITED-DIFFERENTLY")
+
+    def test_dialogue_prompt_by_depth(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = self.folder(d, role_records())
+            quiet(M.check_ideas, w)
+            meta = M.load_class(w)
+            docs = M.load_docs(w, meta)
+            text = M.dialogue_prompt(w, meta, docs, "en", "MULTI BODY", "STEP 7 BODY")
+            self.assertIn("| D1 | Cohen | LEADING | A |", text)
+            self.assertIn("| D2 | Strier | supporting | B |", text)
+            self.assertIn("Depth for unrelated paragraphs: NOT AT ALL", text)
+            self.assertIn("CONTRA paragraphs: ALWAYS discussed", text)          # the roles part of the skill
+            self.assertIn("link: USED D1-P2", text)
+            self.assertNotIn("[D2-P1|S]", text)                                  # left out
+            self.assertNotIn("[D2-P1] Strier describes", text)
+            meta["depth"] = "short"
+            text = M.dialogue_prompt(w, meta, docs, "en", "MULTI BODY", "STEP 7 BODY")
+            self.assertIn("[D2-P1|S] poverty as a social condition", text)
+            self.assertIn("[D2-P1] Strier describes", text)
+
+    def run_check(self, depth):
+        with tempfile.TemporaryDirectory() as d:
+            w = self.folder(d, role_records(), depth)
+            quiet(M.check_ideas, w)
+            (w / "dialogue").mkdir()
+            (w / "dialogue" / "dialogue.txt").write_text(ROLES_GOOD, encoding="utf-8")
+            old = (F.DIALOGUE_MIN_SHARE, F.DIALOGUE_MAX_SHARE)
+            F.DIALOGUE_MIN_SHARE, F.DIALOGUE_MAX_SHARE = 0.1, 5.0
+            try:
+                return quiet(M.check_dialogue, w)
+            finally:
+                F.DIALOGUE_MIN_SHARE, F.DIALOGUE_MAX_SHARE = old
+
+    def test_dialogue_check_follows_the_depth(self):
+        rc, out = self.run_check("none")
+        self.assertNotIn("not covered", out)
+        self.assertIn("D2: 1 of 1 required ideas tagged", out)
+        self.assertIn("file roles: leading D1", out)
+        rc, out = self.run_check("mention")
+        self.assertIn("D2 (Strier): 1 idea(s) not covered by any [Tn] section: P1", out)
+
+    def test_weighted_words(self):
+        with tempfile.TemporaryDirectory() as d:
+            w = self.folder(d, role_records())
+            quiet(M.check_ideas, w)
+            docs = M.load_docs(w, M.load_class(w))
+            links = M.doc_links(docs[1])
+            p2 = F.words_of(docs[1]["pars"][2]["text"])
+            self.assertEqual(M.weighted_words(docs[1], {1}, links, "none"), p2)
+            self.assertEqual(M.weighted_words(docs[0], {1}, M.doc_links(docs[0]), "none"), docs[0]["words"])
+            self.assertEqual(M.weighted_words(docs[1], set(), links, "none"), docs[1]["words"])   # no roles: all of it
+            self.assertEqual(M.hosts_for(3, {2}), {"A": [2], "B": [1, 3]})
+
+
 class ImportMulti(unittest.TestCase):
     def args(self, files, work, **kw):
         return argparse.Namespace(files=[str(f) for f in files], work=str(work), name=kw.get("name"), topic=kw.get("topic"),
-                                  force=kw.get("force", False))
+                                  force=kw.get("force", False), lead=kw.get("lead"), lead_kind=kw.get("lead_kind"),
+                                  depth=kw.get("depth"))
+
+    def test_roles_stored_and_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            srcs = [doc_folder(root / "a", DOCS[1][1]), doc_folder(root / "b", DOCS[2][1])]
+            work = root / "class"
+            quiet(rp.cmd_import_multi, self.args(srcs, work, lead=[2], lead_kind="summary"), work)
+            meta = M.load_class(work)
+            self.assertEqual([x["role"] for x in meta["docs"]], ["supporting", "leading"])
+            self.assertEqual((meta["lead_kind"], meta["depth"]), ("summary", None))
+            quiet(rp.cmd_import_multi, self.args(srcs, work), work)                       # no --lead: kept
+            self.assertEqual(M.leading(M.load_class(work)), {2})
+            quiet(rp.cmd_import_multi, self.args(srcs, work, lead=[]), work)              # --lead none: all alike
+            meta = M.load_class(work)
+            self.assertEqual((M.leading(meta), meta["lead_kind"]), (set(), None))
+            with self.assertRaises(SystemExit):
+                quiet(rp.cmd_import_multi, self.args(srcs, work, lead=[3]), work)
 
     def test_reuse_folders_then_unchanged(self):
         with tempfile.TemporaryDirectory() as d:

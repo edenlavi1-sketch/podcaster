@@ -186,6 +186,17 @@ button.big.ready { font-size: 19px; padding: 14px 30px; box-shadow: 0 0 0 4px va
 [hidden] { display: none !important; }
 
 /* ---- finished podcast, problems, the same file */
+/* a podcast's steps as tabs: the bar, then the open step (app.js stepTabs) */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 -4px; }
+.tabs .tab { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.tabs .tab .tnum { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px;
+  font-weight: 700; border: 1px solid var(--line); }
+.tabs .tab.done .tnum { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.tabs .tab.attention .tnum { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.tabs .tab.running { border-color: var(--accent); }
+.tabs .tab.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.tabs .tab:disabled { opacity: .5; cursor: default; }
 .step.past { opacity: .55; }
 .step.past .head { padding-block: 10px; }
 .step.past .body { display: none; }

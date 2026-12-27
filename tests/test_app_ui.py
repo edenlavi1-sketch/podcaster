@@ -219,6 +219,52 @@ class Script(unittest.TestCase):
         long = server.parse_check(["ERROR length: 2,000 words is about 10.9 min, outside 2.4-5.2 min"])
         self.assertEqual((long["errors"], long["short"]), (1, None))
 
+    def test_ideas_fix_request_per_chat(self):
+        """The end-to-end run (2026-12-24): one fix request mixed one source's P28 with another's P6 and P58, unnamed, and each
+        chat had to send back its whole file to fix two lines. Now: findings named D4-P6, one request per prompt (chat),
+        and an answer with only the corrected records is merged into the saved one."""
+        lines = ["$ python multi.py check", "== D1 work: 3 records from ideas/", "== D2 cohen: 2 records from ideas/",
+                 "ERROR P28: term 'x' does not occur in the source paragraph", "== D4 levi: 9 records from ideas/",
+                 "ERROR P6: key phrase \"y\" does not occur verbatim in the source paragraph", "== links (leading: D1)",
+                 "ERROR D4-P58: link 'MAYBE' is not one of USED", "ERROR ideas.txt: something unclaimed"]
+        check = server.parse_check(lines)
+        server.name_ideas_findings(lines, check)
+        self.assertEqual([i.get("doc") for i in check["items"]], ["D2", "D4", "D4", None])
+        self.assertTrue(check["items"][0]["text"].startswith("D2-P28: "))
+        info = {"docs": [{"id": f"D{k}", "name": n} for k, n in enumerate(["work", "cohen", "x", "levi"], 1)],
+                "prompts": [{"answer": "ideas.txt", "doc": None}, {"answer": "D2.txt", "doc": "D2"},
+                            {"answer": "D4.txt", "doc": "D4"}], "check": check}
+        self.assertEqual([i["text"][:6] for i in server.prompt_findings(info, "D4.txt")], ["D4-P6:", "D4-P58"])
+        self.assertEqual(server.prompt_docs(info, "ideas.txt"), {"D1", "D3"})
+        self.assertEqual(len(server.prompt_findings(info, "ideas.txt")), 1)            # the unclaimed one: the first prompt
+        r = server.improvement_request({"items": server.prompt_findings(info, "D4.txt")}, "he", "ideas", "D4 (levi)")
+        self.assertIn("you wrote for D4 (levi)", r)
+        self.assertNotIn("D2-P28", r)
+        old = "# D4\n[D4-P1|S] one.\n  facts: K1\n[D4-P2|S] two.\n[D4-P3|C] three.\n  key: \"z\"\n"
+        merged = server.merge_records(old, "```\n[D4-P2|C] two, fixed.\n  terms: a=b\n```\n".replace("```\n", ""))
+        self.assertEqual(merged, "# D4\n[D4-P1|S] one.\n  facts: K1\n[D4-P2|C] two, fixed.\n  terms: a=b\n[D4-P3|C] three.\n  key: \"z\"\n")
+        whole = "[D4-P1|S] a.\n[D4-P2|S] b.\n[D4-P3|S] c.\n"
+        self.assertEqual(server.merge_records(old, whole), whole)                       # a whole answer replaces it
+        self.assertEqual(server.merge_records(old, "[D4-P9|S] new.\n"), "[D4-P9|S] new.\n")   # an unknown record: whole
+
+    def test_long_script_in_parts(self):
+        """A ~5,000-word script is more than one chat reply holds (the end-to-end run, 2026-12-24): the prompt asks for a
+        CONTINUES line where a reply stops, and the line is dropped from the parts pasted together."""
+        self.assertIn("CONTINUES", server.title_request("he"))
+        joined = "TITLE: x\n[T0]\nA: one.\nB: two.\n**CONTINUES**\n[T1: D1-P1]\nA: three.\n"
+        self.assertEqual(server.CONTINUES.sub("", joined), "TITLE: x\n[T0]\nA: one.\nB: two.\n[T1: D1-P1]\nA: three.\n")
+
+    def test_improvement_request_hidden_turns_and_rules(self):
+        """The end-to-end run (2026-12-24): the checker lists 15 turns, then "... and 40 more", which the chat never sees;
+        and a rewrite brought a new 42-word sentence. The request says to find the rest, and repeats the rules."""
+        c = server.parse_check(["WARN  conversation: 64% of turns pick up the turn before (aim for 75%). These don't:",
+                                "        T1 B (turn 6): one two three", "        ... and 40 more",
+                                "ERROR T8: sentence of 42 words is too long to follow by ear: \"x...\""])
+        r = server.improvement_request(c, "he", "lesson")
+        self.assertIn("... and 40 more like these, not listed: go through the whole script", r)
+        self.assertIn(f"none over {server.SENTENCE_MAX} words", r)
+        self.assertNotIn("none over", server.improvement_request(c, "he", "ideas"))
+
     def test_quick_mode_stops_once_for_a_short_script(self):
         short = server.parse_check(["ERROR length: 301 words is about 1.6 min, outside 2.4-5.2 min"])
         detail = {"has_text": True, "has_prompt": True, "has_dialogue": True, "check": short, "final": None}
@@ -1302,9 +1348,18 @@ class Api(unittest.TestCase):
         self.assertEqual(mj["topic"], "Course: פסיכולוגיה חברתית. Lesson: שבוע 3.")
         self.assertEqual(server.meta(folder)["course"], "פסיכולוגיה חברתית")                   # the podcast's course too
         self.assertFalse((self.out / server.STAGING / name).exists())                            # the staging copy is gone
+        L = self.api(f"/api/work/{w}")["lesson"]
+        self.assertEqual((L["read"], L["roles_set"], L["prompts"]), (True, False, []))           # the roles step comes next
+        store.save({"podcast_lang": "ar"})   # a lesson's files are in docs/: its language pair still reaches the page (run, 2026-12-24)
+        try:
+            self.assertEqual(self.api(f"/api/work/{w}")["terms"]["pair"], "he>ar")
+        finally:
+            store.save({"podcast_lang": "he"})
+        code, lines = self.wait(self.api(f"/api/work/{w}/lesson_roles", {"roles": ["supporting", "supporting"]}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
         d = self.api(f"/api/work/{w}")
         L = d["lesson"]
-        self.assertTrue(L["read"])
+        self.assertTrue(L["roles_set"])
         self.assertEqual([p["answer"] for p in L["prompts"]], ["ideas.txt"])
         self.assertIn("[D2-P1]", self.api(f"/api/work/{w}/ideas_prompt?file=ideas_prompt.md")["text"])
         self.assertEqual(self.api(f"/api/work/{w}/ideas_prompt?file=../_app.json")["text"], "")   # only the prompts
@@ -1334,13 +1389,73 @@ class Api(unittest.TestCase):
         d = self.api(f"/api/work/{w}")
         self.assertTrue(d["check"]["items"])
         self.assertIn("[CONNECT]", self.api(f"/api/work/{w}/improve")["text"])
-        self.assertIn("the WHOLE ideas file again", self.api(f"/api/work/{w}/improve?stage=ideas")["text"])
+        self.assertEqual(self.api(f"/api/work/{w}/improve?stage=ideas")["text"], "")             # the ideas had no findings
         seen = self.fake_audio(folder)
         code, _ = self.wait(self.api(f"/api/work/{w}/audio", {"sections": "T0,T1"}))
         self.assertEqual(code, 0)
         self.assertEqual(seen[-1][:2], ["run_pipeline.py", "dialogue"])                          # run_pipeline renders multi.json
         self.assertIn("T0,T1", seen[-1])
         self.assertEqual(self.refused(f"/api/work/{w}/lesson_read", {}), "locked")              # the script cites the paragraphs
+
+    def test_lesson_prep_file_roles(self):
+        """File roles (design-roles.md): a leading file and a supporting one, set before the ideas; the links checked and
+        reported; the depth changed after the check; other roles ask for the ideas again."""
+        self.beta()
+        doc1 = "## בדידות\nבדידות היא פער בין הקשרים הרצויים לקשרים הקיימים.\n\nהיא איננה בידוד חברתי.\n"
+        doc2 = "## קהילה\nקהילה נותנת תחושת שייכות.\n\nמזג האוויר בעיר היה נעים.\n"
+        d = self.upload_to("work.txt", doc1)
+        d = self.upload_to("source.txt", doc2, d["name"])
+        name, w = d["name"], urllib.parse.quote(d["name"])
+        folder = self.out / name
+        self.api(f"/api/work/{w}/kind", {"kind": "lesson"})
+        code, lines = self.wait(self.api(f"/api/work/{w}/lesson_read", {"names": ["", ""]}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        self.assertEqual(self.api(f"/api/work/{w}")["lesson"]["roles"], ["supporting", "supporting"])   # the default
+        code, lines = self.wait(self.api(f"/api/work/{w}/lesson_roles", {"roles": ["leading", "supporting"], "lead_kind": "work"}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        mj = json.loads((folder / "multi.json").read_text(encoding="utf-8"))
+        self.assertEqual(([x["role"] for x in mj["docs"]], mj["lead_kind"], mj["depth"]), (["leading", "supporting"], "work", None))
+        L = self.api(f"/api/work/{w}")["lesson"]
+        self.assertEqual((L["roles"], L["lead_kind"]), (["leading", "supporting"], "work"))
+        self.assertEqual([p["file"] for p in L["prompts"]], ["ideas_prompt.md"])                # round 1: the leading file
+        prompt = self.api(f"/api/work/{w}/ideas_prompt?file=ideas_prompt.md")["text"]
+        self.assertIn("This is the LEADING document", prompt)
+        self.assertNotIn("[D2-P1]", prompt)
+        ids = {k: [p["id"] for p in json.loads((folder / "docs" / f"D{k}" / "clean" / "paragraphs.json").read_text(encoding="utf-8"))]
+               for k in (1, 2)}
+        answer = "\n".join(f"[D1-P{i}|S] רעיון קצר." for i in ids[1]) + "\n"
+        code, lines = self.wait(self.api(f"/api/work/{w}/ideas_save", {"answer": "ideas.txt", "text": answer}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        L = self.api(f"/api/work/{w}")["lesson"]                                                # round 2: each source
+        self.assertEqual([(p["file"], p["source"], p["saved"]) for p in L["prompts"]],
+                         [("ideas_prompt.md", False, True), ("ideas_prompt_D2.md", True, False)])
+        self.assertEqual((L["ideas_done"], L["prompts"][1]["focus"]), (False, []))
+        prompt = self.api(f"/api/work/{w}/ideas_prompt?file=ideas_prompt_D2.md")["text"]
+        self.assertIn("D2 is a SOURCE", prompt)
+        self.assertIn("link: CITED-DIFFERENTLY", prompt)
+        answer = "\n".join([f"[D2-P{ids[2][0]}|S] שייכות.\n  link: USED D1-P{ids[1][0]}",
+                            f"[D2-P{ids[2][1]}|S] מזג האוויר.\n  link: UNRELATED"]) + "\n"
+        code, lines = self.wait(self.api(f"/api/work/{w}/ideas_save", {"answer": "D2.txt", "text": answer}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        d = self.api(f"/api/work/{w}")
+        self.assertTrue(d["lesson"]["ideas_done"])
+        self.assertEqual(d["lesson"]["check"]["errors"], 0, d["lesson"]["check"])
+        R = d["lesson"]["links"]
+        self.assertEqual((R["depth"], R["docs"][0]["UNRELATED"], R["docs"][0]["USED"]), ("none", [ids[2][1]], [ids[2][0]]))
+        prompt = self.api(f"/api/work/{w}/prompt")["text"]
+        self.assertIn("Depth for unrelated paragraphs: NOT AT ALL", prompt)
+        self.assertNotIn("מזג האוויר בעיר", prompt)                                               # left out of the sources
+        code, lines = self.wait(self.api(f"/api/work/{w}/lesson_depth", {"depth": "full"}))
+        self.assertEqual(code, 0, "\n".join(lines[-15:]))
+        self.assertIn("Depth for unrelated paragraphs: FULLY", self.api(f"/api/work/{w}/prompt")["text"])
+        self.assertIn("מזג האוויר בעיר", self.api(f"/api/work/{w}/prompt")["text"])
+        self.assertEqual(self.refused(f"/api/work/{w}/lesson_depth", {"depth": "deep"}), "depth")
+        code, _ = self.wait(self.api(f"/api/work/{w}/lesson_roles", {"roles": ["supporting", "supporting"]}))
+        self.assertEqual(code, 0)
+        self.assertFalse((folder / "ideas").exists())                                            # other roles: ideas again
+        self.assertFalse(list((folder / "docs").glob("D*/flow/ideas_*.txt")))
+        L = self.api(f"/api/work/{w}")["lesson"]
+        self.assertEqual((L["roles"], L["links"], L["ideas_done"]), (["supporting", "supporting"], None, False))
 
     def test_summary_is_written_checked_and_read(self):
         self.beta()

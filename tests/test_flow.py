@@ -100,6 +100,33 @@ class Files(unittest.TestCase):
         (w / "flow" / "ideas_01.txt").write_text(f'[P1|S] Wide view.\n facts: {labels}\n key: "widescreen view"\n', encoding="utf-8")
         self.assertEqual(f.cmd_check_ideas(Namespace(n=1), w), 1)
 
+    def test_term_with_a_curly_apostrophe_in_the_source(self):
+        """Men’s sheds in the source, Men's sheds in the term: the same (found in a real run, 2026-12-24)."""
+        text = "Older men joined Men’s sheds after they retired."
+        w = self.make_work([(1, text)])
+        labels = " ".join(f"D{i}" for i in range(1, len(f.extract_facts(text)) + 1))
+        (w / "flow" / "ideas_01.txt").write_text(f"[P1|S] Sheds help.\n facts: {labels}\n terms: Men's sheds=workshops for men\n",
+                                                 encoding="utf-8")
+        self.assertEqual(f.cmd_check_ideas(Namespace(n=1), w), 0)
+
+    def test_hebrew_term_forms(self):
+        """The end-to-end run (2026-12-24): Hebrew terms were matched letter for letter, so a prefix, the article, a plural
+        or a construct form ("סקירת ההיקף" for "סקירת היקף") failed the ideas check and slipped past "heard before explained"."""
+        for term, text in [("סקירת היקף", "זו סקירת ההיקף של נורדין"), ("מטא-אנליזה", "המטא-אנליזות מראות"),
+                           ("איכותני-אורכי", "המחקר האיכותני-האורכי"), ("מחקר אורך", "מחקרי אורך רבים"),
+                           ("תפקוד חברתי שלילי", "בתפקוד החברתי השלילי")]:
+            self.assertTrue(f.term_pattern(term).search(text), (term, text))
+        self.assertFalse(f.term_pattern("בדידות רגשית").search("בדידות חברתית"))
+        text = "המחקר האיכותני-האורכי עקב אחרי גברים מבוגרים."
+        w = self.make_work([(1, text)])
+        labels = " ".join(f"D{i}" for i in range(1, len(f.extract_facts(text)) + 1))
+        facts = f"\n facts: {labels}" if labels else ""
+        (w / "flow" / "ideas_01.txt").write_text(f"[P1|S] מחקר שעקב אחרי גברים.{facts}\n terms: איכותני-אורכי=לאורך זמן\n",
+                                                 encoding="utf-8")
+        self.assertEqual(f.cmd_check_ideas(Namespace(n=1), w), 0)
+        bad, _ = f.term_order([(1, "קראנו את המטא-אנליזות."), (2, "{T:מטא-אנליזה} מטא-אנליזה היא סיכום של מחקרים.")])
+        self.assertTrue(bad and "already heard" in bad[0], bad)
+
     def test_outline_order_and_frames(self):
         w = self.make_work([(1, "alpha paragraph about clients"), (2, "beta paragraph about patients"), (3, "gamma paragraph about users")])
         ok = "overview: Three words for one person.\nP1 | NEW | link: next\nP2 | NEW | link: next\nP3 | NEW\n"

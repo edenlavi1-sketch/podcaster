@@ -188,6 +188,10 @@ def cmd_import_multi(a, work: Path) -> None:
     names = a.name or []
     if len(names) > len(srcs):
         sys.exit(f"{len(names)} --name for {len(srcs)} documents")
+    lead = getattr(a, "lead", None)
+    if lead and not all(0 <= k <= len(srcs) for k in lead):
+        sys.exit(f"--lead {lead}: documents are numbered 1-{len(srcs)} (0: no leading document)")
+    lead = [k for k in lead if k] if lead is not None else None   # --lead 0: every document supporting (all alike)
     old = json.loads((work / "multi.json").read_text(encoding="utf-8")) if (work / "multi.json").exists() else {"docs": []}
     docs, changed = [], []
     for k, src in enumerate(srcs, 1):
@@ -217,20 +221,29 @@ def cmd_import_multi(a, work: Path) -> None:
             m["multi_source"] = key
             save_manifest(dw, m)
             changed.append(f"D{k}")
+        role = ("leading" if k in lead else "supporting") if lead is not None else \
+            (prev.get("role", "supporting") if same_file else "supporting")
         docs.append({"id": f"D{k}", "name": name, "file": str(src.resolve()), "kind": "folder" if src.is_dir() else "file",
-                     "key": key, "aliases": prev.get("aliases", []) if same_file else []})
+                     "key": key, "aliases": prev.get("aliases", []) if same_file else [], "role": role})
     extra = sorted(d.name for d in (work / "docs").glob("D*") if d.is_dir() and d.name[1:].isdigit() and int(d.name[1:]) > len(srcs))
     if extra:
         print(f"note: {', '.join(extra)} left in docs/ from an earlier run; not part of this class any more")
     if changed and any((work / "ideas").glob("*.txt")):
         print(f"note: {', '.join(changed)} changed, but ideas/*.txt holds records from before; remove that document's records "
               "before `multi.py check --stage ideas`, or they are split into the new text")
-    meta = {"topic": a.topic if a.topic is not None else old.get("topic"), "docs": docs}
+    meta = {"topic": a.topic if a.topic is not None else old.get("topic"), "docs": docs,
+            "lead_kind": getattr(a, "lead_kind", None) or old.get("lead_kind"), "depth": getattr(a, "depth", None) or old.get("depth")}
+    if not M.leading(meta):   # every document supporting: every document alike
+        meta["lead_kind"] = meta["depth"] = None
     (work / "multi.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
     if getattr(a, "find", False):   # Find in sources: no hosts, a question next
         print(f"\n{len(docs)} document(s). next: `python tools/find.py prompt {a.work} --question \"...\"`")
         return
-    hosts = M.hosts_for(len(docs))
+    hosts = M.hosts_for(len(docs), M.leading(meta))
+    if M.leading(meta):
+        print(f"\nfile roles: leading {', '.join(f'D{k}' for k in sorted(M.leading(meta)))} "
+              f"({M.KINDS.get(meta['lead_kind'] or 'other')}); depth for unrelated paragraphs: "
+              f"{M.DEPTHS[meta['depth'] or M.default_depth(meta['lead_kind'])]}")
     print(f"\n{len(docs)} documents; host A carries {', '.join(f'D{k}' for k in hosts['A'])}, host B "
           f"{', '.join(f'D{k}' for k in hosts['B'])}" + (f"; topic: {meta['topic']}" if meta["topic"] else ""))
     print(f"next: `run_pipeline.py prompt-multi --work {a.work}`")
@@ -243,16 +256,32 @@ def cmd_prompt_multi(a, work: Path) -> None:
     if a.topic is not None:
         meta["topic"] = a.topic or None
         M.save_class(work, meta)
+    lead = getattr(a, "lead", None)
+    if lead is not None:   # file roles, set after the files are read (the app's roles step)
+        if not all(0 <= k <= len(meta["docs"]) for k in lead):
+            sys.exit(f"--lead {lead}: documents are numbered 1-{len(meta['docs'])} (0: no leading document)")
+        for k, x in enumerate(meta["docs"], 1):
+            x["role"] = "leading" if k in lead else "supporting"
+        meta["lead_kind"] = (getattr(a, "lead_kind", None) or "other") if M.leading(meta) else None
+        meta["depth"] = None
+    if getattr(a, "depth", None):   # file roles: the depth for unrelated paragraphs (also changed after the ideas)
+        meta["depth"] = a.depth
+    if not M.leading(meta):
+        meta["depth"] = None
+    if lead is not None or getattr(a, "depth", None):
+        M.save_class(work, meta)
     docs = M.load_docs(work, meta)
     lacking = [d for d in docs if M.ideas_missing(d)]
     stage = a.stage or ("ideas" if lacking else "dialogue")
     (work / "dialogue").mkdir(exist_ok=True)
     skills = HERE.parent / "skills"
     if stage == "ideas":
-        files = M.ideas_prompt(work, docs, (skills / "flow-step2-ideas.md").read_text(encoding="utf-8"))
+        files = M.ideas_prompt(work, docs, (skills / "flow-step2-ideas.md").read_text(encoding="utf-8"), meta)
         if not files:
             print("every document has its ideas: run without --stage for the dialogue prompt")
             return
+        if M.leading(meta):   # file roles: the leading paragraphs that name each source (shown with its prompt in the app)
+            (work / "dialogue" / "ideas_focus.json").write_text(json.dumps(M.source_focus(docs, meta)), encoding="utf-8")
         for f, text in files:
             f.write_text(text, encoding="utf-8")
             ans = "ideas/ideas.txt" if f.name == "ideas_prompt.md" else f"ideas/{f.stem.split('_')[-1]}.txt"
@@ -282,8 +311,8 @@ def build_prompt(work: Path, language: str, prompt_text: str) -> str:
     batches = F.load_batches(work)
     per_batch, _ = F.batch_sources(pars, batches)
     total = sum(F.words_of(t) for ps in per_batch.values() for _, t in ps)
-    lo, hi, share, _ = F.dialogue_bounds(total)
-    wpm = F.WORDS_PER_MIN
+    lo, hi, share, _ = F.dialogue_bounds(total, language)
+    wpm = F.wpm(language)
     out_name = F.DIALOGUE_FILE[language]
     rows = []
     for b in batches:
@@ -514,12 +543,24 @@ def main() -> None:
     imm.add_argument("--topic", help="optional: the class topic or a syllabus line, to steer the connection")
     imm.add_argument("--force", action="store_true", help="replace a document that already has ideas for another text")
     imm.add_argument("--find", action="store_true", help="for Find in sources (tools/find.py): 1-7 documents, one allowed")
+    imm.add_argument("--lead", type=int, action="append", help="file roles: a LEADING document's number (1 = the first); "
+                     "repeatable; the others are supporting; 0 = none (every document alike). Without it the roles of an earlier run are kept")
+    imm.add_argument("--lead-kind", choices=["work", "presentation", "summary", "other"],
+                     help="file roles: what the leading documents are (a work to study in depth, a class presentation, ...)")
+    imm.add_argument("--depth", choices=["none", "mention", "short", "full"],
+                     help="file roles: how far the dialogue goes into unrelated paragraphs (default: none for a work, else mention)")
     pm = sub.add_parser("prompt-multi", help="multi-source: the ideas prompt, then the combined-dialogue prompt, for an AI chat")
     pm.add_argument("--stage", choices=["ideas", "dialogue"], help="default: ideas while a document lacks them, else dialogue")
     pm.add_argument("--language", choices=["he", "ar", "en"], default="he", help="the dialogue's language (default he; "
                     "ar is untested)")
     pm.add_argument("--topic", help="set or change the class topic (\"\" removes it)")
     pm.add_argument("--out", help="dialogue stage: default <work>/dialogue/prompt.md")
+    pm.add_argument("--depth", choices=["none", "mention", "short", "full"],
+                    help="file roles: change the depth for unrelated paragraphs")
+    pm.add_argument("--lead", type=int, action="append", help="file roles: set the LEADING documents (1 = the first; "
+                    "repeatable; 0 = none, every document alike); the others are supporting")
+    pm.add_argument("--lead-kind", choices=["work", "presentation", "summary", "other"],
+                    help="file roles, with --lead: what the leading documents are")
     dg = sub.add_parser("dialogue", help="the two-host dialogue audio (default: Gemini cloud TTS)")
     dg.add_argument("--language", choices=["he", "ar", "en"], help="default: the dialogue file that exists, Hebrew first "
                     "(dialogue_he.txt = he, dialogue_ar.txt = ar, dialogue.txt = en)")
